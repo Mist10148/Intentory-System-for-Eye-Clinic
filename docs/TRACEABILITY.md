@@ -1,0 +1,38 @@
+# Prototype coverage
+
+Both HTML prototypes are included as source exhibits. This matrix maps their screens and behaviors to the [PRD](PRD.md), [UX/UI specification](UX-UI.md), and [technical design](ARCHITECTURE.md). Functions are searchable anchors in each source file.
+
+## Optical branch system
+
+[Open optical-system-demo.html](../inventory_context/optical-system-demo.html)
+
+| Source surface | Observed interactions and presentation | Production requirement |
+| --- | --- | --- |
+| Shell · `nav`, `topHtml`, `barHtml`, `go` | Owner/counter/optometrist views, active navigation, branch and example badges, bell, sale shortcut, responsive layout, hash navigation, focus on heading, toast and live announcements. | BR-01, DEMO-01. Keep role-specific navigation and branch context. Authorize routes and actions server-side. |
+| Dashboard · `dash`, `chart` | Clickable sales/open jobs/low stock/expired Rx KPIs, sales versus yesterday, branch comparison, stock/late/recall/pickup shortcuts, 14-day sales and order progression. | OV-01, CL-04. Apply per-branch and sensitive-data scopes to shortcuts and counts. |
+| Sales · `pos`, `sellDone` | Patient/Rx summary, scan to add, categories, price and elsewhere stock, cart quantity and undo, sticky summary and mobile Review order, tax and totals, full vs 50% deposit, cash/card/e-wallet, receipt feedback and follow-on sale. Made-to-order goods generate a job. | POS-01–03, JOB-01. Use the clinic's payment and invoice rules. Reserve job components and issue them at pickup. |
+| Inventory · `inv`, Fix action | SKU/name search, branch filtering, low-only mode, matrix and badge, branch stock, prefilled transfer from low cell. | INV-01–02, TR-01. Use available stock for recommendations. |
+| Transfers · `stock`, `go-tr` | Item/source/destination chips with quantities, best-stocked source, quantity stepper, before/after preview, validation, recent movements, success toast and immediate undo. | TR-01–02, INV-04. Preserve preview and feedback. Use dispatch and receipt. Posted reversals are traceable corrections. |
+| Patients · `pat` | Search by name, ID or DOB, identity and notes, spectacle prescription illustrated as two eyes, PD, expiry/recheck badge, recall queued, visit history and linked job progress. | CL-01, CL-04, JOB-02. Keep the two-eye presentation and progress cues with an accessible text equivalent. |
+| Eye exams · `exam`, save and copy actions | Patient context, previous values, OD/OS sphere/cylinder/axis/add/acuity, recommendation chips, 6/12/24-month follow-up, inline validation, view record and start sale after save. | CL-02–03. Configurable clinician-approved values and eligibility, user-initiated handoff within role grants. |
+| Job orders · `orders` | Branch filters, four-column board, oldest first, ticket ID/customer, promise date, balance, late indicators, send/ready/collect, move back and undo. | JOB-01–03. Add confirmations, event history and appropriate correction routes. |
+| Shift · `shift` | Cash count, hidden expected figure, payment and refund summary, amount short/over with manager alert. | SHIFT-01. Calculate from posted tender records and freeze submitted count. |
+| Analytics · `analytics`, `trend` | Period/branch toggles, trend, revenue/sales/average/exam KPIs, branch performance and comparison, category mix, top products and payment breakdown. PDF and Excel export is represented by a toast. | AN-01. Generate actual scoped exports and support exam counts and service categories when authorized. |
+
+## Harbor Optical branch operations
+
+[Open optical-mini-erp.html](../inventory_context/optical-mini-erp.html)
+
+| Source surface | Observed interactions and presentation | Production requirement |
+| --- | --- | --- |
+| Shell · `render`, `showView`, `openDialog`, `restoreFocus` | Branch switch, sidebar, per-view shortcut, responsive table/card views, multi-line dialogs, search/filters, status notices, focus restoration, feature reset and browser-local persistence. | BR-01, DEMO-01. Use one server-authoritative data store across branches, support synthetic reset, and retain branch-aware interaction patterns. |
+| Overview · `overview` | On hand, low stock, transit, open jobs, reorder list, jobs due soon, open POs, transit queue and deep links. | OV-01. Use operational aggregates and contextual links. |
+| Inventory · `inventory`, `showItem`, `showProduct`, `showAdjustment` | Catalog search, low-stock mode, on-hand/reserved/available totals, details and movement history, add/edit product or variant with SKU validation, count correction/manual issue/manual receipt with reason. | INV-01–04. Preserve stable identities and prevent reductions below reservations. |
+| Purchasing · `purchasing`, `showSupplier`, `showPurchase`, `showReceipt` | Suppliers/add/edit, multi-line PO, receipt quantities, status, itemized details, partial receipts and delivered quantities. | PO-01–02. Keep a receipt for each delivery and show per-line progress. |
+| Transfers · `transfers`, `showTransfer`, `transferStep` | Draft with multiple lines, distinct route, details/timeline, confirmations for dispatch and receipt and corresponding ledger changes. | TR-01–02. This is the source for the agreed transfer state model. |
+| Counter sales · `sales`, `showSale`, `saleDetail` | Branch posting, walk-in/customer reference, itemized lines with unit prices, date, document ID and stock issue. | POS-01–03. Combine quick counter form and sales history with scanner checkout. |
+| Optical jobs · `jobs`, `showJob`, `jobConfirm` | All/open filter, frame reservation, lab name and instructions, due and overdues, manage details, confirmed forward transitions, release on cancel and stock issue on pickup. | JOB-01–03. Combine table and pipeline. Attach patient/Rx and payment where applicable. |
+| Stock ledger · `movements`, `ledgerBody` | Search by movement/ref/item/branch/note, signed delta, date, filtered history and per-item detail linkage. | INV-04. Include actor and transaction identifiers for audit. |
+| Branches · `branches`, `showBranch` | Add/edit location, compare stock and open work, open branch-specific stock. | BR-02, INV-02. Limit changes and data to assigned permissions. |
+
+Read [research notes](RESEARCH.md) for market patterns and where each source influenced the plan.
