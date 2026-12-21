@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
-import { inTransaction, lockBranch, requireOwner, scopeStock } from "./access.ts";
+import { inTransaction, lockBranch, lockPosition, requireOwner, scopeStock } from "./access.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
 import { body, categories, idParams, object, quantity, text, uuid } from "./validation.ts";
 
@@ -159,14 +159,7 @@ export function registerInventory(app: FastifyInstance, pool: Pool, currentActor
         [correctsId, branchId, productId],
       )).rowCount) throw new OperationError(400, "The corrected movement must belong to this branch and SKU.");
 
-      await db.query("INSERT INTO ops.stock_positions (branch_id,product_id) VALUES ($1,$2) ON CONFLICT DO NOTHING", [branchId, productId]);
-      await db.query("SELECT 1 FROM ops.stock_positions WHERE branch_id=$1 AND product_id=$2 FOR UPDATE", [branchId, productId]);
-      const { rows } = await db.query<{ onHand: number; reserved: number }>(
-        `SELECT on_hand::double precision AS "onHand", reserved::double precision AS reserved
-         FROM ops.position_balances WHERE branch_id=$1 AND product_id=$2`,
-        [branchId, productId],
-      );
-      const { onHand, reserved } = rows[0]!;
+      const { onHand, reserved } = await lockPosition(db, branchId, productId);
       if (kind === "count" && onHand !== expectedOnHand) {
         throw new OperationError(409, "On-hand stock changed. Refresh inventory and confirm the count again.");
       }

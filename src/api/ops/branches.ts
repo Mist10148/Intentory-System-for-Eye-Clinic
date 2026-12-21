@@ -81,6 +81,19 @@ export function registerBranches(app: FastifyInstance, pool: Pool, currentActor:
           [id],
         );
         if (balance.rowCount) throw new OperationError(409, "Clear on-hand and reserved stock before archiving the branch.");
+        const pending = await db.query(
+          `SELECT 1 FROM ops.transfers WHERE status='in_transit' AND (source_id=$1 OR destination_id=$1)
+           UNION ALL
+           SELECT 1 FROM ops.purchase_orders o JOIN ops.purchase_lines l ON l.order_id=o.id
+           WHERE o.branch_id=$1 AND l.quantity > COALESCE((
+             SELECT sum(quantity) FROM ops.purchase_receipt_lines r WHERE r.order_id=l.order_id AND r.product_id=l.product_id
+           ),0)
+           UNION ALL
+           SELECT 1 FROM ops.supplier_bills b WHERE b.branch_id=$1 AND b.amount > COALESCE((
+             SELECT sum(amount) FROM ops.supplier_payments p WHERE p.bill_id=b.id
+           ),0) LIMIT 1`, [id],
+        );
+        if (pending.rowCount) throw new OperationError(409, "Resolve in-transit transfers, open purchases and unpaid bills before archiving this branch.");
       }
       await db.query("UPDATE ops.branches SET code=$2, name=$3, address=$4, active=$5 WHERE id=$1",
         [id, ...values(request.body), request.body.active]);
