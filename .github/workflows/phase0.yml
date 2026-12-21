@@ -1,0 +1,53 @@
+name: Phase 0 foundation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: optical_test
+          POSTGRES_USER: optical
+          POSTGRES_PASSWORD: optical_local
+        ports:
+          - "5433:5432"
+        options: >-
+          --health-cmd "pg_isready -U optical -d optical_test"
+          --health-interval 5s --health-timeout 3s --health-retries 12
+    env:
+      APP_ENV: test
+      DATABASE_URL: postgresql://optical:optical_local@127.0.0.1:5433/optical_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install matching PostgreSQL client
+        run: |
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo gpg --dearmor -o /usr/share/keyrings/postgresql-phase0.gpg
+          echo 'deb [signed-by=/usr/share/keyrings/postgresql-phase0.gpg] https://apt.postgresql.org/pub/repos/apt noble-pgdg main' | sudo tee /etc/apt/sources.list.d/postgresql-phase0.list
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17
+          echo 'PG_BIN=/usr/lib/postgresql/17/bin' >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm run build
+      - run: |
+          npm run db:migrate
+          npm run db:migrate
+          npm run db:seed
+          npm run db:seed
+          npm run check:phase0
+      - name: Build deployment image
+        run: docker build -t optical-phase0-api .
+      - name: Check AWS templates
+        run: pipx run cfn-lint infra/aws/database.yml infra/aws/api.yml
