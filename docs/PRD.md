@@ -4,17 +4,18 @@
 
 Give a multi-branch optometry clinic in Iloilo one place to track sellable stock, handle supplier and branch movements, run checkout, and follow eyewear from exam through collection. The first live release includes both clinical and branch operations. The [phase plan](PHASES.md) orders the work leading up to that release.
 
-The daily operating screens use Philippine pesos (PHP) and Asia/Manila time. One clinic organization with multiple locations is the first deployment model. The number of demo branches is sample data. Full general ledger accounting, claims processing, appointments, e-commerce, and offline posting are future product decisions. Vendor features outside the prototypes are research input.
+The daily operating screens use Philippine pesos (PHP) and Asia/Manila time. One clinic organization with multiple locations is the first deployment model. The number of demo branches is sample data. V1 includes offline sales, online booking, corporate/HMO accounts and all other required additions in [Additional Features.pdf coverage](ADDITIONAL-FEATURES.md). Full general ledger accounting, full insurer claims processing and e-commerce are future product decisions. Salary and payroll are outside V1. Payroll and attendance device import are a separate project subject to owner confirmation.
 
 ## People and scope
 
 | Role | Default landing | Capabilities |
 | --- | --- | --- |
-| Owner / administrator | Dashboard | Manage branch membership and configuration, browse aggregate branch operations, analyze and export sales, and approve corrections where assigned. Clinical access requires a separate grant. |
+| Owner / administrator | Dashboard | Manage branch membership and configuration, browse aggregate branch operations, analyze and export sales, and approve corrections where assigned. Only the owner can access the cross-branch staff register. Clinical access requires a separate grant. |
 | Branch manager / stock staff | Branch overview | Maintain catalog and suppliers where granted, receive POs, count stock, dispatch from and receive into assigned branches, and review local jobs and shifts. |
-| Counter staff | New sale | Sell from the active branch, view sellable stock, find the customer and assess prescription eligibility using a limited summary, manage permitted jobs and payments, close own shift. |
+| Counter staff | New sale | Sell from the active branch online or offline within approved counter procedures, view sellable stock, find the shared patient profile and assess prescription eligibility using a limited summary, manage permitted jobs and payments, and close own shift. |
 | Optometrist | Patient records | Find authorized patients, record exams, issue or supersede prescriptions, recommend follow-up, and hand off a prescription to dispensing. |
 | Lab / dispensing staff | Optical jobs | Read assigned job details and minimum required measurements, update lab progress and pickup handoff according to role. An external lab account or integration is a separate launch decision. |
+| Patient / guardian | Public booking link | Book a slot that appears in the clinic calendar. Family and guardian associations govern child visibility wherever patient information is displayed. |
 
 An all-branches read view aggregates branches the actor may access. Writes use a specific location. A person can hold multiple grants and see the active branch and role context before committing work.
 
@@ -48,6 +49,27 @@ Each row is required for the first release unless the row calls out a pilot-only
 | SHIFT-01 | Show cashier/branch and shift period. Submit blind cash count once, then reveal expected amount, variance and manager follow-up. Summarize sale count, card/e-wallet totals and approved refunds. |
 | AN-01 | Filter 7 days, 30 days and 12 months and one or more permitted branches. Show revenue trends, branch share and comparisons, sales and eye exam counts, average sale, category breakdown including services, top products and payment mix. Export the same scoped filters to PDF and Excel with generation date and metric definitions. |
 | DEMO-01 | Keep both source HTML files usable for review with example data. Provide synthetic pilot fixtures and a reset flow only in disposable demo environments. Reference code uses illustrative USD, tax, role switches and delivery/export stubs. |
+
+## Additional Features requirements
+
+The linked specifications supply the exact fields, workflow details and acceptance examples from the PDF. Requirement IDs are used in the [phase plan](PHASES.md) and [source coverage index](ADDITIONAL-FEATURES.md).
+
+| ID | Capability |
+| --- | --- |
+| CL-05 | [Shared patient profile](PATIENTS-AND-CHECKUPS.md#cl-05--shared-patient-profile) with add/edit/view, family and guardian links, dated consent, discount eligibility, duplicate warning and merge, and the five profile tabs. |
+| CL-06 | [Complete checkup](PATIENTS-AND-CHECKUPS.md#cl-06--one-checkup-record-per-visit) including the clinical fields, documented visit and amendment history, owner-editable diagnosis list, and attachments. |
+| CL-07 | [Comparison and dispensing output](PATIENTS-AND-CHECKUPS.md#cl-07--comparison-prescription-and-sale) including trends, copy and validate, inclusive threshold highlighting, a printable slip, and one-click sale. |
+| HR-01 | [Owner-only staff records](STAFF-RECORDS.md) across branches, with logged government ID reveal, contributions, documents, license alerts, attendance, performance and flags. |
+| V1-01 | [Offline checkout](V1-OPERATIONS.md#offline-posting-design) with durable local sales, reconnect sync and dedicated phase. |
+| V1-02 | Reorder-driven POs and supplier payables. |
+| V1-03 | Lab and supplier tracking, expected dates, remakes and warranty claims. |
+| V1-04 | Installments and unpaid customer balances older than 30 days. |
+| V1-05 | Monthly branch/cashier targets on dashboard and staff commissions. |
+| V1-06 | Daily owner summary and instant cash variance, late job and low-stock alerts. |
+| V1-07 | Loyalty points or referral discount with linked family context. |
+| V1-08 | Corporate and HMO accounts with company billing and guarantee letter number. |
+| V1-09 | Public appointment booking link feeding the clinic calendar. |
+| V1-10 | Conditional future project for payroll and attendance-device import after owner confirmation. See [detailed V1 operations and scope](V1-OPERATIONS.md). |
 
 ## Quality and launch checks
 
