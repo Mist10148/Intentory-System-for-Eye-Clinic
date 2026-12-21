@@ -47,3 +47,19 @@ Validate text and focus contrast in actual states. Use the operating system's re
 - Keep undo for cart removal and other draft edits. After posting, link to the transaction and the authorized correction workflow. Job move-back follows transition rules in the [technical design](ARCHITECTURE.md).
 - Use live status for scan results and saved operations and alerts for blocked attempts. Render persistent messages for issues that require action. Keep field-level labels, errors, table headers, active filter state, keyboard access, and readable charts as acceptance checks.
 - Validate at 360 px, 768 px and a desktop viewport, with zoom, touch and keyboard. Check branch switching, open/close dialog focus, lengthy patient and SKU names, sticky cart layout and stale stock UI.
+
+## Additional Features screens
+
+Use the [PDF coverage index](ADDITIONAL-FEATURES.md) for field-level requirements. Extend the mockup's patient split view, exam refraction panel, sticky sale summary and lab queue using these patterns.
+
+| Workflow | Interface and interaction |
+| --- | --- |
+| Shared profile | Add/Edit/View, with **Overview**, **Checkups**, **Prescriptions**, **Orders and payments**, and **Documents** tabs. Group fields on edit, show age beside DOB and dates beside consent and ID expiry. Offer search/link for guardian and each child. Show a duplicate warning with side-by-side identity and explicit confirmation before merging. Keep medical history out of the cashier work surface. |
+| Full checkup | Show patient, branch, clinician and visit type above the ten exam sections. Keep the OD/OS refraction layout and use labeled OD/OS/OU grids for acuity. Permit blank optional tests, show diagnosis eye tags and allow an attachment preview with file permissions. Show the amendment action and history on finalized visits. |
+| Exam comparison and slip | Display current, previous and older exams in a scrollable table with field labels and signed changes. On narrow displays keep the selected field and active exams in view. Highlight changes at or above the threshold using text and color. Provide per-eye sphere/cylinder charts with tabular values. Keep Copy previous values, Print prescription and the one-click New sale action on saved exams as appropriate. |
+| Staff register | Owner navigation opens a branch-filterable staff table with red flags for missing numbers, expired documents, current unpaid contributions and expiring license. Detail groups profile, numbers, contributions, documents, license, attendance, performance and notes. Reveal on demand with clear masking state. Show the reminder lead time and next action in license information. |
+| Offline POS | Keep product/cart workflow and branch visible with connection and queue status. Show pending versus synced in recent sales. Review conflict by original request and show recoverable actions without clearing the intent. Keep the local sale reference distinct from an invoice number. |
+| Purchase and job detail | Put reorder-to-PO on the suggestion row, and show supplier payable due date, paid and outstanding on review. Show lab, supplier, expected date, days at lab, remakes and warranty alongside the job timeline. |
+| Balances, company and loyalty | Show deposit, installments, aging filters and payments in checkout and Orders and payments. Capture company/HMO payer plus guarantee letter number. Display points or referral discount and linked family context only where authorized. |
+| Dashboard and owner alerts | Show monthly branch and cashier actual versus target, with scoped commission detail. Display alert type, record and branch from the daily summary or instant alert, and route to the applicable stock, shift or job view. |
+| Appointments | Public mobile-first booking link offers slot selection and confirmation. Internal calendar shows the booking with branch and scheduling details under staff authorization. Show capacity conflicts and return to slot selection. |
