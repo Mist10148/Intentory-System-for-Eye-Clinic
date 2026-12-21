@@ -8,6 +8,7 @@ import pg from "pg";
 import { buildApp } from "../src/api/app.ts";
 import { createPool, requireSyntheticDatabase } from "../src/api/db/pool.ts";
 import { verifyPhase1 } from "./verify-phase1.ts";
+import { verifyPhase2 } from "./verify-phase2.ts";
 
 const source = requireSyntheticDatabase();
 const expected = JSON.parse(await readFile("db/fixtures/iloilo-walkthrough.json", "utf8"));
@@ -115,7 +116,8 @@ try {
   } finally {
     await restored.end();
   }
-  if (process.argv.includes("--phase1")) await verifyPhase1(restoredUrl.href);
+  if (process.argv.includes("--phase1") || process.argv.includes("--phase2")) await verifyPhase1(restoredUrl.href);
+  if (process.argv.includes("--phase2")) await verifyPhase2(restoredUrl.href);
   console.log("Phase 0 HTTP, branch fixture and PostgreSQL backup/restore checks passed.");
 } finally {
   try {
