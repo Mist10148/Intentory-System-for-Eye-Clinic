@@ -85,6 +85,15 @@ td small, th small { display: block; font-weight: 400; margin-top: .2rem; overfl
 .membership-list { padding: 0; list-style: none; }
 .membership-list li { border-bottom: 1px solid var(--border); padding: .45rem 0; display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; align-items: center; }
 .membership-list .actions { margin: 0; }
+.document-lines { display: grid; gap: .7rem; margin-block-start: .8rem; }
+.document-line { min-width: 0; margin: 0; padding: .7rem .85rem; border: 1px solid var(--border); border-radius: .65rem; }
+.document-line legend { padding-inline: .35rem; font-weight: 650; }
+.record-card, .item-detail, .document-line, .event-list { overflow-wrap: anywhere; }
+.document-action { margin-block-start: .9rem; }
+.document-action summary { min-height: 44px; padding-block: .65rem; color: #0b5750; font-weight: 650; cursor: pointer; }
+.event-list { display: grid; gap: .65rem; padding-inline-start: 1.5rem; }
+.movement-link { margin-inline-start: .5rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (max-width: 760px) {
   .shell-header { flex-wrap: wrap; gap: .6rem 1rem; }

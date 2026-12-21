@@ -6,7 +6,10 @@ type InventoryProps = ViewProps & { params: URLSearchParams };
 type LedgerResult = { entries: Movement[]; nextOffset: number | null };
 const values = new Intl.NumberFormat("en-PH");
 const dates = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" });
-const movementNames: Record<string, string> = { opening: "Opening", receipt: "Manual receipt", issue: "Manual issue", count: "Count correction" };
+const movementNames: Record<string, string> = {
+  opening: "Opening", receipt: "Manual receipt", issue: "Manual issue", count: "Count correction",
+  purchase_receipt: "Purchase receipt", transfer_dispatch: "Transfer dispatch", transfer_receipt: "Transfer receipt",
+};
 
 function ProductForm({ props, item, close }: { props: ViewProps; item: Stock | null; close: () => void }) {
   const mutation = useSave(props);
@@ -124,7 +127,17 @@ export function Inventory(props: InventoryProps) {
           }}>Edit variant</button>}
         </div>
         <StockTable rows={detail.data!} onSelect={selectPosition} />
-        {position && history && <div className="actions"><button className="secondary" onClick={() => props.navigate("/ledger?" + query({ branch: position.branchId, item: item.productId }))}>View branch ledger</button></div>}
+        {position && history && <div className="actions">
+          <button className="secondary" onClick={() => props.navigate("/ledger?" + query({ branch: position.branchId, item: item.productId }))}>View branch ledger</button>
+          {manage && position.low && <button className="secondary" onClick={() => props.navigate("/purchasing?" + query({
+            branch: position.branchId, view: "reorder", product: item.productId,
+          }))}>Replenish low stock</button>}
+          {manage && position.low && props.session.branches.filter((branch) =>
+            branch.active && (props.session.actor.owner || branch.roles.includes("stock"))).length > 1 &&
+            <button className="secondary" onClick={() => props.navigate("/transfers?" + query({
+              branch: position.branchId, draft: "yes", destination: position.branchId, product: item.productId,
+            }))}>Draft transfer</button>}
+        </div>}
       </section>
       {editing && <ProductForm props={props} item={item} close={() => { props.setDirty(false); setEditing(false); }} />}
       {position && manage && !editing && <StockControls props={props} item={position} correction={correction} />}
@@ -163,7 +176,7 @@ function StockTable({ rows, onSelect }: { rows: Stock[]; onSelect: (row: Stock) 
 }
 
 export function Ledger(props: InventoryProps) {
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(props.params.get("search") ?? "");
   const [offset, setOffset] = useState(0);
   const item = props.params.get("item") || "";
   const list = useData<LedgerResult>("/ledger?" + query({

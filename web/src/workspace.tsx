@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { api, query, roleNames, stockRoles, useData, write, type Session } from "./api";
+import { api, ApiError, query, roleNames, stockRoles, useData, write, type Session } from "./api";
 import { Branches } from "./branches";
 import { Inventory, Ledger } from "./inventory";
+import { Purchasing } from "./purchasing";
+import { Transfers } from "./transfers";
 
 export type ViewProps = {
   token: string; session: Session; branchId: string; revision: number;
@@ -13,24 +15,42 @@ export function useSave(props: ViewProps) {
   const running = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  async function save<T>(path: string, method: string, data: object | undefined, message: string | ((result: T) => string), done?: () => void) {
+  async function save<T>(path: string, method: string, data: object | undefined,
+    message: string | ((result: T) => string), done?: (result: T) => void, keyed = false) {
     if (running.current) return;
     running.current = true;
     setBusy(true);
     setError("");
+    let pendingKey: string | undefined;
     try {
+      if (keyed) {
+        const fingerprint = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([path, data])));
+        pendingKey = `optical.pending.${props.session.actor.id}.${Array.from(new Uint8Array(fingerprint), (byte) =>
+          byte.toString(16).padStart(2, "0")).join("")}`;
+        const requestKey = sessionStorage.getItem(pendingKey) ?? crypto.randomUUID();
+        sessionStorage.setItem(pendingKey, requestKey);
+        data = { ...data, requestKey };
+      }
       const result = await api<T>(path, props.token, write(method, data));
+      if (pendingKey) sessionStorage.removeItem(pendingKey);
       props.setDirty(false);
       props.refresh(typeof message === "function" ? message(result) : message);
-      done?.();
+      done?.(result);
     } catch (problem) {
-      setError(problem instanceof Error ? problem.message : "Could not save the change.");
+      const rejected = problem instanceof ApiError && problem.status < 500 && problem.status !== 408;
+      if (pendingKey && rejected) sessionStorage.removeItem(pendingKey);
+      setError(keyed && !rejected
+        ? "Could not confirm the result. Retry this submission with the same values."
+        : problem instanceof Error ? problem.message : "Could not save the change.");
     } finally {
       running.current = false;
       setBusy(false);
     }
   }
-  return { save, busy, error };
+  function post<T>(path: string, data: object, message: string | ((result: T) => string), done?: (result: T) => void) {
+    return save(path, "POST", data, message, done, true);
+  }
+  return { save, post, busy, error };
 }
 
 export function RequestMessage({ error, loading }: { error?: string; loading?: boolean }) {
@@ -46,6 +66,7 @@ export function Workspace({ token, seedSession, signOut }: {
   const [message, setMessage] = useState("");
   const dirty = useRef(false);
   const current = useRef(location);
+  const heading = useRef<HTMLHeadingElement>(null);
   const refreshed = useData<Session>("/session", token, revision);
   const session = refreshed?.data ?? seedSession;
   const url = new URL(location, window.location.origin);
@@ -95,6 +116,9 @@ export function Workspace({ token, seedSession, signOut }: {
       window.removeEventListener("beforeunload", onUnload);
     };
   }, []);
+  useEffect(() => {
+    heading.current?.focus();
+  }, [location]);
 
   const props: ViewProps = {
     token, session, branchId: effectiveBranch, revision, navigate, canDiscard: allowLeave,
@@ -102,7 +126,10 @@ export function Workspace({ token, seedSession, signOut }: {
     refresh(notice) { setMessage(notice); setRevision((value) => value + 1); },
   };
   const scope = query({ branch: selected?.id || "" });
-  const heading = section === "/branches" ? "Branches" : section === "/inventory" ? "Inventory" : section === "/ledger" ? "Stock ledger" : "View unavailable";
+  const headings: Record<string, string> = {
+    "/branches": "Branches", "/inventory": "Inventory", "/ledger": "Stock ledger",
+    "/purchasing": "Purchasing", "/transfers": "Transfers",
+  };
   function nav(path: string, label: string) {
     const href = path + (scope ? "?" + scope : "");
     return <a key={path} href={href} aria-current={section === path ? "page" : undefined}
@@ -128,17 +155,22 @@ export function Workspace({ token, seedSession, signOut }: {
       <nav aria-label="Workspace">
         {nav("/branches", "Branches")}
         {canReadStock && nav("/inventory", "Inventory")}
+        {canReadLedger && nav("/purchasing", "Purchasing")}
+        {canReadLedger && nav("/transfers", "Transfers")}
         {canReadLedger && nav("/ledger", "Stock ledger")}
       </nav>
       <main id="content">
-        <div className="page-heading"><p className="eyebrow">{selected?.name ?? "Branch operations"}{labels.length > 0 ? ` · ${labels.join(", ")}` : ""}</p><h1>{heading}</h1></div>
+        <div className="page-heading"><p className="eyebrow">{selected?.name ?? "Branch operations"}{labels.length > 0 ? ` · ${labels.join(", ")}` : ""}</p>
+          <h1 ref={heading} tabIndex={-1}>{headings[section] ?? "View unavailable"}</h1></div>
         {message && <p className="notice success" role="status">{message}</p>}
         {refreshed?.error ? <p role="alert" className="notice error">{refreshed.error}</p>
           : notInScope ? <p className="notice error" role="alert">This branch is outside your access.</p>
           : section === "/branches" ? <Branches key={effectiveBranch} {...props} />
           : section === "/inventory" && canReadStock ? <Inventory key={route.href} {...props} params={route.searchParams} />
+          : section === "/purchasing" && canReadLedger ? <Purchasing key={route.href} {...props} params={route.searchParams} />
+          : section === "/transfers" && canReadLedger ? <Transfers key={route.href} {...props} params={route.searchParams} />
           : section === "/ledger" && canReadLedger ? <Ledger key={route.href} {...props} params={route.searchParams} />
-          : <p className="notice error" role="alert">This view is unavailable for your account or is outside Phase 1.</p>}
+          : <p className="notice error" role="alert">This view is unavailable for your account.</p>}
       </main>
     </div>
   </>;
