@@ -36,6 +36,8 @@ See the [Phase 1 local walkthrough and verification](PHASE-1.md). Official invoi
 | P2.3 Build multi-line draft and prefilled transfer route (TR-01) | P1.5 | A low-stock position starts a draft with suggested source and projected counts. Draft has zero stock impact. |
 | P2.4 Post and confirm transfer (TR-02) | P2.3 | Dispatch lowers source. Destination stays unchanged until receipt. Same-branch, stale, denied, retried and discrepant paths preserve correct state. |
 
+See the [Phase 2 walkthrough](PHASE-2.md) for the implemented workflows and synthetic verification.
+
 ## Phase 3 · Clinical records and prescription handoff
 
 | Task | Depends on | Completion evidence |

@@ -16,7 +16,7 @@ These files prepare the Phase 0 deployment. Cloud provisioning and account appro
 2. Deploy [database.yml](database.yml) with the chosen VPC, private DB subnets and the API security group. Read the endpoint and admin secret ARN from stack outputs. Allow the authorized database operator a private administration path.
 3. Connect to PostgreSQL over verified TLS as the database administrator through that private path. Create a dedicated migration role with the rights to create and own the schema in the optical database, and a separate runtime login. Store each password-bearing PostgreSQL URL as a plain Secrets Manager secret string for the task definitions. URL-encode special characters and omit SSL flags. The image uses the Amazon RDS CA bundle and verifies TLS.
 4. Deploy [api.yml](api.yml) at desired count zero using the versioned image, scoped execution role, secret ARNs and network inputs. Launch its migration task once in the same private subnets and task security group, with public IP disabled. Inspect its exit code and logs. The image excludes the development fixture and does not seed cloud databases.
-5. As the database operator grant the runtime role the Phase 1 privileges below. Create staff identity mappings in `ops.staff` with `provider='cognito'` and the user's Cognito `sub`. Set `owner=true` only for an approved owner. The owner assigns branch roles to active staff through Staff access.
+5. As the database operator grant the runtime role the privileges below after migrations run. Create staff identity mappings in `ops.staff` with `provider='cognito'` and the user's Cognito `sub`. Set `owner=true` only for an approved owner. The owner assigns branch roles to active staff through Staff access.
 
    ```sql
    GRANT CONNECT ON DATABASE optical TO optical_runtime;
@@ -28,11 +28,19 @@ These files prepare the Phase 0 deployment. Cloud provisioning and account appro
      ops.adjustment_requests TO optical_runtime;
    GRANT INSERT, DELETE ON ops.memberships TO optical_runtime;
    GRANT INSERT ON ops.movements TO optical_runtime;
+   GRANT SELECT, INSERT ON ops.suppliers, ops.reorder_defaults, ops.purchase_orders,
+     ops.purchase_lines, ops.purchase_receipts, ops.purchase_receipt_lines, ops.supplier_bills,
+     ops.supplier_payments, ops.transfers, ops.transfer_lines, ops.transfer_events,
+     ops.transfer_event_lines, ops.procurement_requests TO optical_runtime;
+   GRANT UPDATE ON ops.suppliers, ops.reorder_defaults TO optical_runtime;
+   GRANT UPDATE (version) ON ops.purchase_orders TO optical_runtime;
+   GRANT UPDATE (status, version) ON ops.transfers TO optical_runtime;
+   GRANT UPDATE (result) ON ops.procurement_requests TO optical_runtime;
    ```
 
    Keep ownership and schema modification with the migration role. Adjust default connectivity grants to the clinic's approved least-privilege model.
 6. Update the API stack desired count to one. Confirm the ECS task reaches steady state and the load balancer reports the ready route as healthy. Set the API hostname DNS to the load balancer and verify external HTTPS. The live and ready endpoints expose service status only.
-7. Use [amplify.yml](../../amplify.yml) at the repository root. Set `VITE_API_ORIGIN` to the exact HTTPS API origin without a trailing slash. Set `VITE_COGNITO_ISSUER` to the Cognito user pool issuer, `VITE_COGNITO_CLIENT_ID` to the same public app client ID, and `VITE_COGNITO_LOGIN_DOMAIN` to the Cognito managed-login origin for hosted sign-out. Use an SPA rewrite for `/branches`, `/inventory` and `/ledger`, keeping manifests, icons and bundled assets served directly. Verify sign-in, sign-out and branch isolation on the deployed Amplify origin before accepting real records.
+7. Use [amplify.yml](../../amplify.yml) at the repository root. Set `VITE_API_ORIGIN` to the exact HTTPS API origin without a trailing slash. Set `VITE_COGNITO_ISSUER` to the Cognito user pool issuer, `VITE_COGNITO_CLIENT_ID` to the same public app client ID, and `VITE_COGNITO_LOGIN_DOMAIN` to the Cognito managed-login origin for hosted sign-out. Use an SPA rewrite for `/branches`, `/inventory`, `/ledger`, `/purchasing` and `/transfers`, keeping manifests, icons and bundled assets served directly. Verify sign-in, sign-out and branch isolation on the deployed Amplify origin before accepting real records.
 8. Record the image digest and commit deployed, log group, RDS backup configuration, cost alarms, API health evidence, and recovery contacts. Roll forward with a migration reviewed for backward compatibility. Roll back the API by restoring the previous image digest only if database compatibility still holds. Use a separate instance for RDS restore rehearsal.
 
 ## AWS references

@@ -4,7 +4,7 @@ A mobile-friendly mini-ERP for multi-branch optometry clinics, with the first re
 
 ## Current status
 
-The React and TypeScript app includes Phase 1 staff sign-in, branches, catalog, stock balances and the adjustment ledger. Start with the [Phase 1 walkthrough](docs/PHASE-1.md) and [local setup](docs/PHASE-0.md#p04--verify-locally), or the [AWS runbook](infra/aws/README.md) for deployment configuration. The live pilot and later workflows are tracked in the [implementation plan](docs/PHASES.md).
+The React and TypeScript app includes staff sign-in, branch inventory, purchasing, supplier payables and transfers. Start with the [Phase 2 walkthrough](docs/PHASE-2.md) and [local setup](docs/PHASE-0.md#p04--verify-locally), or the [AWS runbook](infra/aws/README.md) for deployment configuration. The live pilot and later workflows are tracked in the [implementation plan](docs/PHASES.md).
 
 ## Start here
 
