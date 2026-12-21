@@ -28,6 +28,12 @@ Parameters:
     Type: String
     AllowedPattern: 'https://[^/\s]+'
     Description: Exact HTTPS Amplify origin with no trailing slash
+  CognitoUserPoolId:
+    Type: String
+    Description: Cognito user pool for staff access tokens
+  CognitoClientId:
+    Type: String
+    Description: Public browser app client ID for the staff user pool
   DesiredCount:
     Type: Number
     Default: 0
@@ -52,6 +58,9 @@ Resources:
           Essential: true
           Environment:
             - { Name: WEB_ORIGIN, Value: !Ref WebOrigin }
+            - { Name: AUTH_MODE, Value: cognito }
+            - { Name: COGNITO_USER_POOL_ID, Value: !Ref CognitoUserPoolId }
+            - { Name: COGNITO_CLIENT_ID, Value: !Ref CognitoClientId }
           Secrets:
             - { Name: DATABASE_URL, ValueFrom: !Ref RuntimeDatabaseSecretArn }
           PortMappings:

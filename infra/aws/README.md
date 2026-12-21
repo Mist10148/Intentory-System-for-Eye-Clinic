@@ -8,6 +8,7 @@ These files prepare the Phase 0 deployment. Cloud provisioning and account appro
 - Create the ECS cluster, ECR repository, an ACM certificate and HTTPS listener, and an IP target group on HTTP port 3000. Associate the target group with an HTTPS listener rule for the API hostname. Configure the target group's check as `GET /api/health/ready` with success code 200. Limit the ECS task security group ingress on port 3000 to the load balancer security group.
 - Create an ECS task execution role trusted by ECS tasks. Give it permissions for ECR image retrieval, CloudWatch Logs and retrieval of the two named database secrets. Add KMS decrypt permission only if the chosen secret key requires it. Keep operator access to task launch and role pass scoped.
 - Create an Amplify Hosting app for the repository. Reserve the exact HTTPS frontend origin and an HTTPS API hostname. Protect pilot access as appropriate for a synthetic environment.
+- Configure an invite-only Cognito user pool, managed-login domain and public app client with authorization code + PKCE and the `openid` scope. Register the Amplify root URL with trailing slash for both callback and logout. Pass the pool ID and client ID to the API stack. See the [Cognito authorization endpoint](https://docs.aws.amazon.com/cognito/latest/developerguide/authorization-endpoint.html).
 
 ## Sequence
 
@@ -15,17 +16,23 @@ These files prepare the Phase 0 deployment. Cloud provisioning and account appro
 2. Deploy [database.yml](database.yml) with the chosen VPC, private DB subnets and the API security group. Read the endpoint and admin secret ARN from stack outputs. Allow the authorized database operator a private administration path.
 3. Connect to PostgreSQL over verified TLS as the database administrator through that private path. Create a dedicated migration role with the rights to create and own the schema in the optical database, and a separate runtime login. Store each password-bearing PostgreSQL URL as a plain Secrets Manager secret string for the task definitions. URL-encode special characters and omit SSL flags. The image uses the Amazon RDS CA bundle and verifies TLS.
 4. Deploy [api.yml](api.yml) at desired count zero using the versioned image, scoped execution role, secret ARNs and network inputs. Launch its migration task once in the same private subnets and task security group, with public IP disabled. Inspect its exit code and logs. The image excludes the development fixture and does not seed cloud databases.
-5. As the database operator grant the runtime role only the required read for the health check. Example for a runtime role called `optical_runtime`:
+5. As the database operator grant the runtime role the Phase 1 privileges below. Create staff identity mappings in `ops.staff` with `provider='cognito'` and the user's Cognito `sub`. Set `owner=true` only for an approved owner. The owner assigns branch roles to active staff through Staff access.
 
    ```sql
    GRANT CONNECT ON DATABASE optical TO optical_runtime;
-   GRANT USAGE ON SCHEMA phase0 TO optical_runtime;
-   GRANT SELECT ON phase0.walkthroughs TO optical_runtime;
+   GRANT USAGE ON SCHEMA ops TO optical_runtime;
+   GRANT SELECT ON ops.branches, ops.staff, ops.memberships, ops.products,
+     ops.stock_positions, ops.reservations, ops.movements, ops.position_balances,
+     ops.adjustment_requests TO optical_runtime;
+   GRANT INSERT, UPDATE ON ops.branches, ops.products, ops.stock_positions,
+     ops.adjustment_requests TO optical_runtime;
+   GRANT INSERT, DELETE ON ops.memberships TO optical_runtime;
+   GRANT INSERT ON ops.movements TO optical_runtime;
    ```
 
    Keep ownership and schema modification with the migration role. Adjust default connectivity grants to the clinic's approved least-privilege model.
 6. Update the API stack desired count to one. Confirm the ECS task reaches steady state and the load balancer reports the ready route as healthy. Set the API hostname DNS to the load balancer and verify external HTTPS. The live and ready endpoints expose service status only.
-7. Use [amplify.yml](../../amplify.yml) at the repository root. Set `VITE_API_ORIGIN` to the exact HTTPS API origin without a trailing slash, and deploy the web build. Use an SPA rewrite for browser routes when routes are added, keeping manifests, icons, and bundled assets served directly. Confirm the Amplify origin matches `WebOrigin` in the API stack and check the connection panel in a browser.
+7. Use [amplify.yml](../../amplify.yml) at the repository root. Set `VITE_API_ORIGIN` to the exact HTTPS API origin without a trailing slash. Set `VITE_COGNITO_ISSUER` to the Cognito user pool issuer, `VITE_COGNITO_CLIENT_ID` to the same public app client ID, and `VITE_COGNITO_LOGIN_DOMAIN` to the Cognito managed-login origin for hosted sign-out. Use an SPA rewrite for `/branches`, `/inventory` and `/ledger`, keeping manifests, icons and bundled assets served directly. Verify sign-in, sign-out and branch isolation on the deployed Amplify origin before accepting real records.
 8. Record the image digest and commit deployed, log group, RDS backup configuration, cost alarms, API health evidence, and recovery contacts. Roll forward with a migration reviewed for backward compatibility. Roll back the API by restoring the previous image digest only if database compatibility still holds. Use a separate instance for RDS restore rehearsal.
 
 ## AWS references
