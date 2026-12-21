@@ -1,15 +1,17 @@
 # Research and decisions
 
-The [product requirements](PRD.md) and [prototype coverage matrix](TRACEABILITY.md) define project scope. Vendor pages provide examples of industry workflows and interface patterns. Their implementation claims and reported outcomes are vendor descriptions.
+The [product requirements](PRD.md), [Additional Features PDF coverage](ADDITIONAL-FEATURES.md) and [prototype coverage matrix](TRACEABILITY.md) define project scope. Vendor pages provide examples of industry workflows and interface patterns. Their implementation claims and reported outcomes are vendor descriptions.
 
 | Source | Relevant observation | Application |
 | --- | --- | --- |
-| [WorkDo Optical Eyecare Center](https://workdo.io/product/dash-saas-add-ons/optical-eyecare-center-dash-saas-add-on/) | Connects eye testing, patient histories, prescription expiry, eyewear orders, stock, payments and reporting. | Keep the exam, prescription and eyewear job linked through an explicit handoff. Treat accounting suite and appointments as separate product choices. |
-| [Data Value optical retail](https://datavalue.solutions/industries/retail/optical-shops/) | Emphasizes variants, separate branch stock, product lookup and checkout, transfers and counter operations. | Preserve item variant identity, branch-specific quantities, scanner-first POS and blind cash close. Validate connectivity during pilot before designing offline posting. |
+| [WorkDo Optical Eyecare Center](https://workdo.io/product/dash-saas-add-ons/optical-eyecare-center-dash-saas-add-on/) | Connects eye testing, patient histories, prescription expiry, eyewear orders, stock, payments and reporting. | Link exam, prescription and eyewear job. Online appointments are required by the PDF. Full accounting remains a separate product choice. |
+| [Data Value optical retail](https://datavalue.solutions/industries/retail/optical-shops/) | Emphasizes variants, separate branch stock, product lookup and checkout, transfers and counter operations. | Preserve item variant identity, branch-specific quantities, scanner-first POS and blind cash close. Validate the required offline sales flow against actual pilot connectivity. |
 | [Glasson optical shop software](https://www.glasson.app/blog/optical-shop-software-why-your-choice-determines-whether-you-scale-or-struggle/) | Describes workflows spanning examinations, lens selection, laboratory work and pickup. | Preserve prescription and fitting details through lab handoff with minimal exposure. Treat contact lens lot and expiry tracking as a possible extension to evaluate with the clinic. |
 | [Asaan Optics multi-branch](https://asaanoptics.com/features/multi-branch) | Shows an owner roll-up, location cards, branch switch and clear visual branch context. | Use a persistent current branch and authorized aggregate view. The approved two-stage transfer comes from the branch operations prototype. |
 
 ## Decisions
+
+- **Additional Features scope.** The PDF supplies the expanded patient, checkup and owner staff requirements, and nine V1 operations. Salary and payroll remain outside V1, with payroll and attendance-device import to be considered as a separate project only after owner confirmation.
 
 - **Joint first release.** Launch the clinical path and multi-branch inventory/operations together. The phases define internal dependencies and integration checkpoints.
 - **Physical transfers have two posting events.** Dispatch reduces source stock. Receipt credits destination stock. Use the quick route and quantity preview from the optical demo together with the workflow from the mini-ERP.
