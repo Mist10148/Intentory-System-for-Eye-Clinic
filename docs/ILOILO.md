@@ -18,6 +18,12 @@ Under the EOPT invoicing regulations, the invoice is the primary sales document 
 - Validate taxpayer/branch registration, identifiers and serial series, required invoice fields, tax categorization of goods and services, discounts including applicable senior/PWD treatment, and how to handle deposits, settlements, refunds and voids. Use approved settings rather than the demo's fixed tax percentage.
 - Confirm with the clinic's accountant and applicable Revenue District Office which approved POS, invoicing or existing issuing process applies. Validate whether the clinic is covered by electronic issuance/reporting and which rules and deadlines apply at go-live. Persist links to the compliance-approved document or adapter response. [BIR RMO No. 24-2023](https://bir-cdn.bir.gov.ph/local/pdf/RMO%20No.%2024-2023%20Digest%20FINAL.pdf) · [2025 BIR revenue regulations](https://www.bir.gov.ph/2025-Revenue-Regulations?label=2025+Revenue+Regulations&to=2025-Revenue-Regulations&type=PAGE) · [2026 BIR circulars](https://www.bir.gov.ph/2026-Revenue-Memorandum-Circulars)
 - Verify reprint, outage recovery, correction entries, and duplicate request behavior with the actual counter hardware and invoice workflow. Keep patient and prescription details off tax documents unless the clinic determines a field is required.
+- Confirm senior/PWD eligible items and staff verification of number and expiry. Validate the authorized offline sales, payment and invoicing procedures during a branch outage and a reconnect. Review the recording of installments, supplier payables, and company/HMO billing with guarantee letter numbers.
+
+## Staff and booking launch checks
+
+- Review the owner's access, masking and logged reveal of government numbers. Confirm which employee identifiers are applicable, which monthly contribution record is required, and how the clinic will protect its personnel scans. Exercise the 60- and 30-day PRC alert schedule. See [staff records](STAFF-RECORDS.md).
+- Have the clinic validate acceptable booking fields, public-slot visibility, and checking a guardian's authority for each linked minor. Review dated consent capture and document access with the clinic's privacy lead. See [patient and checkup requirements](PATIENTS-AND-CHECKUPS.md).
 
 ## Pilot sign-off evidence
 
