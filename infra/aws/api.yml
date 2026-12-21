@@ -1,0 +1,108 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Optical API and migration tasks in an existing ECS network
+Parameters:
+  Cluster:
+    Type: String
+    Description: Existing ECS cluster ARN
+  Image:
+    Type: String
+    Description: Versioned Linux x86_64 API image in ECR, preferably by digest
+  ExecutionRoleArn:
+    Type: String
+    Description: ECS execution role with scoped ECR, logs, and Secrets Manager permissions
+  RuntimeDatabaseSecretArn:
+    Type: String
+    Description: Secrets Manager ARN containing the restricted runtime PostgreSQL URL as a plain secret string
+  MigrationDatabaseSecretArn:
+    Type: String
+    Description: Secrets Manager ARN containing the migration PostgreSQL URL as a plain secret string
+  PrivateSubnets:
+    Type: List<AWS::EC2::Subnet::Id>
+  TaskSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: Same group as ClientSecurityGroupId in the database stack
+  TargetGroupArn:
+    Type: String
+    Description: HTTPS ALB target group, target type ip, HTTP port 3000 and ready route health check
+  WebOrigin:
+    Type: String
+    AllowedPattern: 'https://[^/\s]+'
+    Description: Exact HTTPS Amplify origin with no trailing slash
+  DesiredCount:
+    Type: Number
+    Default: 0
+    MinValue: 0
+Resources:
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 30
+  ApiTask:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      NetworkMode: awsvpc
+      RequiresCompatibilities: [FARGATE]
+      Cpu: "256"
+      Memory: "512"
+      RuntimePlatform: { CpuArchitecture: X86_64, OperatingSystemFamily: LINUX }
+      ExecutionRoleArn: !Ref ExecutionRoleArn
+      ContainerDefinitions:
+        - Name: api
+          Image: !Ref Image
+          Essential: true
+          Environment:
+            - { Name: WEB_ORIGIN, Value: !Ref WebOrigin }
+          Secrets:
+            - { Name: DATABASE_URL, ValueFrom: !Ref RuntimeDatabaseSecretArn }
+          PortMappings:
+            - { ContainerPort: 3000, Protocol: tcp }
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref ApiLogs
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: api
+  MigrationTask:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      NetworkMode: awsvpc
+      RequiresCompatibilities: [FARGATE]
+      Cpu: "256"
+      Memory: "512"
+      RuntimePlatform: { CpuArchitecture: X86_64, OperatingSystemFamily: LINUX }
+      ExecutionRoleArn: !Ref ExecutionRoleArn
+      ContainerDefinitions:
+        - Name: migrate
+          Image: !Ref Image
+          Essential: true
+          Command: [node, dist/api/db/migrate.js]
+          Secrets:
+            - { Name: DATABASE_URL, ValueFrom: !Ref MigrationDatabaseSecretArn }
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref ApiLogs
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: migrate
+  ApiService:
+    Type: AWS::ECS::Service
+    Properties:
+      LaunchType: FARGATE
+      Cluster: !Ref Cluster
+      DesiredCount: !Ref DesiredCount
+      TaskDefinition: !Ref ApiTask
+      DeploymentConfiguration:
+        DeploymentCircuitBreaker: { Enable: true, Rollback: true }
+      HealthCheckGracePeriodSeconds: 30
+      LoadBalancers:
+        - { TargetGroupArn: !Ref TargetGroupArn, ContainerName: api, ContainerPort: 3000 }
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: DISABLED
+          SecurityGroups: [!Ref TaskSecurityGroupId]
+          Subnets: !Ref PrivateSubnets
+Outputs:
+  Service:
+    Value: !Ref ApiService
+  MigrationTaskDefinition:
+    Value: !Ref MigrationTask
