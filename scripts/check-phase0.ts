@@ -9,6 +9,7 @@ import { buildApp } from "../src/api/app.ts";
 import { createPool, requireSyntheticDatabase } from "../src/api/db/pool.ts";
 import { verifyPhase1 } from "./verify-phase1.ts";
 import { verifyPhase2 } from "./verify-phase2.ts";
+import { verifyPhase3 } from "./verify-phase3.ts";
 
 const source = requireSyntheticDatabase();
 const expected = JSON.parse(await readFile("db/fixtures/iloilo-walkthrough.json", "utf8"));
@@ -58,6 +59,7 @@ async function checkFixture(database: pg.Pool | pg.Client) {
 const directory = await mkdtemp(join(tmpdir(), "optical-restore-"));
 const archive = join(directory, "phase0.dump");
 const restoreDb = `optical_restore_${randomUUID().replaceAll("-", "")}`;
+const clinicalRestoreDb = restoreDb + "_clinical";
 const bootstrap = new URL(source);
 bootstrap.pathname = "/postgres";
 const connectionOptions = {
@@ -66,6 +68,7 @@ const connectionOptions = {
 };
 const admin = new pg.Client({ ...connectionOptions, connectionString: bootstrap.href });
 let restoreCreated = false;
+let clinicalRestoreCreated = false;
 
 try {
   const pool = createPool();
@@ -116,12 +119,43 @@ try {
   } finally {
     await restored.end();
   }
-  if (process.argv.includes("--phase1") || process.argv.includes("--phase2")) await verifyPhase1(restoredUrl.href);
-  if (process.argv.includes("--phase2")) await verifyPhase2(restoredUrl.href);
+  if (process.argv.some((argument) => /^--phase[123]$/.test(argument))) await verifyPhase1(restoredUrl.href);
+  if (process.argv.includes("--phase2") || process.argv.includes("--phase3")) await verifyPhase2(restoredUrl.href);
+  if (process.argv.includes("--phase3")) {
+    const clinical = await verifyPhase3(restoredUrl.href);
+    await admin.query(`CREATE DATABASE "${clinicalRestoreDb}"`);
+    clinicalRestoreCreated = true;
+    pgTool("pg_dump", ["--format=custom", "--no-owner", "--no-privileges", "--file", archive], restoreDb);
+    pgTool("pg_restore", ["--exit-on-error", "--single-transaction", "--no-owner", "--no-privileges",
+      "--dbname", clinicalRestoreDb, archive], clinicalRestoreDb);
+    restoredUrl.pathname = "/" + clinicalRestoreDb;
+    const clinicalDb = new pg.Client({ ...connectionOptions, connectionString: restoredUrl.href });
+    try {
+      await clinicalDb.connect();
+      const { rows } = await clinicalDb.query(
+        `SELECT d.content,r.snapshot,p.home_branch_id AS home,g.active FROM ops.patients p
+         JOIN ops.clinical_documents d ON d.patient_id=p.id JOIN ops.prescriptions r ON r.patient_id=p.id
+         JOIN ops.patient_grants g ON g.patient_id=p.id AND g.branch_id=$4
+         WHERE p.id=$1 AND d.id=$2 AND r.id=$3`,
+        [clinical.patientId, clinical.documentId, clinical.prescriptionId, clinical.otherBranchId],
+      );
+      assert.equal(rows[0]?.home, clinical.branchId);
+      assert.equal(rows[0]?.active, false);
+      assert.equal(rows[0]?.snapshot.newODSphere, "-3.25");
+      assert.equal(rows[0]?.content.toString(), "%PDF-1.4\n% Synthetic test");
+      console.log("Phase 3 clinical records, revoked grant, prescription snapshot and attachment bytes restored.");
+    } finally {
+      await clinicalDb.end();
+    }
+  }
   console.log("Phase 0 HTTP, branch fixture and PostgreSQL backup/restore checks passed.");
 } finally {
   try {
-    if (restoreCreated) await admin.query(`DROP DATABASE "${restoreDb}"`);
+    try {
+      if (clinicalRestoreCreated) await admin.query(`DROP DATABASE "${clinicalRestoreDb}"`);
+    } finally {
+      if (restoreCreated) await admin.query(`DROP DATABASE "${restoreDb}"`);
+    }
   } finally {
     await admin.end();
     await unlink(archive).catch((error) => { if (error.code !== "ENOENT") throw error; });
