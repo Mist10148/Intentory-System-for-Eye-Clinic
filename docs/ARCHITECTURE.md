@@ -9,7 +9,7 @@ Use a browser client, a server-authoritative application API and a transactional
 | Identity | Users, role grants, scoped branch memberships and sessions | Actor and branch context with each service |
 | Catalog and inventory | Branches, products/variants, supplier references, ledger and reservations | Stock projection and availability |
 | Purchasing and transfers | Purchase lines, delivery batches, transfer lines and transition events | Movement instructions to inventory |
-| Sales and shifts | Sale lines, invoices, payment events, refunds, shift and variance | Payment status and stock/job instructions |
+| Sales and shifts | Sale lines, internal payment events, refunds, shift and variance | Payment status and stock/job instructions |
 | Clinical | Patients, encounters, immutable issued prescription versions, recall and consent/preference records | A scoped dispensing snapshot and eligibility summary |
 | Optical jobs | Job records, lab event history, reservations and handoff | Scoped progress, promise dates and pickup requirements |
 | Reporting | Read models over posted transactions | Filtered aggregates and export jobs |
@@ -30,7 +30,7 @@ On hand is the sum of posted branch/SKU deltas. Reserved is the sum of active re
 | Transfer draft | Two distinct branch IDs, valid routable SKUs and positive lines | Transfer draft and lines. No ledger movement. |
 | Dispatch | Source permission, valid Draft, enough source availability | Outgoing movements, dispatch event and In transit state |
 | Receipt | Destination permission, valid In transit state, reviewed received quantities | Incoming movements, receipt event and Received state for confirmed full receipts |
-| Ready-stock sale | Cashier branch, eligible shift, available quantity, valid totals and payment | Sale, payment record, sale movement, invoice record when applicable |
+| Ready-stock sale | Cashier branch, eligible shift, available quantity, valid totals and payment | Sale, payment record and sale movement |
 | Made-to-order sale | Same branch and financial checks, eligible Rx where needed | Sale, deposit or payment, linked job, component reservations. Other ready-stock lines post immediately. |
 | Job pickup | Ready, reserve present, remaining balance accounted for | Settlement reference, issue, reservation release and Collected event |
 | Active job cancel | Authorized actor, reason and confirmation | Cancellation event and reservation release. Reconcile deposits separately through a linked financial adjustment. |
@@ -63,7 +63,7 @@ Distinguish input errors, denied access, missing records and concurrency conflic
 - Check the actor's clinical grant and patient access on every read, list, issue and export. A transfer of stock does not grant clinical access. Only appropriate staff can see full notes, and lab output contains the minimum production values.
 - Keep generic delivery payloads and least-privilege integration credentials. Store recall request and delivery outcomes, use a deduplication key, and preserve the patient’s preference without storing unnecessary message content.
 - Treat gateway capture and outbound delivery as external effects. Save a pending/settled/failed state and reconcile by provider reference. Use an outbox or equivalent recovery mechanism so retries after outages do not create duplicate effects. Do not store full card data or payment credentials.
-- Receipts and invoices are distinct document concepts. Use [Iloilo launch requirements](ILOILO.md) for local validation. Retain immutable issued documents and link any later correction, refund or payment proof to the original.
+- Preserve internal sale and payment history and link any later correction or refund to the original. A neutral external reference can link a clinic-issued document when needed. Official invoicing and BIR reporting are external clinic workflows.
 - A patient ID is canonical across clinical visits and sales. Keep a durable redirect from each merged ID, require authorized merges, and resolve related visits, orders and documents with their original attribution. Check a guardian's authority for each linked child. Store contemporaneous consent and discount eligibility evidence in its own scoped record.
 - Version the complete checkup and finalized amendments. Use immutable prescription snapshots for lab and sale references and store the issuing name and license information on the printout. Compute comparison deltas and thresholds across comparable units and leave unrecorded values missing. Restrict scans and clinical attachments to authorized requests.
 
@@ -84,4 +84,4 @@ Instrument posting errors and retries, payment reconciliation, reminder delivery
 
 For a live transition, stage the clinic's agreed catalog, branch opening balances and pending work in a restricted import environment. Map source IDs, SKUs, units and branch names before importing. Preserve opening balance references and reconcile on-hand, reservations, open purchase and transfer quantities, and outstanding customer balances. Import any clinical history only under a clinic-approved migration and retention plan. Test cutover and rollback with synthetic records first.
 
-Confirm deployment and identity provider, counter hardware, online and outage invoicing mechanisms, lab exchange, reminder and alert channels, scheduling capacity and pilot volume before making integration commitments. Validate the required offline sales flow on actual counter devices before launch.
+Confirm deployment and identity provider, counter hardware, online and outage payment procedures, lab exchange, reminder and alert channels, scheduling capacity and pilot volume before making integration commitments. Validate the required offline sales flow on actual counter devices before launch.

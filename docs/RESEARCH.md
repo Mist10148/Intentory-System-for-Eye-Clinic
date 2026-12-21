@@ -15,6 +15,6 @@ The [product requirements](PRD.md), [Additional Features PDF coverage](ADDITIONA
 
 - **Joint first release.** Launch the clinical path and multi-branch inventory/operations together. The phases define internal dependencies and integration checkpoints.
 - **Physical transfers have two posting events.** Dispatch reduces source stock. Receipt credits destination stock. Use the quick route and quantity preview from the optical demo together with the workflow from the mini-ERP.
-- **Iloilo is the first market.** Use PHP and clinic-validated local requirements for privacy, optometry and invoicing. See [Iloilo launch requirements](ILOILO.md).
+- **Iloilo is the first market.** Use PHP and clinic-validated local requirements for privacy and optometry. Official invoicing and BIR reporting stay with the clinic’s external process. See [Iloilo launch requirements](ILOILO.md).
 - **Proposed stock reconciliation for eyewear.** Reserve made-to-order components and issue them at pickup. Ready-stock sales issue on checkout. This combines the two prototypes’ behavior while preventing duplicate issues.
 - **Proposed deployment.** Use one organization with multiple locations, server-managed data and auditable changes. Hosting, framework, clinic accounting parameters, lab delivery, payment provider and recall channels are Phase 0 decisions.

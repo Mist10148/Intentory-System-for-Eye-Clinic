@@ -11,14 +11,12 @@ Health information falls within sensitive personal information under Republic Ac
 - Have the clinic approve the minimum information a lab needs and the delivery mechanism. Check contact authorization and preference before reminders. Use neutral wording and avoid medical content in outbound messages by default.
 - Record the issuing optometrist and require a clinical grant for finalization. Have the clinic validate professional registration, required prescription fields, signature and amendment practice, use of fitting measurements, validity and follow-up rules. The demo's fixed expiry and copied data are examples. [PRC Board of Optometry](https://www.prc.gov.ph/Pages/PRBv4/Optometryv1.htm) · [Revised Optometry Law](https://www.prc.gov.ph/sites/default/files/Optometry%20-%20Board%20Law_0.PDF)
 
-## Invoices and payments
+## External invoicing and app payments
 
-Under the EOPT invoicing regulations, the invoice is the primary sales document for goods and services. A collection or payment receipt can serve as supplementary evidence of payment. Invoice rules depend on taxpayer registration and transaction details. Keep the two document types distinct in the UI and storage. [BIR RR No. 7-2024](https://bir-cdn.bir.gov.ph/BIR/pdf/RR%20No.%207-%202024.pdf) · [BIR RMC No. 77-2024](https://bir-cdn.bir.gov.ph/BIR/pdf/RMC%20No.%2077-2024%20Digest.pdf)
+The clinic handles official invoice issuance, numbering, tax remittance and BIR reporting outside the web app. App checkout records sales, discounts, payments, balances and refunds for internal operations. A neutral external document reference can support reconciliation when needed. Label any printed app sale summary as internal.
 
-- Validate taxpayer/branch registration, identifiers and serial series, required invoice fields, tax categorization of goods and services, discounts including applicable senior/PWD treatment, and how to handle deposits, settlements, refunds and voids. Use approved settings rather than the demo's fixed tax percentage.
-- Confirm with the clinic's accountant and applicable Revenue District Office which approved POS, invoicing or existing issuing process applies. Validate whether the clinic is covered by electronic issuance/reporting and which rules and deadlines apply at go-live. Persist links to the compliance-approved document or adapter response. [BIR RMO No. 24-2023](https://bir-cdn.bir.gov.ph/local/pdf/RMO%20No.%2024-2023%20Digest%20FINAL.pdf) · [2025 BIR revenue regulations](https://www.bir.gov.ph/2025-Revenue-Regulations?label=2025+Revenue+Regulations&to=2025-Revenue-Regulations&type=PAGE) · [2026 BIR circulars](https://www.bir.gov.ph/2026-Revenue-Memorandum-Circulars)
-- Verify reprint, outage recovery, correction entries, and duplicate request behavior with the actual counter hardware and invoice workflow. Keep patient and prescription details off tax documents unless the clinic determines a field is required.
-- Confirm senior/PWD eligible items and staff verification of number and expiry. Validate the authorized offline sales, payment and invoicing procedures during a branch outage and a reconnect. Review the recording of installments, supplier payables, and company/HMO billing with guarantee letter numbers.
+- Have the clinic’s accountant confirm its external invoicing process and how staff reconcile internal sales and deposits to that process during normal operation and an outage.
+- Confirm senior/PWD eligible items and staff verification of number and expiry. Test reconnect and duplicate request handling. Review installments, supplier payables and company/HMO billing with guarantee letter numbers.
 
 ## Staff and booking launch checks
 
@@ -31,5 +29,5 @@ Under the EOPT invoicing regulations, the invoice is the primary sales document 
 | --- | --- |
 | Clinic privacy lead | Approved access matrix, operating notices and retention/incident procedures, lab and recall controls demonstrated with synthetic data. |
 | Lead optometrist | Reviewed exam, signed prescription, correction and dispensing handoff examples. |
-| Accountant / branch manager | Reviewed invoice and payment proof examples for a normal sale, eyewear deposit and pickup, refund and approved discount. |
+| Accountant / branch manager | Reconciled internal sales and payment records with the clinic’s external process for a normal sale, eyewear deposit, pickup, refund and approved discount. |
 | Pilot lead | Verified branch configuration, hardware, restore, access isolation, and end-to-end exam-to-pickup and procure-to-sell scenarios. |
