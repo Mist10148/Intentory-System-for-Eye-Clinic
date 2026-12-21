@@ -1,0 +1,59 @@
+{
+  "synthetic": true,
+  "currency": "PHP",
+  "timeZone": "Asia/Manila",
+  "branches": [
+    { "id": "iloilo-city-demo", "name": "Iloilo City · Demo" },
+    { "id": "pavia-demo", "name": "Pavia · Demo" }
+  ],
+  "staff": [
+    { "id": "owner-demo", "role": "owner", "branchIds": ["iloilo-city-demo", "pavia-demo"] },
+    { "id": "stock-demo", "role": "stock", "branchIds": ["iloilo-city-demo", "pavia-demo"] },
+    { "id": "counter-demo", "role": "counter", "branchIds": ["iloilo-city-demo"] },
+    { "id": "optometrist-demo", "role": "optometrist", "branchIds": ["iloilo-city-demo"] }
+  ],
+  "supplier": { "id": "supplier-demo", "name": "Sample Optical Supply" },
+  "items": [
+    { "sku": "FRAME-DEMO-01", "name": "Sample frame", "supplierId": "supplier-demo" },
+    { "sku": "LENS-DEMO-01", "name": "Sample lens", "supplierId": "supplier-demo" }
+  ],
+  "stock": [
+    { "branchId": "iloilo-city-demo", "sku": "FRAME-DEMO-01", "onHand": 8, "reserved": 1, "available": 7 },
+    { "branchId": "pavia-demo", "sku": "FRAME-DEMO-01", "onHand": 4, "reserved": 0, "available": 4 },
+    { "branchId": "iloilo-city-demo", "sku": "LENS-DEMO-01", "onHand": 12, "reserved": 2, "available": 10 },
+    { "branchId": "pavia-demo", "sku": "LENS-DEMO-01", "onHand": 6, "reserved": 0, "available": 6 }
+  ],
+  "patient": { "id": "patient-demo", "name": "Sample Patient", "homeBranchId": "iloilo-city-demo" },
+  "prescription": {
+    "id": "rx-demo-01",
+    "patientId": "patient-demo",
+    "branchId": "iloilo-city-demo",
+    "issuedBy": "optometrist-demo",
+    "issuedDate": "2026-10-15",
+    "odSphere": "-2.50",
+    "osSphere": "-2.00"
+  },
+  "sale": {
+    "id": "sale-demo",
+    "patientId": "patient-demo",
+    "prescriptionId": "rx-demo-01",
+    "cashierId": "counter-demo",
+    "branchId": "iloilo-city-demo",
+    "totalCentavos": 320000,
+    "depositCentavos": 160000,
+    "balanceCentavos": 160000
+  },
+  "job": {
+    "id": "job-demo",
+    "branchId": "iloilo-city-demo",
+    "patientId": "patient-demo",
+    "prescriptionId": "rx-demo-01",
+    "saleId": "sale-demo",
+    "status": "Reserved",
+    "lab": "Sample Lab",
+    "lines": [
+      { "sku": "FRAME-DEMO-01", "quantity": 1 },
+      { "sku": "LENS-DEMO-01", "quantity": 2 }
+    ]
+  }
+}
