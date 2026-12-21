@@ -13,6 +13,9 @@ Use a browser client, a server-authoritative application API and a transactional
 | Clinical | Patients, encounters, immutable issued prescription versions, recall and consent/preference records | A scoped dispensing snapshot and eligibility summary |
 | Optical jobs | Job records, lab event history, reservations and handoff | Scoped progress, promise dates and pickup requirements |
 | Reporting | Read models over posted transactions | Filtered aggregates and export jobs |
+| Staff records | Owner-only profiles, government numbers, contributions, documents, licenses, attendance and notes | Attributed performance counts and license-alert events |
+| Scheduling | Public availability and private bookings | Scoped appointments calendar |
+| Customer accounts | Guardian/family links via canonical patient IDs, program eligibility, corporate/HMO billing and balance projections | Checkout eligibility and billing references |
 
 Use stable IDs for references and scoped human-readable numbers for documents. Track organization, branch, actor, timestamps and correlation ID on transactions. Store effective business dates separately from UTC event timestamps. Store PHP amounts as integer centavos or fixed precision decimals. Persist the price, tax and discount basis per posted line so later item edits cannot rewrite history.
 
@@ -61,6 +64,17 @@ Distinguish input errors, denied access, missing records and concurrency conflic
 - Keep generic delivery payloads and least-privilege integration credentials. Store recall request and delivery outcomes, use a deduplication key, and preserve the patient’s preference without storing unnecessary message content.
 - Treat gateway capture and outbound delivery as external effects. Save a pending/settled/failed state and reconcile by provider reference. Use an outbox or equivalent recovery mechanism so retries after outages do not create duplicate effects. Do not store full card data or payment credentials.
 - Receipts and invoices are distinct document concepts. Use [Iloilo launch requirements](ILOILO.md) for local validation. Retain immutable issued documents and link any later correction, refund or payment proof to the original.
+- A patient ID is canonical across clinical visits and sales. Keep a durable redirect from each merged ID, require authorized merges, and resolve related visits, orders and documents with their original attribution. Check a guardian's authority for each linked child. Store contemporaneous consent and discount eligibility evidence in its own scoped record.
+- Version the complete checkup and finalized amendments. Use immutable prescription snapshots for lab and sale references and store the issuing name and license information on the printout. Compute comparison deltas and thresholds across comparable units and leave unrecorded values missing. Restrict scans and clinical attachments to authorized requests.
+
+## Additional V1 operations and access
+
+- Keep staff data separate from clinical and sales grants. Require owner authorization at each staff route and file fetch. Mask government numbers at projection time and log each explicit reveal separately from the value. Use the license expiry date to schedule deduplicated 60-day and 30-day alerts.
+- Attribute each purchase commitment, vendor invoice, receipt and supplier payment. Keep confirmed payables distinct from estimated reorder costs. On customer sales post each payment or adjustment against the original balance. Capture payer and guarantee letter number for company billing.
+- Store the programmed period and target per branch/cashier and derive commissions from attributed sales with a versioned approved rule. Use discrete records for loyalty points or referral discounts so returns can be reconciled. Every visible staff metric remains scoped by role.
+- Store lab/supplier, expected date, time at lab, remakes and warranty events against the job. Send daily owner summaries and instant owner alerts for cash difference, late job and low-stock events with recoverable delivery status and duplicate suppression.
+- Public booking submits requests to a slot-capacity check and creates the calendar record atomically. Show public scheduling information and keep calendar patient data behind staff access.
+- Offline V1 posting uses the durable local queue, replay states and reconciliation procedure specified in [V1 operations](V1-OPERATIONS.md#offline-posting-design). On uncertain outcome, recover the server command result before resubmitting with the same reference.
 
 ## Reporting, recovery and pilot choices
 
@@ -70,4 +84,4 @@ Instrument posting errors and retries, payment reconciliation, reminder delivery
 
 For a live transition, stage the clinic's agreed catalog, branch opening balances and pending work in a restricted import environment. Map source IDs, SKUs, units and branch names before importing. Preserve opening balance references and reconcile on-hand, reservations, open purchase and transfer quantities, and outstanding customer balances. Import any clinical history only under a clinic-approved migration and retention plan. Test cutover and rollback with synthetic records first.
 
-Confirm deployment and identity provider, hardware, invoice mechanism, lab exchange, reminder channel and pilot volume before making integration commitments. On network uncertainty, hold the form safely and query command status before retrying. Offline read or submission behavior needs separate validation with the clinic.
+Confirm deployment and identity provider, counter hardware, online and outage invoicing mechanisms, lab exchange, reminder and alert channels, scheduling capacity and pilot volume before making integration commitments. Validate the required offline sales flow on actual counter devices before launch.
