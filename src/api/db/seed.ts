@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { createPool, requireSyntheticDatabase } from "./pool.ts";
+import { seedOperations } from "./seed-operations.ts";
 
 requireSyntheticDatabase();
 const fixture = JSON.parse(await readFile("db/fixtures/iloilo-walkthrough.json", "utf8"));
@@ -17,6 +18,7 @@ try {
   if (!rows[0]?.matches) {
     throw new Error("Existing fixture differs. Use a fresh synthetic database or a versioned fixture.");
   }
+  await seedOperations(pool, fixture);
   console.log("Verified two-branch Iloilo fixture.");
 } finally {
   await pool.end();
