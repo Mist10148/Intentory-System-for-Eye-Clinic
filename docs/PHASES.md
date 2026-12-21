@@ -8,12 +8,14 @@ See the [Phase 0 foundation and walkthrough](PHASE-0.md) for local verification 
 
 | Task | Depends on | Completion evidence |
 | --- | --- | --- |
-| P0.1 Walk the Iloilo workflows with clinic, counter, stock and finance leads | None | Confirm branch/role matrix, invoice process, actual checkout hardware, lab and recall handoff, and expected volumes. Record applicability decisions from [Iloilo](ILOILO.md). |
+| P0.1 Walk the Iloilo workflows with clinic, counter, stock and finance leads | None | Confirm branch/role matrix, external finance process, actual checkout hardware, lab and recall handoff, and expected volumes. Record applicability decisions from [Iloilo](ILOILO.md). |
 | P0.2 Choose deployment, application stack and identity | P0.1 | Record supported version choices, environment setup, backup goals, service dependencies and secure deployment responsibilities. |
 | P0.3 Prepare synthetic end-to-end fixture | P0.1 | At least two branches, overlapping SKUs, a supplier, several roles, a patient with prior Rx and an eyewear job. Define expected stock and payments for walkthroughs. |
 | P0.4 Establish build, migration and smoke test workflow | P0.2 | A clean environment starts with synthetic fixtures. Migration and restore are repeatable. |
 
 ## Phase 1 · Branches, catalog and inventory
+
+See the [Phase 1 local walkthrough and verification](PHASE-1.md). Official invoicing and BIR reporting are handled by the clinic outside the web app.
 
 | Task | Depends on | Completion evidence |
 | --- | --- | --- |
@@ -51,7 +53,7 @@ See the [Phase 0 foundation and walkthrough](PHASE-0.md) for local verification 
 | Task | Depends on | Completion evidence |
 | --- | --- | --- |
 | P4.1 Build scan/search cart and customer context (POS-01, CL-07) | P1.5, P3.3a | USB scanner or typed SKU works, cart respects availability, undo restores draft item, and narrow view reaches review. The saved-exam link starts a sale using its canonical patient and Rx. |
-| P4.2 Post retail sale and invoice/payment record (POS-02–03) | P0.1, P4.1, P3.1a | Full payment flows work for each tender, eligible senior/PWD items follow approved rules, available goods decrement once and print output reconciles. |
+| P4.2 Post retail sale and internal payment record (POS-02–03) | P0.1, P4.1, P3.1a | Full payment flows work for each tender, eligible senior/PWD items follow approved rules, available goods decrement once and print output reconciles. |
 | P4.3 Create jobs with prescription and reservations (JOB-01) | P3.3, P4.1 | Standalone and sale-linked jobs show lab, due date and prescription where applicable. Concurrent attempts cannot reserve the same unit twice. |
 | P4.4 Create made-to-order checkout and deposits (POS-02–03) | P4.2, P4.3 | Deposit posts once, product allocation remains reserved and visible, and checkout returns sale and job references. Verify mixed basket. |
 | P4.4a Add installments and overdue balance queue (V1-04) | P4.4 | Take a 50% deposit and successive payments, verify the profile's balance, and filter unpaid balances strictly older than 30 days. |
@@ -97,7 +99,7 @@ See the [Phase 0 foundation and walkthrough](PHASE-0.md) for local verification 
 | Procure and replenish | Purchase 10, receive 4 and 6 with distinct references. Dispatch 3 from one branch and receive 3 at another. Totals reconcile. Double-submit and concurrent consumption remain consistent. |
 | Exam to pickup | Find a patient, issue an Rx, start sale with allowed dispensing snapshot, take deposit, reserve frame, send to lab, mark ready, collect remaining balance, and issue once. Verify order, patient and ledger views. |
 | Corrections | Cancel a reserved job, account for its deposit, and verify the returned available units. Correct a collected job using explicit stock and financial actions. |
-| Shift and analytics | Close shift with a variance and verify manager sees it. Compare branch metrics and exports with posted invoices, payments, and adjustments. |
+| Shift and analytics | Close shift with a variance and verify manager sees it. Compare branch metrics and exports with posted sales, payments, and adjustments. |
 | Scope and recovery | Run the same records as stock, counter, clinical and owner users. Test unauthenticated, forbidden, stale and network retry flows, then restore and reconcile a synthetic backup. |
 | Offline sale and close | Lose connectivity at a counter, save locally, restart the screen, reconnect twice, and reconcile the single posted sale and its tender with shift close. |
 | Clinical longitudinal review | Link a guardian to two children, compare three exams with an exact 0.50 D change, and print then hand off a saved exam to checkout. |

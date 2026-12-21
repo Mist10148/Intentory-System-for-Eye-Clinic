@@ -4,7 +4,7 @@ A mobile-friendly mini-ERP for multi-branch optometry clinics, with the first re
 
 ## Current status
 
-The Phase 0 foundation includes a React shell, TypeScript API, PostgreSQL migration and synthetic fixture. Start with the [Phase 0 local setup](docs/PHASE-0.md#p04--verify-locally) for startup and verification, or the [AWS runbook](infra/aws/README.md) for configuration. The live pilot and product workflows are tracked in the [implementation plan](docs/PHASES.md).
+The React and TypeScript app includes Phase 1 staff sign-in, branches, catalog, stock balances and the adjustment ledger. Start with the [Phase 1 walkthrough](docs/PHASE-1.md) and [local setup](docs/PHASE-0.md#p04--verify-locally), or the [AWS runbook](infra/aws/README.md) for deployment configuration. The live pilot and later workflows are tracked in the [implementation plan](docs/PHASES.md).
 
 ## Start here
 
@@ -17,7 +17,7 @@ The Phase 0 foundation includes a React shell, TypeScript API, PostgreSQL migrat
 | [Additional V1 operations](docs/V1-OPERATIONS.md) | Review the nine required additions, including offline checkout and booking. |
 | [UX and UI specification](docs/UX-UI.md) | Design navigation, screens, mobile interactions and accessible states. |
 | [Technical design](docs/ARCHITECTURE.md) | Implement branch scope, stock posting, clinical handoff and durable transactions. |
-| [Iloilo launch requirements](docs/ILOILO.md) | Validate patient privacy, clinical practice and invoicing with local clinic owners. |
+| [Iloilo launch requirements](docs/ILOILO.md) | Validate patient privacy, clinical practice and the clinic’s external finance procedures. |
 | [Implementation phases](docs/PHASES.md) | Pick the next dependency-ready task and see how to verify it. |
 | [Phase 0 foundations](docs/PHASE-0.md) | Run locally, check the synthetic fixture and review the clinic walkthrough. |
 | [Prototype coverage](docs/TRACEABILITY.md) | Trace both demos' screens and actions to their planned behavior. |
@@ -31,4 +31,4 @@ Clone or download the repository and open either HTML file in a current browser.
 - [Optical branch system](inventory_context/optical-system-demo.html) covers the role-based dashboard, checkout, inventory, transfers, patients, exams, jobs, cash close and analytics.
 - [Harbor Optical branch operations](inventory_context/optical-mini-erp.html) covers the branch selector, inventory variants and corrections, supplier orders, receipt and transfer confirmations, sales, frame reservations and stock ledger. It saves sample state in browser storage and offers a reset within the demo.
 
-The two demos illustrate different stock posting models. The production design uses separate dispatch and receipt for a transfer, and reserves made-to-order stock until pickup. Configured Philippine amounts and document rules replace example currencies and tax settings.
+The two demos illustrate different stock posting models. The production design uses separate dispatch and receipt for a transfer, and reserves made-to-order stock until pickup. Use PHP for sales and payments. The clinic handles official invoicing and BIR reporting outside the app.
