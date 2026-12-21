@@ -1,6 +1,6 @@
 # Optical inventory and clinic operations
 
-A mobile-friendly mini-ERP for multi-branch optometry clinics, with the first release planned for Iloilo, Philippines. Staff will be able to receive stock, track availability at each location, dispatch and receive transfers, sell at the counter, and follow eyewear from eye exam and prescription through lab work and pickup.
+A mobile-friendly mini-ERP for multi-branch optometry clinics, with the first release planned for Iloilo, Philippines. Staff will be able to receive stock, dispatch and receive transfers, sell at the counter even during an outage, and follow eyewear from checkup and prescription through lab work and pickup. V1 also includes shared patient profiles, online appointment booking and owner-only staff records.
 
 ## Current status
 
@@ -11,6 +11,10 @@ This repository contains the product and implementation documentation and two lo
 | Document | Use it to |
 | --- | --- |
 | [Product requirements](docs/PRD.md) | Understand release scope, roles, feature IDs and acceptance criteria. |
+| [Additional Features PDF coverage](docs/ADDITIONAL-FEATURES.md) | Verify every PDF section against the detailed specs and phase tasks. |
+| [Patients and checkups](docs/PATIENTS-AND-CHECKUPS.md) | See the exact profile, clinical fields, exam comparison and dispensing output. |
+| [Staff records](docs/STAFF-RECORDS.md) | Review owner access, staff data, alerts and the payroll scope boundary. |
+| [Additional V1 operations](docs/V1-OPERATIONS.md) | Review the nine required additions, including offline checkout and booking. |
 | [UX and UI specification](docs/UX-UI.md) | Design navigation, screens, mobile interactions and accessible states. |
 | [Technical design](docs/ARCHITECTURE.md) | Implement branch scope, stock posting, clinical handoff and durable transactions. |
 | [Iloilo launch requirements](docs/ILOILO.md) | Validate patient privacy, clinical practice and invoicing with local clinic owners. |
