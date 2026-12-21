@@ -4,6 +4,8 @@ import { Branches } from "./branches";
 import { Inventory, Ledger } from "./inventory";
 import { Purchasing } from "./purchasing";
 import { Transfers } from "./transfers";
+import { ClinicalAdmin, Handoffs, Patients } from "./clinical";
+import { Appointments } from "./clinical-appointments";
 
 export type ViewProps = {
   token: string; session: Session; branchId: string; revision: number;
@@ -72,7 +74,9 @@ export function Workspace({ token, seedSession, signOut }: {
   const url = new URL(location, window.location.origin);
   const owner = session.actor.owner;
   const landedBranch = session.branches.find((item) => item.active && item.roles.some((role) => stockRoles.includes(role)));
-  const landing = owner ? "/branches" : landedBranch ? `/inventory?branch=${landedBranch.id}` : "/branches";
+  const clinicianBranch = session.branches.find((item) => item.active && item.roles.includes("optometrist"));
+  const landing = clinicianBranch ? `/patients?branch=${clinicianBranch.id}`
+    : owner ? "/branches" : landedBranch ? `/inventory?branch=${landedBranch.id}` : "/branches";
   const route = url.pathname === "/" ? new URL(landing, window.location.origin) : url;
   const effectiveBranch = route.searchParams.get("branch") || "";
   const selected = session.branches.find((item) => item.id === effectiveBranch);
@@ -82,6 +86,10 @@ export function Workspace({ token, seedSession, signOut }: {
   const canReadLedger = owner || (selected
     ? selected.roles.includes("stock")
     : session.branches.some((item) => item.roles.includes("stock")));
+  const hasRole = (roles: string[]) => (selected ? [selected] : session.branches)
+    .some((branch) => branch.roles.some((role) => roles.includes(role)));
+  const canFindPatients = hasRole(["optometrist", "counter", "dispensing"]);
+  const canSchedule = hasRole(["optometrist", "counter"]);
   const notInScope = Boolean(effectiveBranch && !selected);
   const labels = [...new Set(owner ? ["Owner"] : (selected ? selected.roles : session.branches.flatMap((item) => item.roles)).map((role) => roleNames[role]))];
   const section = route.pathname;
@@ -129,6 +137,7 @@ export function Workspace({ token, seedSession, signOut }: {
   const headings: Record<string, string> = {
     "/branches": "Branches", "/inventory": "Inventory", "/ledger": "Stock ledger",
     "/purchasing": "Purchasing", "/transfers": "Transfers",
+    "/patients": "Patients", "/handoffs": "Prescription handoffs", "/appointments": "Appointments", "/clinical-admin": "Clinical settings",
   };
   function nav(path: string, label: string) {
     const href = path + (scope ? "?" + scope : "");
@@ -158,6 +167,10 @@ export function Workspace({ token, seedSession, signOut }: {
         {canReadLedger && nav("/purchasing", "Purchasing")}
         {canReadLedger && nav("/transfers", "Transfers")}
         {canReadLedger && nav("/ledger", "Stock ledger")}
+        {canFindPatients && nav("/patients", "Patients")}
+        {canFindPatients && nav("/handoffs", "Prescription handoffs")}
+        {canSchedule && nav("/appointments", "Appointments")}
+        {owner && nav("/clinical-admin", "Clinical settings")}
       </nav>
       <main id="content">
         <div className="page-heading"><p className="eyebrow">{selected?.name ?? "Branch operations"}{labels.length > 0 ? ` · ${labels.join(", ")}` : ""}</p>
@@ -170,6 +183,10 @@ export function Workspace({ token, seedSession, signOut }: {
           : section === "/purchasing" && canReadLedger ? <Purchasing key={route.href} {...props} params={route.searchParams} />
           : section === "/transfers" && canReadLedger ? <Transfers key={route.href} {...props} params={route.searchParams} />
           : section === "/ledger" && canReadLedger ? <Ledger key={route.href} {...props} params={route.searchParams} />
+          : section === "/patients" && canFindPatients ? <Patients key={route.href} {...props} params={route.searchParams} />
+          : section === "/handoffs" && canFindPatients ? <Handoffs key={route.href} {...props} params={route.searchParams} />
+          : section === "/appointments" && canSchedule ? <Appointments key={route.href} {...props} />
+          : section === "/clinical-admin" && owner ? <ClinicalAdmin key={route.href} {...props} />
           : <p className="notice error" role="alert">This view is unavailable for your account.</p>}
       </main>
     </div>

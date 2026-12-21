@@ -13,7 +13,7 @@ body { margin: 0; }
 h1, h2, p { margin: 0; }
 h1 { font-size: clamp(1.9rem, 4vw, 3rem); line-height: 1.12; }
 h2 { font-size: 1.17rem; line-height: 1.25; }
-button, input, select { font: inherit; }
+button, input, select, textarea { font: inherit; }
 button, input, select { min-height: 44px; }
 button { display: inline-flex; align-items: center; justify-content: center; padding: .6rem .85rem; font-weight: 650; color: #fff; background: var(--navy); border: 1px solid transparent; border-radius: .65rem; cursor: pointer; }
 button:disabled { opacity: .55; cursor: default; }
@@ -23,6 +23,7 @@ button.link { padding-inline: 0; text-align: left; background: transparent; text
 label { display: grid; gap: .32rem; font-weight: 650; min-width: 0; }
 label small { display: inline; font-weight: 400; }
 input, select { width: 100%; min-width: 0; border: 1px solid #9db5af; border-radius: .6rem; padding: .6rem .7rem; color: #12302e; background: #fff; }
+textarea { width: 100%; min-width: 0; min-height: 5rem; resize: vertical; border: 1px solid #9db5af; border-radius: .6rem; padding: .6rem .7rem; color: #12302e; }
 label.check { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; }
 input[type="checkbox"] { width: 1.15rem; min-height: 1.15rem; accent-color: #087e68; }
 
@@ -94,6 +95,21 @@ td small, th small { display: block; font-weight: 400; margin-top: .2rem; overfl
 .event-list { display: grid; gap: .65rem; padding-inline-start: 1.5rem; }
 .movement-link { margin-inline-start: .5rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.button-link { display: inline-flex; min-height: 44px; align-items: center; padding: .6rem .85rem; font-weight: 650; color: var(--navy); background: white; border: 1px solid #a8bfba; border-radius: .65rem; text-decoration: none; }
+.clinical-group, .diagnosis-row { margin-block: .85rem; }
+.profile-values { margin: .5rem 0; display: grid; gap: .55rem 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
+.profile-values dt { color: var(--muted); font-size: .86rem; }
+.profile-values dd { margin: .15rem 0 0; overflow-wrap: anywhere; }
+.clinical-chart { width: min(100%, 40rem); margin-top: 1rem; }
+.clinical-highlight { color: #674500; background: #fff0cf; font-weight: 700; }
+.trend-legend { display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; padding-inline-start: 1.05rem; }
+.clinical-preview { display: block; max-width: 100%; max-height: 36rem; object-fit: contain; }
+.prescription-slip { padding: 1rem; border: 1px solid var(--border); border-radius: .65rem; }
+@media print {
+  body:has(.prescription-slip) * { visibility: hidden; }
+  body .prescription-slip, body .prescription-slip * { visibility: visible; }
+  .prescription-slip { position: absolute; inset: 0; border: 0; color: black; }
+}
 
 @media (max-width: 760px) {
   .shell-header { flex-wrap: wrap; gap: .6rem 1rem; }

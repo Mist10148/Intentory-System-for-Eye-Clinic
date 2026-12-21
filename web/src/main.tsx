@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { UserManager, WebStorageStateStore } from "oidc-client-ts";
 import { api, ApiError, useData, write } from "./api";
 import { Workspace } from "./workspace";
+import { Booking } from "./clinical-appointments";
 import "./styles.css";
 
 const demoKey = "optical-demo-session";
@@ -109,4 +110,4 @@ function App() {
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Application root is missing.");
-createRoot(root).render(<App />);
+createRoot(root).render(window.location.pathname === "/booking" ? <Booking /> : <App />);

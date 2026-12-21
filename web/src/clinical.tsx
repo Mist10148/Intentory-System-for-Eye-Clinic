@@ -1,0 +1,229 @@
+import { useEffect, useState } from "react";
+import { query, useData } from "./api";
+import { manilaTime } from "./clinical-appointments";
+import { Checkups, PrescriptionList, RxValues } from "./clinical-exams";
+import { downloadClinical, patientName, patientRoute, PatientOverview, PatientSearch, type Patient, type PatientProps } from "./clinical-patients";
+import { RequestMessage, useSave, type ViewProps } from "./workspace";
+import type { ExamValues } from "../../src/api/ops/exam-fields";
+
+type RouteProps = ViewProps & { params: URLSearchParams };
+type Document = { id: string; name: string; category: string; mediaType: string; encounterId: string | null };
+type Recall = { id: string; cycleDate: string; status: string; channel: string; createdAt: string;
+  events: { status: string; createdAt: string }[] };
+type Handoff = { id: string; version: number; prescriptionId: string; patientId: string; patientNumber: string; patientName: string;
+  snapshot?: ExamValues; valid: boolean; createdAt?: string };
+
+function fileBase64(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read the selected file."));
+    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.readAsDataURL(file);
+  });
+}
+
+function Documents({ args, visit }: { args: PatientProps; visit?: string }) {
+  const { props, patient, base } = args;
+  const path = `${base}/patients/${patient.id}/documents`;
+  const docs = useData<Document[]>(path, props.token, props.revision);
+  const mutation = useSave(props);
+  const [error, setError] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [preview, setPreview] = useState<{ url: string; name: string }>();
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
+  const visible = docs?.data?.filter((document) => !visit || document.encounterId === visit);
+  return <>
+    {visit && <div className="toolbar"><button className="secondary" onClick={() => props.navigate(patientRoute(props.branchId, {
+      patient: patient.id, tab: "checkups", visit,
+    }))}>Back to checkup</button></div>}
+    <section className="panel editor">
+      <h2>{visit ? "Visit attachments" : "Patient documents"}</h2>
+      <form onChange={() => props.setDirty(true)} onSubmit={async (event) => {
+        event.preventDefault();
+        if (uploading) return;
+        const form = event.currentTarget;
+        const formData = new FormData(form);
+        const file = formData.get("file");
+        setError("");
+        if (!(file instanceof File) || !file.size || file.size > 2 * 1024 * 1024) {
+          setError("Choose a PDF, PNG or JPEG up to 2 MiB.");
+          return;
+        }
+        setUploading(true);
+        try {
+          await mutation.save(path, "POST", { name: file.name, category: formData.get("category"),
+            encounterId: visit ?? null, content: await fileBase64(file) }, "Document saved.", () => form.reset());
+        } catch (problem) { setError(problem instanceof Error ? problem.message : "Document could not be uploaded."); }
+        finally { setUploading(false); }
+      }}>
+        <div className="field-grid">
+          <label>Document category<select name="category" defaultValue={visit ? "Fundus" : "Other document"}>
+            {!visit && <option>Profile photo</option>}<option>Fundus</option><option>Topography</option>
+            <option>Old prescription</option><option>Other document</option>
+          </select></label>
+          <label>File (up to 2 MiB)<input name="file" type="file" accept="application/pdf,image/png,image/jpeg" required /></label>
+        </div>
+        <RequestMessage error={error || mutation.error} />
+        <div className="actions"><button disabled={uploading || mutation.busy}>Upload document</button></div>
+      </form>
+    </section>
+    <RequestMessage error={docs?.error} loading={!docs} />
+    {visible?.length === 0 && <p className="notice">No documents recorded.</p>}
+    {preview && <section className="panel item-detail"><h2>{preview.name}</h2>
+      <img className="clinical-preview" src={preview.url} alt={preview.name} />
+      <div className="actions"><button type="button" className="secondary" onClick={() => setPreview(undefined)}>Close preview</button></div>
+    </section>}
+    <div className="cards">{visible?.map((document) => <article className="panel record-card" key={document.id}>
+      <h2>{document.name}</h2><p>{document.category}</p>
+      <div className="actions">
+        {document.mediaType.startsWith("image/") && <button className="secondary" onClick={() => void downloadClinical(
+          base + "/documents/" + document.id, props.token, document.name, (url) => setPreview({ url, name: document.name }),
+        ).catch((problem) => setError(problem.message))}>Preview image</button>}
+        <button className="secondary" onClick={() => void downloadClinical(
+          base + "/documents/" + document.id, props.token, document.name,
+        ).catch((problem) => setError(problem.message))}>Download</button>
+      </div>
+    </article>)}</div>
+  </>;
+}
+
+function Recalls({ props, patient, base }: PatientProps) {
+  const path = `${base}/patients/${patient.id}/recalls`;
+  const result = useData<{ recalls: Recall[]; syntheticDelivery: boolean }>(path, props.token, props.revision);
+  const mutation = useSave(props);
+  return <>
+    <section className="panel item-detail"><h2>Recall reminders</h2>
+      <p>Queue one reminder for the current due cycle when the patient has authorized the preferred contact method.</p>
+      <RequestMessage error={mutation.error} />
+      <div className="actions"><button disabled={mutation.busy} onClick={() => void mutation.save(path, "POST", undefined, "Recall queue updated.")}>
+        Confirm recall request
+      </button></div>
+    </section>
+    <RequestMessage error={result?.error} loading={!result} />
+    {result?.data?.recalls.length === 0 && <p className="notice">No recalls recorded in this branch.</p>}
+    <div className="cards">{result?.data?.recalls.map((row) => <article className="panel record-card" key={row.id}>
+      <h2>Due {row.cycleDate}</h2><p>{row.channel.toUpperCase()} · {row.status}</p>
+      <ul>{row.events.map((event, index) => <li key={index}>{event.status} · {manilaTime.format(new Date(event.createdAt))}</li>)}</ul>
+      {result.data?.syntheticDelivery && ["queued", "failed"].includes(row.status) && <div className="actions">
+        <button className="secondary" disabled={mutation.busy} onClick={() => void mutation.save(
+          base + `/recalls/${row.id}/deliver`, "POST", { simulateFailure: true }, "Synthetic failure recorded.",
+        )}>Simulate failure</button>
+        <button disabled={mutation.busy} onClick={() => void mutation.save(
+          base + `/recalls/${row.id}/deliver`, "POST", { simulateFailure: false }, "Synthetic attempt recorded.",
+        )}>{row.status === "failed" ? "Retry synthetic delivery" : "Simulate delivery"}</button>
+      </div>}
+    </article>)}</div>
+  </>;
+}
+
+export function Patients(props: RouteProps) {
+  const branch = props.session.branches.find((item) => item.id === props.branchId);
+  const clinical = branch?.roles.includes("optometrist") ?? false;
+  const editable = Boolean(branch?.active && (clinical || branch.roles.includes("counter")));
+  const id = props.params.get("patient") || "";
+  const tab = props.params.get("tab") || "overview";
+  const visit = props.params.get("visit") || undefined;
+  const base = `/clinical/${props.branchId}`;
+  const record = useData<Patient>(props.branchId && id ? `${base}/patients/${id}` : null, props.token, props.revision);
+  if (!props.branchId) return <p className="notice">Select an assigned branch to open patient records.</p>;
+  if (!id) return <PatientSearch props={props} base={base} clinical={clinical} canEdit={editable} />;
+  const patient = record?.data;
+  const tabs = clinical ? [["overview", "Overview"], ["checkups", "Checkups"], ["prescriptions", "Prescriptions"],
+    ["orders", "Orders and payments"], ["documents", "Documents"], ["recalls", "Recalls"]] :
+    [["overview", "Overview"], ["orders", "Orders and payments"]];
+  return <>
+    <div className="toolbar"><button className="secondary" onClick={() => props.navigate(patientRoute(props.branchId))}>Back to search</button></div>
+    <RequestMessage error={record?.error} loading={!record} />
+    {patient && <>
+      <section className="panel item-detail"><div className="record-header"><div>
+        <h2>{patientName(patient)}</h2><p>{patient.patientNumber} · {patient.birthDate} · Age {patient.age}</p>
+      </div><span className="badge neutral">Prescription {patient.prescriptionStatus === "none" ? "on file: none" : patient.prescriptionStatus}</span></div>
+        {patient.discountEligibility && <p>Discount eligibility on file · {patient.discountEligibility.toUpperCase()}</p>}
+      </section>
+      <div className="toolbar" role="group" aria-label="Patient profile views">{tabs.map(([key, label]) =>
+        <button key={key} aria-pressed={key === tab} className={key === tab ? "" : "secondary"}
+          onClick={() => props.navigate(patientRoute(props.branchId, { patient: patient.id, tab: key }))}>{label}</button>)}</div>
+      {tab === "overview" && <PatientOverview props={props} patient={patient} base={base} editable={editable} />}
+      {tab === "orders" && <section className="panel"><h2>Orders and payments</h2><p className="muted">No customer orders or payments recorded.</p></section>}
+      {clinical && tab === "checkups" && <Checkups args={{ props, patient, base }} visitId={visit} />}
+      {clinical && tab === "prescriptions" && <PrescriptionList props={props} patient={patient} base={base} />}
+      {clinical && tab === "documents" && <Documents args={{ props, patient, base }} visit={visit} />}
+      {clinical && tab === "recalls" && <Recalls props={props} patient={patient} base={base} />}
+      {!tabs.some(([key]) => key === tab) && <p role="alert" className="notice error">This section is unavailable for your role.</p>}
+    </>}
+  </>;
+}
+
+export function Handoffs(props: RouteProps) {
+  const id = props.params.get("handoff");
+  const base = `/clinical/${props.branchId}/handoffs`;
+  const list = useData<Handoff[]>(props.branchId && !id ? base : null, props.token, props.revision);
+  const detail = useData<Handoff>(props.branchId && id ? base + "/" + id : null, props.token, props.revision);
+  if (!props.branchId) return <p className="notice">Select an assigned branch to open dispensing handoffs.</p>;
+  if (id) return <>
+    <div className="toolbar"><button className="secondary" onClick={() => props.navigate("/handoffs?" + query({ branch: props.branchId }))}>Back to handoffs</button></div>
+    <RequestMessage loading={!detail} error={detail?.error} />
+    {detail?.data && <section className="panel"><h2>{detail.data.patientName}</h2>
+      <p>{detail.data.patientNumber} · Prescription v{detail.data.version} · {detail.data.valid ? "Valid" : "Expired"}</p>
+      <p className="muted">Handoff {detail.data.id}</p>
+      {detail.data.snapshot && <RxValues snapshot={detail.data.snapshot} />}
+    </section>}
+  </>;
+  return <>
+    <RequestMessage loading={!list} error={list?.error} />
+    {list?.data?.length === 0 && <p className="notice">No prescription handoffs for this branch.</p>}
+    <div className="cards">{list?.data?.map((handoff) => <article className="panel record-card" key={handoff.id}>
+      <h2>{handoff.patientName}</h2><p>{handoff.patientNumber} · Prescription v{handoff.version}</p>
+      <p>{handoff.createdAt && manilaTime.format(new Date(handoff.createdAt))}</p>
+      <button className="link" onClick={() => props.navigate("/handoffs?" + query({ branch: props.branchId, handoff: handoff.id }))}>Open handoff</button>
+    </article>)}</div>
+  </>;
+}
+
+type CatalogEntry = { id: string; name: string; active: boolean };
+function DiagnosisEditor({ props, item }: { props: ViewProps; item?: CatalogEntry }) {
+  const mutation = useSave(props);
+  return <form className="toolbar" onChange={() => props.setDirty(true)} onSubmit={(event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    void mutation.save("/clinical-admin/diagnoses" + (item ? `/${item.id}` : ""), item ? "PUT" : "POST",
+      { name: fields.get("name"), active: fields.get("active") === "true" }, "Diagnosis catalog saved.", item ? undefined : () => form.reset());
+  }}>
+    <label>{item ? "Diagnosis name" : "New diagnosis"}<input name="name" required maxLength={120} defaultValue={item?.name} /></label>
+    <label>Status<select name="active" defaultValue={String(item?.active ?? true)}>
+      <option value="true">Active</option><option value="false">Retired</option></select></label>
+    <button disabled={mutation.busy}>{item ? "Save diagnosis" : "Add diagnosis"}</button>
+    <RequestMessage error={mutation.error} />
+  </form>;
+}
+
+export function ClinicalAdmin(props: ViewProps) {
+  const rows = useData<CatalogEntry[]>("/clinical-admin/diagnoses", props.token, props.revision);
+  const mutation = useSave(props);
+  const issuers = useData<{ id: string; name: string; license: string | null }[]>("/clinical-admin/issuers", props.token, props.revision);
+  return <>
+    <section className="panel editor"><h2>Prescription issuers</h2>
+      <RequestMessage error={issuers?.error ?? mutation.error} loading={!issuers} />
+      {issuers?.data?.length === 0 && <p className="muted">Assign an optometrist to a branch before configuring their license.</p>}
+      {Boolean(issuers?.data?.length) && <form className="toolbar" onSubmit={(event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const fields = new FormData(form);
+        void mutation.save("/clinical-admin/issuers/" + fields.get("staff"), "PUT", { license: fields.get("license") },
+          "Issuer license saved.", () => form.reset());
+      }}>
+        <label>Optometrist<select name="staff" required><option value="">Choose staff</option>
+          {issuers?.data?.map((item) => <option key={item.id} value={item.id}>{item.name}{item.license ? " · " + item.license : ""}</option>)}</select></label>
+        <label>License number<input name="license" maxLength={80} required /></label><button disabled={mutation.busy}>Save issuer</button>
+      </form>}
+    </section>
+    <section className="panel editor"><h2>Diagnosis catalog</h2>
+      <DiagnosisEditor props={props} />
+      <RequestMessage error={rows?.error} loading={!rows} />
+      {rows?.data?.map((item) => <details key={item.id} className="document-action">
+        <summary>{item.name}{item.active ? "" : " · Retired"}</summary><DiagnosisEditor key={item.name + item.active} props={props} item={item} />
+      </details>)}
+    </section>
+  </>;
+}
