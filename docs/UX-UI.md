@@ -1,0 +1,49 @@
+# UX and UI specification
+
+The main interface combines the optical demo's navy controls, mint and teal accents, fast counter workflows and clinical layouts with the branch operations demo's forms, stock tables, status histories and detail views. See the [prototype coverage matrix](TRACEABILITY.md) and [product requirements](PRD.md).
+
+## App shell
+
+- Desktop uses a persistent sidebar, page header, branch selector and one prominent page action where needed. Use a visible role or account menu, notification bell and New sale shortcut for permitted staff.
+- Owner opens Dashboard, counter staff opens Sales, optometrist opens Patients, and stock staff opens branch Overview. Group navigation by work, such as stock and purchasing or patients and jobs. Put active destination and branch context in the header and page title where needed.
+- Tablets can collapse the sidebar. On phones, use a bottom bar with role-relevant destinations and a More menu for the rest. Keep the branch badge visible. The POS cart summary sits above navigation and opens the order review. Provide room at the bottom for both controls and safe-area insets.
+- A branch switch refreshes all totals and filters for that scope. Protect a draft from silent reassignment. All branches is a read scope and writes prompt for a branch where needed. The demo role switch and example-data badge belong in synthetic mode.
+
+## Visual language
+
+| Element | Proposed treatment |
+| --- | --- |
+| Surfaces | Cool off-white/mint page (`#F2F7F5`), white cards, muted outlines, dark teal content (`#12302E`). Dense management tables can use a cool neutral header. |
+| Typography | Figtree or system sans for body and titles. IBM Plex Mono or monospace/tabular figures for quantities, identifiers and prescription data. Use readable labels on dense rows. |
+| Actions | Filled navy (`#101C3D`) for primary action, outlined button for secondary, text link for low-risk navigation. Disabled controls explain the restriction nearby. Destructive confirms identify the affected record. |
+| Status | Green for complete/available, amber for low/attention, coral for overdue/failed, blue for progress. Pair colors with text or icons. |
+| Layout | Cards and panels group related information. Use an 8 px spacing scale, 12–16 px panel radii, and approximately 44 px touch targets as defaults. Use labels and whitespace to make form groups clear. |
+| Charts | Show plotted series with branch names, labeled axes and equivalent tabular values. Give each series a visible key and avoid encoding meaning only in color. |
+
+Validate text and focus contrast in actual states. Use the operating system's reduced-motion preference and avoid animations that delay work.
+
+## Screen specifications
+
+| Surface | Desktop | Narrow and touch behavior |
+| --- | --- | --- |
+| Dashboard | Metric cards, branch performance table, attention links, 14-day chart, order pipeline and operational queues. Include date and data freshness. | Stack metric and queue cards. Show key metrics and actionable alerts first. Chart and accessible summary stay together. |
+| Inventory | Search above category-filtered branch matrix. Cells show stock and status, selectable low cells open a replenishment workflow. Item drawer or dialog shows per-branch totals and movements. | Use a labeled table scroll region for cross-branch comparison and stacked cards for single-branch rows. Keep item and SKU visible. |
+| Catalog / adjustments | Detail and edit dialogs for items and variants, branch/category thresholds, and manual receipt/issue/count. Show available quantity, movement reason and before/after counts. | Use one-column form and a footer that stays visible while scrolling. |
+| Supplier / purchase | Supplier list and edit form, order table with status and filters, multi-line editor, details and open quantities, receiving form per delivery. | Replace wide rows with labeled cards. Add and remove lines without losing other entered values. Show amount ordered, received and remaining above quantity entry. |
+| Transfers | List plus route/line preview. Suggest stocked source, show directional totals, selected endpoints and quantities, and expose dispatch/receive from detail and timeline. | Stack item, source, destination and preview. Large route chips and steppers. Confirm sheet identifies action, branch, units and whether stock is in transit. |
+| Sales | Product scan/search, category chips, available clues, linked customer header and sticky order summary. Detail history uses line totals and document links. | One-column product list and persistent cart summary. Move focus to review on request. Payment controls keep due now and balance visible. |
+| Patients | Search list and split detail. Show identity, visit timeline, prescription status, PD and OD/OS values, recall action and linked order tracker. | List opens a detail route with predictable back navigation. Hide unnecessary clinical values for limited roles. |
+| Eye exams | Confirm patient and prior Rx, editable right/left refraction rows with previous values, recommendations and next-exam choices. Show confirmation, view record and start sale/handoff. | Stack eye sections with visible field labels and previous values, numeric input modes where appropriate. Focus the first invalid field and keep entered values. |
+| Jobs | Four board columns for Ordered, At lab, Ready and Collected, plus searchable list with status and cancellation history. Ticket card shows ID, customer as permitted, work summary, branch, due date and balance. | Use status tabs or stacked columns with counts. Details show transition confirmation and lab/fulfillment history. Overdue badges include age. |
+| Shifts | Count input and shift summary side by side. After submission reveal expected cash, difference and manager follow-up. | Single column with large count control. Explain which shift will close before submit. |
+| Analytics | Period chips, branch series toggles, trend chart, performance table, breakdown by category, ranked products and payment mix. Export action near filters. | Stack panels, preserve current filters and offer a readable data table. At least one branch remains selected. |
+| Stock ledger / branches | Filterable chronological table with signed quantities and references, branch cards and add/edit dialogs. | Ledger cards expose quantities and links with visible labels. Branch detail preserves the selected view and permission scope. |
+
+## Interaction and accessibility
+
+- Cover loading, empty, filtered empty, unavailable, forbidden, stale data, validation and failed submission on every data view. Explain what the user can do next. Preserve input after recoverable failures.
+- Dialogs have headings, explicit close/cancel actions, focus containment and focus restoration to the trigger. Escape closes reversible dialogs when there are no pending saves. After navigation, focus the view heading. Compare this to both demos' keyboard patterns.
+- Use contextual confirmation for receipts, dispatch, cash submission, payment, pickup and other posted changes. Keep a disabled or pending submit visible while processing. On uncertain outcome, tell the operator which operation is being checked before retrying.
+- Keep undo for cart removal and other draft edits. After posting, link to the transaction and the authorized correction workflow. Job move-back follows transition rules in the [technical design](ARCHITECTURE.md).
+- Use live status for scan results and saved operations and alerts for blocked attempts. Render persistent messages for issues that require action. Keep field-level labels, errors, table headers, active filter state, keyboard access, and readable charts as acceptance checks.
+- Validate at 360 px, 768 px and a desktop viewport, with zoom, touch and keyboard. Check branch switching, open/close dialog focus, lengthy patient and SKU names, sticky cart layout and stale stock UI.
