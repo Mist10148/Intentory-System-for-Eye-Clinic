@@ -4,7 +4,7 @@ A mobile-friendly mini-ERP for multi-branch optometry clinics, with the first re
 
 ## Current status
 
-This repository contains the product and implementation documentation and two local HTML prototypes. The production application has yet to be built. Phase 0 in the [implementation plan](docs/PHASES.md#phase-0--pilot-decisions-and-foundations) covers technology selection and pilot setup.
+The Phase 0 foundation includes a React shell, TypeScript API, PostgreSQL migration and synthetic fixture. Start with the [Phase 0 local setup](docs/PHASE-0.md#p04--verify-locally) for startup and verification, or the [AWS runbook](infra/aws/README.md) for configuration. The live pilot and product workflows are tracked in the [implementation plan](docs/PHASES.md).
 
 ## Start here
 
@@ -19,6 +19,7 @@ This repository contains the product and implementation documentation and two lo
 | [Technical design](docs/ARCHITECTURE.md) | Implement branch scope, stock posting, clinical handoff and durable transactions. |
 | [Iloilo launch requirements](docs/ILOILO.md) | Validate patient privacy, clinical practice and invoicing with local clinic owners. |
 | [Implementation phases](docs/PHASES.md) | Pick the next dependency-ready task and see how to verify it. |
+| [Phase 0 foundations](docs/PHASE-0.md) | Run locally, check the synthetic fixture and review the clinic walkthrough. |
 | [Prototype coverage](docs/TRACEABILITY.md) | Trace both demos' screens and actions to their planned behavior. |
 | [Research and decisions](docs/RESEARCH.md) | Review vendor references, agreed choices and proposals. |
 | [Repository instructions and skills](AGENTS.md) | Follow domain rules and find task-specific agent workflows. |

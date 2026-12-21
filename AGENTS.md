@@ -1,6 +1,6 @@
 # Repository instructions
 
-This repository defines a multi-branch optical mini-ERP for Iloilo, Philippines. Start at the [README](README.md), then read the [PRD](docs/PRD.md) and the task’s section of the [phase plan](docs/PHASES.md). The repository currently contains documentation and two self-contained HTML prototypes.
+This repository defines a multi-branch optical mini-ERP for Iloilo, Philippines. Start at the [README](README.md), then read the [PRD](docs/PRD.md) and the task’s section of the [phase plan](docs/PHASES.md). Run and verify the current React, TypeScript and PostgreSQL foundation with the [Phase 0 guide](docs/PHASE-0.md).
 
 ## Where to make changes
 
