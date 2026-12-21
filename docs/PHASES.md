@@ -50,6 +50,8 @@ See the [Phase 2 walkthrough](PHASE-2.md) for the implemented workflows and synt
 | P3.4 Add recall queue and delivery status (CL-04) | P3.3 | Eligible record generates one permissible reminder. Duplicate and opted-out attempts do not send. Failed delivery is recoverable. |
 | P3.5 Add online booking and appointments calendar (V1-09) | P3.1 | Follow a public link into booking, confirm a slot appears in the authorized calendar, and test competing requests for the same slot. |
 
+See the [Phase 3 walkthrough](PHASE-3.md) for patient-specific branch grants, the clinical flow and synthetic verification.
+
 ## Phase 4 · POS, jobs and shifts
 
 | Task | Depends on | Completion evidence |
