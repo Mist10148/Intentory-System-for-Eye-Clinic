@@ -5,6 +5,10 @@ import { OperationError, registerIdentity, type Identity } from "./ops/identity.
 import { registerInventory } from "./ops/inventory.ts";
 import { registerPurchasing } from "./ops/purchasing.ts";
 import { registerTransfers } from "./ops/transfers.ts";
+import { registerPatients } from "./ops/patients.ts";
+import { registerEncounters } from "./ops/encounters.ts";
+import { registerClinicalOutput } from "./ops/clinical-output.ts";
+import { registerAppointments } from "./ops/appointments.ts";
 
 export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { mode: "disabled" }) {
   const app = Fastify({ logger: true });
@@ -56,7 +60,9 @@ export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { 
       const { rows } = await pool.query<{ ready: boolean }>(
         `SELECT COALESCE(has_table_privilege(to_regclass('ops.branches'), 'SELECT'), false)
           AND COALESCE(has_table_privilege(to_regclass('ops.purchase_orders'), 'SELECT'), false)
-          AND COALESCE(has_table_privilege(to_regclass('ops.transfers'), 'SELECT'), false) AS ready`,
+          AND COALESCE(has_table_privilege(to_regclass('ops.transfers'), 'SELECT'), false)
+          AND COALESCE(has_table_privilege(to_regclass('ops.patients'), 'SELECT'), false)
+          AND COALESCE(has_table_privilege(to_regclass('ops.appointment_slots'), 'SELECT'), false) AS ready`,
       );
       if (rows[0]?.ready) return { status: "ready" };
       app.log.warn("Database migration or runtime access is missing.");
@@ -72,6 +78,10 @@ export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { 
   registerInventory(app, pool, currentActor);
   registerPurchasing(app, pool, currentActor);
   registerTransfers(app, pool, currentActor);
+  registerPatients(app, pool, currentActor);
+  registerEncounters(app, pool, currentActor);
+  registerClinicalOutput(app, pool, currentActor, identity);
+  registerAppointments(app, pool, currentActor);
 
   return app;
 }

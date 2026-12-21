@@ -40,6 +40,11 @@ export async function seedOperations(pool: Pool, fixture: Walkthrough) {
           );
         }
       }
+      if (staff.role === "optometrist") {
+        await db.query(
+          "INSERT INTO ops.clinical_issuers (staff_id,license) VALUES ($1,'SYNTHETIC-OPT-01') ON CONFLICT DO NOTHING", [id],
+        );
+      }
     }
     for (const [index, item] of fixture.items.entries()) {
       const id = fixtureId(3, index);
