@@ -1,8 +1,28 @@
 import Fastify from "fastify";
 import type { Pool } from "pg";
+import { registerBranches } from "./ops/branches.ts";
+import { OperationError, registerIdentity, type Identity } from "./ops/identity.ts";
+import { registerInventory } from "./ops/inventory.ts";
 
-export function buildApp(pool: Pool, webOrigin?: string) {
+export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { mode: "disabled" }) {
   const app = Fastify({ logger: true });
+  app.addHook("onRequest", async (_request, reply) => {
+    reply.header("Cache-Control", "no-store");
+  });
+  app.setErrorHandler((error, request, reply) => {
+    if (error instanceof OperationError) return reply.code(error.statusCode).send({ message: error.message });
+    if (typeof error === "object" && error !== null) {
+      if ("validation" in error) return reply.code(400).send({ message: "Check the values entered and try again." });
+      if ("code" in error && error.code === "23505") {
+        return reply.code(409).send({ message: "That branch code, SKU or barcode is already in use." });
+      }
+      if ("statusCode" in error && typeof error.statusCode === "number" && error.statusCode >= 400 && error.statusCode < 500) {
+        return reply.code(error.statusCode).send({ message: "The request could not be accepted." });
+      }
+    }
+    request.log.error({ code: typeof error === "object" && error !== null && "code" in error ? error.code : undefined }, "Request failed");
+    return reply.code(500).send({ message: "The operation could not be completed." });
+  });
 
   if (webOrigin) {
     const parsed = new URL(webOrigin);
@@ -13,9 +33,16 @@ export function buildApp(pool: Pool, webOrigin?: string) {
       reply.header("Vary", "Origin");
       if (request.headers.origin === webOrigin) {
         reply.header("Access-Control-Allow-Origin", webOrigin);
+        if (request.method === "OPTIONS") {
+          reply.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+          reply.header("Access-Control-Allow-Headers", "Authorization, Content-Type");
+          reply.code(204).send();
+          return;
+        }
       }
       done();
     });
+    app.options("/api/*", async (_request, reply) => reply.code(403).send());
   }
 
   app.get("/api/health/live", async (_request, reply) => {
@@ -25,7 +52,7 @@ export function buildApp(pool: Pool, webOrigin?: string) {
     reply.header("Cache-Control", "no-store");
     try {
       const { rows } = await pool.query<{ ready: boolean }>(
-        "SELECT to_regclass('phase0.walkthroughs') IS NOT NULL AND COALESCE(has_table_privilege(to_regclass('phase0.walkthroughs'), 'SELECT'), false) AS ready",
+        "SELECT COALESCE(has_table_privilege(to_regclass('ops.branches'), 'SELECT'), false) AS ready",
       );
       if (rows[0]?.ready) return { status: "ready" };
       app.log.warn("Database migration or runtime access is missing.");
@@ -36,6 +63,9 @@ export function buildApp(pool: Pool, webOrigin?: string) {
     return reply.code(503).send({ status: "unavailable" });
   });
   app.addHook("onClose", async () => pool.end());
+  const currentActor = registerIdentity(app, pool, identity);
+  registerBranches(app, pool, currentActor);
+  registerInventory(app, pool, currentActor);
 
   return app;
 }
