@@ -1,0 +1,58 @@
+# Product requirements
+
+## Goal and first release
+
+Give a multi-branch optometry clinic in Iloilo one place to track sellable stock, handle supplier and branch movements, run checkout, and follow eyewear from exam through collection. The first live release includes both clinical and branch operations. The [phase plan](PHASES.md) orders the work leading up to that release.
+
+The daily operating screens use Philippine pesos (PHP) and Asia/Manila time. One clinic organization with multiple locations is the first deployment model. The number of demo branches is sample data. Full general ledger accounting, claims processing, appointments, e-commerce, and offline posting are future product decisions. Vendor features outside the prototypes are research input.
+
+## People and scope
+
+| Role | Default landing | Capabilities |
+| --- | --- | --- |
+| Owner / administrator | Dashboard | Manage branch membership and configuration, browse aggregate branch operations, analyze and export sales, and approve corrections where assigned. Clinical access requires a separate grant. |
+| Branch manager / stock staff | Branch overview | Maintain catalog and suppliers where granted, receive POs, count stock, dispatch from and receive into assigned branches, and review local jobs and shifts. |
+| Counter staff | New sale | Sell from the active branch, view sellable stock, find the customer and assess prescription eligibility using a limited summary, manage permitted jobs and payments, close own shift. |
+| Optometrist | Patient records | Find authorized patients, record exams, issue or supersede prescriptions, recommend follow-up, and hand off a prescription to dispensing. |
+| Lab / dispensing staff | Optical jobs | Read assigned job details and minimum required measurements, update lab progress and pickup handoff according to role. An external lab account or integration is a separate launch decision. |
+
+An all-branches read view aggregates branches the actor may access. Writes use a specific location. A person can hold multiple grants and see the active branch and role context before committing work.
+
+## Requirements
+
+Each row is required for the first release unless the row calls out a pilot-only behavior. See [prototype traceability](TRACEABILITY.md) for source coverage and the [technical design](ARCHITECTURE.md) for posting rules.
+
+| ID | Capability and acceptance |
+| --- | --- |
+| BR-01 | Sign in, land by role, switch permitted branches, and retain visible branch context. A pasted URL or crafted request outside scope is rejected. All-branch reports and notifications only count permitted rows. |
+| BR-02 | List branch cards with address/details, stock and open work. Create/edit locations by permission and drill into branch overview. Historical branch references survive metadata changes. |
+| OV-01 | Dashboard shows branch sales and change, low stock, open orders, daily sales over 14 days, and progression by job status. Include on-hand units, low positions, in-transit units, open jobs, reorder queue, open purchasing, pending transfers, and needs-attention shortcuts. Links carry branch and filter context. |
+| INV-01 | Search by item name, SKU or barcode. Browse frames and their variants, lenses, contacts, solutions and accessories. Create/edit item name, category, identifier, variant and reorder settings. Require unique normalized SKU and preserve identity on existing orders. |
+| INV-02 | View on-hand, reserved, available and low status for each branch. Filter by branch and low-only, inspect item stock, and start replenishment from a low-stock position. An exact threshold match counts as low, including zero. An authorized user can see alternate source stock. |
+| INV-03 | Record manual receipt, issue, or physical count with a reason. Count updates the quantity by the difference. No movement is created for an exact match. Issue and count never consume another order's reserved stock. |
+| INV-04 | Search ledger by item, movement, reference or note and scope by branch. Preserve date, item, branch, signed quantity, actor, type and originating record. A posted correction links to the original entry. |
+| PO-01 | Create/edit suppliers with contact details. Create multi-line orders for a supplier and receiving branch, with quantities, unit costs and expected date. Show header, line details and open quantities. |
+| PO-02 | Receive one or more lines in partial or complete deliveries. Show Ordered, Part received and Received. Reject excess or invalid quantities and show a receipt reference. Post stock only at the receiving branch. |
+| TR-01 | Create a multi-line transfer draft. Show route, source availability, suggested source and forecast quantity changes. Disallow identical endpoints, zero/negative units and inaccessible routes. Available stock is checked again at dispatch. |
+| TR-02 | Source staff dispatch, destination staff confirm receipt, and both can see the timeline and movement references where authorized. Stock in transit is neither branch's sellable stock. Repeat confirmation posts no duplicate movement. Record discrepancies for manager resolution. |
+| POS-01 | Sell at the active branch using scanner or typed code, product categories, search, add/remove/undo cart changes and quantity steppers. Show stock, alternate branch availability where permitted, item price and feedback for unknown or unavailable codes. |
+| POS-02 | Link a customer and their eligible prescription for a made-to-order sale. Show subtotal, tax or discount detail as applicable, total, amount due now and balance. Support cash, card and e-wallet, payment in full and configurable deposits including a 50% option. Confirm once and provide printable sale documents and a new-sale action. |
+| POS-03 | Browse branch sales, open itemized details and view payment totals. Post stocked goods once at sale and reserve made-to-order components for the linked job. Record approved refunds or cancellations against the original transaction with review of any stock return. |
+| CL-01 | Find patients by name, identifier or birth date within permission scope. Open patient profile, notes, visit timeline, valid/expired/recheck status, prescription values and PD, and linked eyewear progress. Unauthorized roles see the minimum needed to identify and dispense. |
+| CL-02 | Select/confirm patient, see prior values and optionally copy them into a new exam draft. Capture right/left sphere, cylinder, axis, add, visual acuity and needed fitting measurements. Validate inputs before saving and record clinician, date, recommendations and follow-up interval. |
+| CL-03 | Issue a versioned prescription with clinician-approved validity. Offer View record and Start sale/handoff with this prescription. A clinical-only account hands off via an authorized workflow without acquiring checkout permissions. Previous visits and prescriptions remain available to authorized readers. |
+| CL-04 | Queue recalls for due or expired records through an authorized action with confirmation and delivery status. Prevent duplicate sends and respect contact preferences and the clinic's approved processing basis. |
+| JOB-01 | Create from checkout or as a standalone dispensing order. Link patient, prescription where applicable, frame, lab, instructions, promise date and payment. Reserve the frame from branch availability and display the job in detail and list views. |
+| JOB-02 | Track Ordered/Reserved, At lab, Ready and Collected. Filter branches and status, show oldest and overdue work, show the patient's progress, and confirm lab handoff/ready/pickup. Record balance collection and issue the reservation at pickup. |
+| JOB-03 | Allow authorized cancellation and appropriate move-back actions with a reason and timestamp. Release active reservations on cancellation. Corrections after collection account explicitly for physical return and payment reversal. |
+| SHIFT-01 | Show cashier/branch and shift period. Submit blind cash count once, then reveal expected amount, variance and manager follow-up. Summarize sale count, card/e-wallet totals and approved refunds. |
+| AN-01 | Filter 7 days, 30 days and 12 months and one or more permitted branches. Show revenue trends, branch share and comparisons, sales and eye exam counts, average sale, category breakdown including services, top products and payment mix. Export the same scoped filters to PDF and Excel with generation date and metric definitions. |
+| DEMO-01 | Keep both source HTML files usable for review with example data. Provide synthetic pilot fixtures and a reset flow only in disposable demo environments. Reference code uses illustrative USD, tax, role switches and delivery/export stubs. |
+
+## Quality and launch checks
+
+- Keyboard and touch users can complete sale, transfer receipt and exam save. Meet WCAG 2.2 AA where applicable, including readable error text, focus restoration and responsive layouts.
+- No negative availability, double posting, double payment, duplicated recalls, or untraceable stock changes in concurrent and retry scenarios. Preserve records after refresh and service restart.
+- Restrict access to patient data and exports by role, branch and approved purpose. Test isolation with synthetic patient records. Audit records needed for reconciliation and clinical access review.
+- Set pilot volume and latency targets after getting catalog size, number of counters and branch connection characteristics. Verify backup recovery with the clinic's agreed recovery objectives.
+- Validate branch invoicing configuration, treatment of deposits and adjustments, retention, clinical document contents, and recall delivery before taking real payments or uploading real patient data. See [Iloilo launch requirements](ILOILO.md).
