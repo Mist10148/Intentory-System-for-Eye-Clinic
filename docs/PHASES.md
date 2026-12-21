@@ -4,6 +4,8 @@ All phases lead to one joint clinic and branch release. Phase exits are integrat
 
 ## Phase 0 · Pilot decisions and foundations
 
+See the [Phase 0 foundation and walkthrough](PHASE-0.md) for local verification and clinic decisions pending confirmation. Deploying the AWS pilot is separate from validating the foundation.
+
 | Task | Depends on | Completion evidence |
 | --- | --- | --- |
 | P0.1 Walk the Iloilo workflows with clinic, counter, stock and finance leads | None | Confirm branch/role matrix, invoice process, actual checkout hardware, lab and recall handoff, and expected volumes. Record applicability decisions from [Iloilo](ILOILO.md). |

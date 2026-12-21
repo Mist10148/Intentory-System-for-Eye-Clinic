@@ -2,7 +2,7 @@
 
 ## Deployment and ownership
 
-Use a browser client, a server-authoritative application API and a transactional relational database. A modular monolith with PostgreSQL is the proposed starting point. Select a supported framework, hosting provider and messaging or payment adapters in Phase 0. Use separate development, pilot and production environments. The prototypes keep data in memory or local storage and serve as behavioral references.
+Use a browser client, a server-authoritative application API and a transactional relational database. The [Phase 0 foundation](PHASE-0.md) uses React and Vite with a TypeScript/Fastify API and PostgreSQL. The AWS target is Amplify Hosting, ECS Fargate and private RDS PostgreSQL. Use separate development, pilot and production environments. Integration choices requiring clinic confirmation remain in the Phase 0 walkthrough. The prototypes keep data in memory or local storage and serve as behavioral references.
 
 | Module | Owns | Shares |
 | --- | --- | --- |
