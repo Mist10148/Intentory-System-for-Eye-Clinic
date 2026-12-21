@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24 <25", "npm": ">=11 <12" },
+  "engines": {
+    "node": ">=24 <25",
+    "npm": ">=11 <12"
+  },
   "scripts": {
     "dev:api": "node --watch --env-file-if-exists=.env src/api/main.ts",
     "dev:web": "vite",
@@ -13,9 +16,11 @@
     "start:api": "node --env-file-if-exists=.env dist/api/main.js",
     "db:migrate": "node --env-file-if-exists=.env src/api/db/migrate.ts",
     "db:seed": "node --env-file-if-exists=.env src/api/db/seed.ts",
-    "check:phase0": "node --env-file-if-exists=.env scripts/check-phase0.ts"
+    "check:phase0": "node --env-file-if-exists=.env scripts/check-phase0.ts",
+    "check:phase1": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase1"
   },
   "dependencies": {
+    "aws-jwt-verify": "5.2.1",
     "fastify": "5.12.10",
     "pg": "8.23.1"
   },
@@ -25,6 +30,7 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
+    "oidc-client-ts": "3.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "typescript": "5.9.3",
