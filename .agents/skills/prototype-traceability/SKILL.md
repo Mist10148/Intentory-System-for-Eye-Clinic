@@ -5,7 +5,7 @@ description: Map behavior from the two optical HTML prototypes to requirements, 
 
 # Prototype traceability
 
-Read the [coverage matrix](../../../docs/TRACEABILITY.md) and inspect the relevant view, controls and handlers in the linked source files.
+Read the [prototype coverage matrix](../../../docs/TRACEABILITY.md) and inspect the relevant view, controls and handlers in the linked source files. Check the [Additional Features PDF coverage](../../../docs/ADDITIONAL-FEATURES.md) for required extensions and release placement.
 
 1. Identify what the user sees, what they can do, and which success, empty, validation and error states occur. Check desktop and narrow layouts and navigation into and out of the feature.
 2. Compare the two sources before choosing production rules. Mark simulated exports, payments, role switches and example data appropriately. Preserve interaction details in the [UX/UI specification](../../../docs/UX-UI.md) and transactional rules in the [technical design](../../../docs/ARCHITECTURE.md).
