@@ -19,7 +19,18 @@ export function useOfflineSync(actorId: string, token: string, confirmed: () => 
     let backoff = 1500;
     const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("optical-offline-queue") : undefined;
     const abort = new AbortController();
-    const requestSignal = () => AbortSignal.any([abort.signal, AbortSignal.timeout(12_000)]);
+    async function request<T>(path: string, init: RequestInit = {}) {
+      const controller = new AbortController();
+      const stop = () => controller.abort();
+      if (abort.signal.aborted) stop();
+      else abort.signal.addEventListener("abort", stop, { once: true });
+      const timer = window.setTimeout(stop, 12_000);
+      try { return await api<T>(path, token, { ...init, signal: controller.signal }); }
+      finally {
+        window.clearTimeout(timer);
+        abort.signal.removeEventListener("abort", stop);
+      }
+    }
 
     async function refresh() {
       const found = await readIntents(actorId);
@@ -33,7 +44,7 @@ export function useOfflineSync(actorId: string, token: string, confirmed: () => 
       if (!alive) return;
       if (!navigator.onLine) { setConnection("offline"); return; }
       if (Date.now() < nextAttempt) return;
-      const probe = await api<{ actor: { id: string } }>("/session", token, { signal: requestSignal() });
+      const probe = await request<{ actor: { id: string } }>("/session");
       if (!alive) return;
       if (!probe?.actor?.id) throw new Error("Staff session unavailable");
       if (probe.actor.id !== actorId) { setConnection("sign-in"); return; }
@@ -54,7 +65,7 @@ export function useOfflineSync(actorId: string, token: string, confirmed: () => 
           const page = staged.slice(offset, offset + 50);
           const params = new URLSearchParams(page.map((item) => ["ids", item.resultId!]));
           try {
-            const counts = await api<CountStatus[]>(`/operations/${page[0]!.branchId}/counts?${params}`, token, { signal: requestSignal() });
+            const counts = await request<CountStatus[]>(`/operations/${page[0]!.branchId}/counts?${params}`);
             const byId = new Map(counts.map((count) => [count.id, count]));
             for (const item of page) {
               const result = byId.get(item.resultId!);
@@ -74,8 +85,8 @@ export function useOfflineSync(actorId: string, token: string, confirmed: () => 
             if (!entry.payload.deviceId || entry.payload.deviceId !== currentDevice()) {
               throw new ApiError(409, "The original device registration is unavailable. Keep this record for reconciliation.");
             }
-            const result = await api<{ id: string }>(`/operations/${entry.branchId}/${entry.mode === "sale" ? "sales" : "counts"}`,
-              token, { ...write("POST", { ...entry.payload, requestKey: entry.key }), signal: requestSignal() });
+            const result = await request<{ id: string }>(`/operations/${entry.branchId}/${entry.mode === "sale" ? "sales" : "counts"}`,
+              write("POST", { ...entry.payload, requestKey: entry.key }));
             if (!result?.id) throw new Error("The server did not confirm the result.");
             await updateIntent(entry.key, { status: entry.mode === "sale" ? "synced" : "staged", resultId: result.id, attemptedAt },
               ["pending", "review"]);

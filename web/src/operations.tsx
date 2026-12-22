@@ -374,7 +374,7 @@ export function StockCounts(props: OperationView & { reviewId?: string }) {
         } catch { setError("The count is still a draft. Device storage could not save it."); }
         finally { saving.current = false; setBusy(false); }
       }}>
-        <div className="field-grid"><label>Product<select required value={id} onChange={(event) => setId(event.target.value)}>
+        <div className="field-grid"><label>Product<select aria-label="Product" required value={id} onChange={(event) => setId(event.target.value)}>
           <option value="">Choose product</option>{enrolled.scope.products.map((product) => <option key={product.id} value={product.id}>
             {product.sku} · {product.name}</option>)}</select></label>
           <label>Physical units<input name="quantity" type="number" min={0} max={999999} required /></label>

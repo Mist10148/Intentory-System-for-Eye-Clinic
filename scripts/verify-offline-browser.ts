@@ -28,10 +28,15 @@ export async function verifyOfflineBrowser(connectionString: string) {
   let dropSale = false;
   let holdSales = false;
   let droppedKey = "";
+  let captiveSession = false;
   const server = createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? "/", "http://127.0.0.1");
       if (url.pathname.startsWith("/api/")) {
+        if (captiveSession && url.pathname === "/api/session") {
+          response.writeHead(200, { "content-type": "text/html" }).end("<title>Synthetic captive portal</title>");
+          return;
+        }
         if (unavailableApi) {
           response.writeHead(503).end();
           return;
@@ -87,6 +92,7 @@ export async function verifyOfflineBrowser(connectionString: string) {
     const browser = await chromium.launch({ executablePath });
     try {
       const { rows: [branch] } = await db.query("SELECT id FROM ops.branches WHERE code='ILOILO-CITY-DEMO'");
+      const { rows: [otherBranch] } = await db.query("SELECT id FROM ops.branches WHERE code='PAVIA-DEMO'");
       const { rows: [clerk] } = await db.query("SELECT id FROM ops.staff WHERE name='Demo Stock Clerk'");
       const sku = "PHASE6-BROWSER-" + randomUUID().slice(0, 8).toUpperCase();
       const { rows: [product] } = await db.query(`INSERT INTO ops.products(sku,name,category,reorder_point)
@@ -191,9 +197,16 @@ export async function verifyOfflineBrowser(connectionString: string) {
             console.log("Pending checkout survived an incomplete deployment and the next cached build.");
           }
           if (width === 390) {
-            dropSale = true;
+            captiveSession = true;
             await context.setOffline(false);
             await page.getByText("Sync is waiting for the service or local storage. Pending work stays visible.", { exact: true }).waitFor();
+            assert.equal((await db.query("SELECT count(*)::int AS total FROM ops.offline_commands WHERE request_key=$1",
+              [key])).rows[0].total, 0);
+            await card.getByText("Pending sync", { exact: true }).waitFor();
+            captiveSession = false;
+            dropSale = true;
+            await page.getByRole("button", { name: "Check connection and retry pending" }).click();
+            await page.waitForFunction(() => document.body.innerText.includes("Last attempt"));
             assert.equal(droppedKey, key);
             await card.getByText("Pending sync", { exact: true }).waitFor();
             await db.query(`UPDATE ops.demo_sessions SET expires_at=now()
@@ -252,11 +265,14 @@ export async function verifyOfflineBrowser(connectionString: string) {
           console.log("Offline production browser checkout passed at " + width + " CSS px.");
         } finally {
           release = unavailableAsset = unavailableApi = false;
-          dropSale = holdSales = false;
+          dropSale = holdSales = captiveSession = false;
           droppedKey = "";
           await context.close();
         }
       }
+      const { rows: [cash] } = await db.query(`SELECT count(*)::int AS payments,sum(p.amount)::int AS cash
+        FROM ops.retail_sale_lines l JOIN ops.retail_cash_payments p ON p.sale_id=l.sale_id WHERE l.product_id=$1`, [product.id]);
+      assert.deepEqual(cash, { payments: 3, cash: 37035 });
       const stock = await browser.newContext({ viewport: { width: 768, height: 900 }, hasTouch: true });
       try {
         const page = await stock.newPage();
@@ -265,11 +281,16 @@ export async function verifyOfflineBrowser(connectionString: string) {
         await page.getByRole("button", { name: "Prepare device", exact: true }).click();
         await page.getByText(/Device access until/).waitFor();
         await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+        await page.goto(origin + "/stock-counts?branch=" + otherBranch.id);
+        await page.getByRole("button", { name: "Prepare device", exact: true }).click();
+        await page.getByText(/Device access until/).waitFor();
+        await page.goto(origin + "/stock-counts" + scope);
         const other = await stock.newPage();
         await other.goto(origin + "/sync" + scope);
         await signIn(other, "Demo Stock Clerk");
         await stock.setOffline(true);
         await page.reload({ waitUntil: "domcontentloaded" });
+        await page.getByRole("heading", { name: "Record physical count" }).waitFor();
         await page.getByLabel("Product", { exact: true }).selectOption(product.id);
         await page.getByLabel("Physical units").fill("7");
         await page.getByLabel("Reason", { exact: true }).fill("Synthetic shelf count");
@@ -277,6 +298,10 @@ export async function verifyOfflineBrowser(connectionString: string) {
         await page.getByText("Saved on this device · Pending sync.", { exact: true }).waitFor();
         await page.goto(origin + "/sync" + scope);
         const card = page.locator("article").filter({ hasText: "Physical count · " + sku });
+        await card.getByText("Pending sync", { exact: true }).waitFor();
+        await page.getByLabel("Active branch", { exact: true }).selectOption(otherBranch.id);
+        await page.getByText("No saved operations for this account and branch scope.", { exact: true }).waitFor();
+        await page.getByLabel("Active branch", { exact: true }).selectOption(branch.id);
         await card.getByText("Pending sync", { exact: true }).waitFor();
         await stock.setOffline(false);
         await Promise.all([page, other].map((tab) => tab.getByRole("button", { name: "Check connection and retry pending" }).click()));

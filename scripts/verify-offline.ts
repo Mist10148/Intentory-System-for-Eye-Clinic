@@ -62,6 +62,8 @@ export async function verifyOffline(connectionString: string) {
     await check(call("POST",api(pavia)+"/sales",cashier,first),403);
     await check(call("POST",api(city)+"/sales",second,first),409);
     await check(call("POST",api(city)+"/sales",cashier,{...first,deviceId:randomUUID()}),409);
+    await check(call("POST",api(city)+"/sales",cashier,{...first,leaseId:null}),400);
+    await check(call("POST",api(city)+"/sales",cashier,{...first,deviceId:null}),400);
     const competing = sale(b,shiftB);
     const race = await Promise.all([call("POST",api(city)+"/sales",cashier,first),call("POST",api(city)+"/sales",second,competing),
       call("POST",api(pavia)+"/sales",remote,sale(c,shiftC))]);

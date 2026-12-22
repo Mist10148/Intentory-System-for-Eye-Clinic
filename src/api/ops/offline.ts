@@ -56,7 +56,7 @@ export async function replay<T>(db: PoolClient, actor: Actor, requestKey: string
 async function checkLease(db: PoolClient, actor: Actor, branchId: string, leaseId: string, deviceId: string | null, kind: Kind) {
   const active = await db.query(
     `SELECT 1 FROM ops.offline_leases WHERE id=$1 AND staff_id=$2 AND branch_id=$3 AND capability=$4
-      AND device_id=$5 AND revoked_at IS NULL AND expires_at>clock_timestamp()`, [leaseId, actor.id, branchId, kind, deviceId],
+      AND device_id=$5 AND revoked_at IS NULL AND expires_at>clock_timestamp() FOR SHARE`, [leaseId, actor.id, branchId, kind, deviceId],
   );
   if (!active.rowCount) throw new OperationError(409, "The original offline device grant is inactive or expired. Keep the record for review.");
 }
@@ -237,6 +237,9 @@ export function registerOffline(app: FastifyInstance, pool: Pool, currentActor: 
     const actor = await currentActor(request);
     const { branchId } = request.params;
     const sale = request.body;
+    if (Boolean(sale.leaseId) !== Boolean(sale.deviceId)) {
+      throw new OperationError(400, "An offline sale requires its original grant and device.");
+    }
     const lines = sortedLines(sale.lines);
     return inTransaction(pool, async (db) => {
       await access(db, actor, branchId, "sale");
