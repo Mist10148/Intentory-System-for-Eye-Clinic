@@ -21,12 +21,14 @@ export function useSave(props: ViewProps) {
   const running = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [uncertain, setUncertain] = useState(false);
   async function save<T>(path: string, method: string, data: object | undefined,
     message: string | ((result: T) => string), done?: (result: T) => void, keyed = false) {
     if (running.current) return;
     running.current = true;
     setBusy(true);
     setError("");
+    setUncertain(false);
     let pendingKey: string | undefined;
     try {
       if (keyed) {
@@ -45,6 +47,7 @@ export function useSave(props: ViewProps) {
     } catch (problem) {
       const rejected = problem instanceof ApiError && problem.status < 500 && problem.status !== 408;
       if (pendingKey && rejected) sessionStorage.removeItem(pendingKey);
+      setUncertain(Boolean(pendingKey && !rejected));
       setError(keyed && !rejected
         ? "Could not confirm the result. Retry this submission with the same values."
         : problem instanceof Error ? problem.message : "Could not save the change.");
@@ -56,7 +59,7 @@ export function useSave(props: ViewProps) {
   function post<T>(path: string, data: object, message: string | ((result: T) => string), done?: (result: T) => void) {
     return save(path, "POST", data, message, done, true);
   }
-  return { save, post, busy, error };
+  return { save, post, busy, error, uncertain };
 }
 
 export function RequestMessage({ error, loading }: { error?: string; loading?: boolean }) {

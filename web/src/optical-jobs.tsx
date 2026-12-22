@@ -97,11 +97,12 @@ function JobDetail({ props, id, canWork, canReview, canCounter }: { props: ViewP
     {job.rxVersion && <p>Prescription version {job.rxVersion}</p>}
     {job.rx && <details className="document-action"><summary>Production measurements</summary>
       <div className="table-region" tabIndex={0} role="region" aria-label="Production prescription">
-        <table><thead><tr><th>Eye</th><th>Sphere</th><th>Cylinder</th><th>Axis</th><th>Add</th><th>PD</th></tr></thead>
+        <table><thead><tr><th>Eye</th><th>Sphere</th><th>Cylinder</th><th>Axis</th><th>Add</th><th>Prism</th><th>PD</th><th>Segment</th></tr></thead>
           <tbody>{["OD", "OS"].map((eye) => <tr key={eye}><th scope="row">{eye}</th>
-            {["Sphere", "Cylinder", "Axis", "Add", "PD"].map((field) => <td key={field}>{job.rx?.["new" + eye + field] ?? "—"}</td>)}
+            {["Sphere", "Cylinder", "Axis", "Add", "Prism", "Pd", "Segment"].map((field) => <td key={field}>{job.rx?.["new" + eye + field] ?? "—"}</td>)}
           </tr>)}</tbody></table>
-      </div>{job.instructions && <p>{job.instructions}</p>}
+      </div>{job.rx.newTotalPd && <p>Total PD · {job.rx.newTotalPd} mm</p>}
+      {job.rx.newLens && <p>Lens · {job.rx.newLens}</p>}{job.instructions && <p>{job.instructions}</p>}
     </details>}
     {job.instructions && !job.rx && <p>{job.instructions}</p>}
     <h3>Components</h3>
@@ -137,6 +138,7 @@ function JobDetail({ props, id, canWork, canReview, canCounter }: { props: ViewP
 
 export function OpticalJobs(props: ViewProps & { params: URLSearchParams }) {
   const [filter, setFilter] = useState("open");
+  const [board, setBoard] = useState(false);
   const [search, setSearch] = useState("");
   const [searched, setSearched] = useState<{ query: string; rows: Row[] }>();
   const [error, setError] = useState("");
@@ -154,6 +156,11 @@ export function OpticalJobs(props: ViewProps & { params: URLSearchParams }) {
   const scanned = searched?.query === local ? searched.rows : list.filter((job) => !local || [job.reference, job.lab, job.supplier].some((field) => field.toLowerCase().includes(local)));
   const filtered = scanned.filter((job) => filter === "all" || (filter === "open" && !["collected", "cancelled"].includes(job.status))
     || (filter === "overdue" && job.overdue) || filter === job.status);
+  const renderJob = (job: Row) => <button key={job.id} className="counter-row"
+    aria-current={job.id === id ? "true" : undefined} onClick={() => props.navigate(counterRoute("/jobs", props.branchId, { job: job.id }))}>
+    <span><strong>{job.reference}</strong>{job.patientName && <small>{job.patientName}</small>}<small>{job.lab} · Due {job.promisedOn}</small></span>
+    <span className={job.overdue ? "badge low" : "badge neutral"}>{job.overdue ? "Overdue · " : ""}{labels[job.status]}</span>
+  </button>;
   return <>
     <div className="toolbar">
       {(id || create) && <button className="secondary" onClick={() => props.navigate(counterRoute("/jobs", props.branchId))}>Back to job queue</button>}
@@ -184,11 +191,16 @@ export function OpticalJobs(props: ViewProps & { params: URLSearchParams }) {
           </form>
           <RequestMessage loading={!data} error={error || data?.error} />
           {data && !filtered.length && <p className="notice">No jobs match this view.</p>}
-          <div className="job-rows">{filtered.map((job) => <button key={job.id} className="counter-row"
-            aria-current={job.id === id ? "true" : undefined} onClick={() => props.navigate(counterRoute("/jobs", props.branchId, { job: job.id }))}>
-            <span><strong>{job.reference}</strong>{job.patientName && <small>{job.patientName}</small>}<small>{job.lab} · Due {job.promisedOn}</small></span>
-            <span className={job.overdue ? "badge low" : "badge neutral"}>{job.overdue ? "Overdue · " : ""}{labels[job.status]}</span>
-          </button>)}</div>
+          {!id && <div className="toolbar job-view-toggle" role="group" aria-label="Job layout">
+            <button className={board ? "secondary" : ""} aria-pressed={!board} onClick={() => setBoard(false)}>List</button>
+            <button className={board ? "" : "secondary"} aria-pressed={board} onClick={() => { setBoard(true); setFilter("all"); }}>Status board</button>
+          </div>}
+          <div className={board && !id ? "job-rows board-fallback" : "job-rows"}>{filtered.map(renderJob)}</div>
+          {board && !id && <div className="job-board">{Object.entries(labels).slice(0, 5).map(([status, title]) => {
+            const group = filtered.filter((job) => job.status === status);
+            return <section key={status} aria-label={title}><h3>{title} <span className="badge neutral">{group.length}</span></h3>
+              <div className="job-rows">{group.map(renderJob)}</div></section>;
+          })}</div>}
         </div>
         {id && <JobDetail key={id} props={props} id={id} canWork={canWork} canReview={canReview} canCounter={canCounter} />}
       </div>}

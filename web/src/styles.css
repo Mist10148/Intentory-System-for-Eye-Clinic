@@ -113,6 +113,7 @@ td small, th small { display: block; font-weight: 400; margin-top: .2rem; overfl
 .cart-pane .document-line { margin-block: .5rem; }
 .scan-form { margin-top: .9rem; }
 .scan-form label { min-width: min(100%, 12rem); }
+.full-width { flex-basis: 100%; }
 .scan-form input { border-width: 2px; }
 .counter-search { margin-top: .75rem; }
 .counter-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .8rem; margin-block: .85rem; }
@@ -133,6 +134,15 @@ td small, th small { display: block; font-weight: 400; margin-top: .2rem; overfl
 .counter-metric strong { font-size: 1.55rem; font-variant-numeric: tabular-nums; line-height: 1.1; }
 button.counter-metric:hover, .counter-row:hover { border-color: #087e68; }
 .job-workspace, .job-rows { display: grid; gap: .65rem; min-width: 0; }
+.job-board, .job-view-toggle { display: none; }
+@media (min-width: 1000px) {
+  .job-view-toggle { display: flex; }
+  .job-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .65rem; align-items: start; }
+  .job-board > section { border: 1px solid var(--border); background: #eef5f2; border-radius: .75rem; padding: .65rem; min-width: 0; }
+  .job-board h3 { font-size: .95rem; margin: .25rem 0 .75rem; }
+  .job-board .counter-row { flex-direction: column; align-items: flex-start; }
+  .board-fallback { display: none; }
+}
 .job-workspace.with-detail { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; gap: 1rem; }
 .job-list, .counter-detail { min-width: 0; overflow-wrap: anywhere; }
 .counter-detail { margin-bottom: 1rem; }

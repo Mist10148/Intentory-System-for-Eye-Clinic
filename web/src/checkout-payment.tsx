@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api, useData, write } from "./api";
 import { centavos, counterPath, counterRoute, JobFields, jobFrom, PatientPicker, paymentFrom, pesosInput, TenderFields,
   type HandoffChoice, type PatientChoice, type Tender } from "./counter-forms";
@@ -7,7 +7,7 @@ import type { CatalogItem, Shift } from "./offline-store";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 
 export type CheckoutLine = { product: CatalogItem; quantity: number; reserved: boolean };
-type Quote = { subtotal: number; discount: number; total: number };
+type Quote = { subtotal: number; discount: number; total: number; readyTotal: number };
 type Discount = "none" | "senior" | "pwd" | "referral";
 export type CounterSettings = {
   enabled: boolean;
@@ -29,8 +29,9 @@ export function CheckoutPayment({ props, settings, items, shift, handoffId, onli
   const [quoteBusy, setQuoteBusy] = useState(false);
   const [error, setError] = useState("");
   const mutation = useSave(props);
+  const pending = useRef<object | undefined>(undefined);
   const path = counterPath(props.branchId);
-  const handoff = useData<HandoffChoice>(online && handoffId ? "/clinical/" + props.branchId + "/handoffs/" + handoffId : null, props.token, props.revision);
+  const handoff = useData<HandoffChoice>(handoffId ? "/clinical/" + props.branchId + "/handoffs/" + handoffId : null, props.token, props.revision);
   const identity = handoff?.data?.patientId ?? patient?.id ?? null;
   const isJob = items.some((line) => line.reserved);
   const account = settings?.accounts.find((item) => item.id === accountId);
@@ -40,11 +41,17 @@ export function CheckoutPayment({ props, settings, items, shift, handoffId, onli
   };
   const key = JSON.stringify(basket);
   const quote = review?.key === key ? review.quote : undefined;
-  const due = quote ? kind === "bill" ? 0 : kind === "half" ? Math.ceil(quote.total / 2)
+  const due = quote ? kind === "bill" ? 0 : kind === "half" ? quote.readyTotal + Math.ceil((quote.total - quote.readyTotal) / 2)
     : kind === "custom" ? centavos(custom) : quote.total : 0;
+  const minimum = !account && isJob && quote ? quote.readyTotal + Number(quote.total > quote.readyTotal) : 0;
   const validChoice = (!isJob && !account && kind !== "full") || (kind === "bill" && !account)
-    ? false : Boolean(quote && due >= 0 && due <= quote.total && (kind !== "custom" || due > 0));
-  if (!online) return <p className="notice" role="status">Reconnect to continue this order. Your cart is still here.</p>;
+    ? false : Boolean(quote && due >= minimum && due <= quote.total && (kind !== "custom" || due > 0));
+  function submit(payload: object) {
+    pending.current = payload;
+    void mutation.post<{ id: string }>(path + "/sales", payload, "Sale posted.", ({ id }) => {
+      clear(); props.navigate(counterRoute("/sales", props.branchId, { sale: id }));
+    });
+  }
   async function reviewPrices() {
     setQuoteBusy(true);
     setError("");
@@ -55,6 +62,11 @@ export function CheckoutPayment({ props, settings, items, shift, handoffId, onli
     finally { setQuoteBusy(false); }
   }
   return <div className="counter-payment">
+    {!online && <p className="notice" role="status">Reconnect to continue this order. Your cart is still here.</p>}
+    {mutation.uncertain && <div className="notice" role="alert">
+      <p>Checkout could not confirm the result. Retry the original submission before making another payment.</p>
+      <button type="button" disabled={!online || mutation.busy} onClick={() => { if (pending.current) submit(pending.current); }}>Retry original checkout</button>
+    </div>}
     {handoffId ? <>
       <RequestMessage error={handoff?.error} loading={!handoff} />
       {handoff?.data && <div className="counter-selection"><strong>{handoff.data.patientName}</strong>
@@ -81,19 +93,19 @@ export function CheckoutPayment({ props, settings, items, shift, handoffId, onli
     {isJob && !identity && <p className="notice">Select a patient before reserving job components.</p>}
     {account && !identity && <p className="notice">Select a patient for the billing account.</p>}
     <RequestMessage error={error} />
-    {!quote && <button type="button" disabled={!items.length || quoteBusy || Boolean((isJob || account) && !identity)
+    {!quote && <button type="button" disabled={!online || mutation.uncertain || !items.length || quoteBusy || Boolean((isJob || account) && !identity)
       || Boolean(handoffId && !handoff?.data?.valid)} onClick={() => void reviewPrices()}>
       {quoteBusy ? "Checking order…" : "Review payment"}
     </button>}
     {quote && <form onChange={() => props.setDirty(true)} onSubmit={(event) => {
       event.preventDefault();
-      if (!validChoice || !settings?.enabled) return;
+      if (!online || mutation.uncertain || !validChoice || !settings?.enabled) return;
       const form = new FormData(event.currentTarget);
-      void mutation.post<{ id: string }>(path + "/sales", {
+      submit({
         ...basket, shiftId: shift.id, expectedTotal: quote.total, job: isJob ? jobFrom(form) : null,
         payment: paymentFrom(form, tender, due), accountId: account?.id ?? null,
         guaranteeReference: String(form.get("guaranteeReference") ?? ""), externalReference: String(form.get("externalReference") ?? ""),
-      }, "Sale posted.", ({ id }) => { clear(); props.navigate(counterRoute("/sales", props.branchId, { sale: id })); });
+      });
     }}>
       {isJob && <fieldset><legend>Made-to-order job</legend><JobFields /></fieldset>}
       {account && <label>Guarantee letter number<input name="guaranteeReference" required maxLength={80} /></label>}
@@ -102,6 +114,7 @@ export function CheckoutPayment({ props, settings, items, shift, handoffId, onli
         <option value="custom">Custom payment</option>{account && <option value="bill">Bill the balance to {account.name}</option>}
       </select></label>}
       {kind === "custom" && <label>Payment now (PHP)<input {...pesosInput} required value={custom} onChange={(event) => setCustom(event.target.value)} /></label>}
+      {kind === "custom" && due < minimum && <p role="alert">Enter at least {money(minimum)} to cover ready-stock items and a job deposit.</p>}
       <dl className="counter-totals">
         <div><dt>Subtotal</dt><dd>{money(quote.subtotal)}</dd></div>
         {quote.discount > 0 && <div><dt>Discount</dt><dd>{money(quote.discount)}</dd></div>}
@@ -112,7 +125,7 @@ export function CheckoutPayment({ props, settings, items, shift, handoffId, onli
       {due > 0 && <TenderFields tender={tender} onTender={setTender} amount={due} />}
       <label>External document reference (optional)<input name="externalReference" maxLength={80} /></label>
       <RequestMessage error={mutation.error} />
-      <div className="actions"><button disabled={!validChoice || mutation.busy || !settings?.enabled}>
+      <div className="actions"><button disabled={!online || mutation.uncertain || !validChoice || mutation.busy || !settings?.enabled}>
         {mutation.busy ? "Confirming…" : due ? "Confirm sale and payment" : "Confirm sale"}
       </button></div>
     </form>}

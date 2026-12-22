@@ -1,7 +1,8 @@
 const SHELL = "optical-shell-v1";
 const SHELL_PATH = "/__optical_shell";
 const appRoutes = new Set(["/", "/branches", "/inventory", "/ledger", "/purchasing", "/transfers", "/patients",
-  "/handoffs", "/appointments", "/clinical-admin", "/booking", "/checkout", "/stock-counts", "/sync", "/prices"]);
+  "/handoffs", "/appointments", "/clinical-admin", "/booking", "/checkout", "/stock-counts", "/sync", "/prices",
+  "/jobs", "/sales", "/shifts", "/counter-settings"]);
 
 async function updateShell(response) {
   if (!response.ok || !response.headers.get("content-type")?.includes("text/html")) return;

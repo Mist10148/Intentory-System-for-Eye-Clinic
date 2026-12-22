@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, categoryNames, query, useData, write } from "./api";
+import { api, categoryNames, query, stockRoles, useData, write, type Stock } from "./api";
 import { enrolledDevice, readScope, saveIntent, saveScope, scopeKey, updateIntent,
   type CaptureScope, type CatalogItem, type Intent, type Mode, type Shift } from "./offline-store";
 import { money, timestamp } from "./procurement";
@@ -103,7 +103,10 @@ export function Checkout(props: OperationView & { handoffId?: string }) {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [removed, setRemoved] = useState<CheckoutLine>();
+  const [alternateProduct, setAlternateProduct] = useState("");
   const [scanStatus, setScanStatus] = useState("");
+  const [reloadPrices, setReloadPrices] = useState(false);
+  const [lastCheckout, setLastCheckout] = useState<CheckoutView>();
   const [advanced, setAdvanced] = useState(Boolean(props.handoffId));
   const scan = useRef<HTMLInputElement>(null);
   const cartHeading = useRef<HTMLHeadingElement>(null);
@@ -114,14 +117,30 @@ export function Checkout(props: OperationView & { handoffId?: string }) {
   const [printId, setPrintId] = useState("");
   const submitting = useRef(false);
   const printable = useData<SaleSummary>(online && printId ? base(props) + "/sales/" + printId : null, props.token);
-  const checkout = data?.data;
+  const checkout = data?.data ?? lastCheckout;
   const settings = useData<CounterSettings>(online && props.branchId ? counterPath(props.branchId) + "/settings" : null, props.token, props.revision);
-  const products = checkout?.products ?? enrolled.scope?.products ?? [];
-  const shift = checkout ? checkout.shift : enrolled.scope?.shift;
+  const alternate = useData<Stock[]>(online && alternateProduct ? "/inventory?" + query({ productId: alternateProduct }) : null, props.token, props.revision);
+  const canCheckOtherStock = props.session.branches.some((branch) => branch.id !== props.branchId && branch.active
+    && (props.session.actor.owner || branch.roles.some((role) => stockRoles.includes(role))));
+  const products = (online ? checkout?.products : enrolled.scope?.products) ?? (advanced ? checkout?.products : undefined) ?? [];
+  const shift = online && checkout ? checkout.shift : enrolled.scope?.shift ?? (advanced ? checkout?.shift : null);
   const items = Object.values(cart);
   const total = items.reduce((sum, item) => sum + (item.product.unitPrice ?? 0) * item.quantity, 0);
   const matches = products.filter((item) => (!category || item.category === category) &&
     `${item.name} ${item.sku} ${item.barcode ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()));
+  useEffect(() => {
+    if (data?.data) setLastCheckout(data.data);
+  }, [data]);
+  useEffect(() => {
+    if (!reloadPrices || !data) return;
+    if (data.data) {
+      const fresh = new Map(data.data.products.map((product) => [product.id, product]));
+      setCart((previous) => Object.fromEntries(Object.entries(previous).map(([id, line]) =>
+        [id, { ...line, product: fresh.get(id) ?? line.product }])));
+      setScanStatus("Branch stock and prices refreshed. Review the cart before confirming.");
+    }
+    setReloadPrices(false);
+  }, [data, reloadPrices]);
   if (!props.branchId) return <p className="notice">Select your assigned branch to open checkout.</p>;
 
   function setQuantity(product: CatalogItem, amount: number, reserved = cart[product.id]?.reserved ?? false) {
@@ -199,13 +218,22 @@ export function Checkout(props: OperationView & { handoffId?: string }) {
         </form>
         <div className="toolbar"><label>Category<select value={category} onChange={(event) => setCategory(event.target.value)}>
           <option value="">All categories</option>{categoryNames.map((name) => <option key={name}>{name}</option>)}
-        </select></label><p className="muted" role="status">{scanStatus}</p></div>
+        </select></label>{online && <button type="button" className="secondary" disabled={reloadPrices} onClick={() => {
+          setReloadPrices(true); props.refresh("");
+        }}>Refresh stock and prices</button>}<p className="muted" role="status">{scanStatus}</p></div>
         {matches.length === 0 && <p className="notice">No priced products match this branch search.</p>}
         {matches.length > 80 && <p className="muted">Showing 80 of {matches.length} matches. Search or filter to find another item.</p>}
         <div className="document-lines">{matches.slice(0, 80).map((item) => <article className="document-line record-header" key={item.id}>
           <div><strong>{item.name}</strong><p>{item.sku} · {money(item.unitPrice ?? 0)} · {item.onHand-item.reserved} available{online ? "" : " in snapshot"}</p></div>
-          <button className="secondary" disabled={item.onHand-item.reserved <= (cart[item.id]?.quantity ?? 0)}
+          <div><button className="secondary" disabled={item.onHand-item.reserved <= (cart[item.id]?.quantity ?? 0)}
             onClick={() => { if (setQuantity(item,(cart[item.id]?.quantity ?? 0)+1)) setScanStatus(`Added ${item.sku}.`); }}>Add {item.sku}</button>
+            {canCheckOtherStock && online && <button className="link" aria-expanded={alternateProduct === item.id}
+              onClick={() => setAlternateProduct(alternateProduct === item.id ? "" : item.id)}>Other branch stock</button>}</div>
+          {alternateProduct === item.id && <div className="full-width" aria-label={`Other branch stock for ${item.sku}`}>
+            <RequestMessage loading={!alternate} error={alternate?.error} />
+            {alternate?.data?.filter((position) => position.active && position.branchId !== props.branchId)
+              .map((position) => <p key={position.branchId}>{position.branchName} · {position.available} available</p>)}
+          </div>}
         </article>)}</div>
       </section>
       <section className="panel cart-pane" aria-label="Cart">
@@ -341,10 +369,14 @@ function outcome(item: Intent) {
 export function SyncQueue(props: OperationView) {
   const list = props.sync.entries.filter((item) => !props.branchId || props.branchId === item.branchId);
   const [error, setError] = useState("");
+  const unresolved = list.filter((item) => ["pending", "review", "staged"].includes(item.status));
+  const oldest = unresolved[0];
+  const oldestMinutes = oldest ? Math.max(0, Math.floor((Date.now() - Date.parse(oldest.createdAt)) / 60000)) : 0;
   return <>
     <div className="toolbar"><button className="secondary" onClick={props.sync.retry}>Check connection and retry pending</button></div>
     <RequestMessage error={error || props.sync.error} />
     {!list.length && <p className="notice">No saved operations for this account and branch scope.</p>}
+    {oldest && <p className="notice">This device · {unresolved.length} unresolved · Oldest saved {oldestMinutes} minutes ago</p>}
     <div className="cards">{list.map((item) => <article className="panel record-card" key={item.key}>
       <h2>{item.label}</h2><p>{props.session.branches.find((branch) => branch.id === item.branchId)?.name ?? "Original branch access unavailable"} · {timestamp(item.createdAt)}</p>
       <p><strong>{outcome(item)}</strong></p><p className="muted">Local reference {item.key}</p>
@@ -353,6 +385,9 @@ export function SyncQueue(props: OperationView) {
       </ul></details> : null}
       {item.attemptedAt && <p>Last attempt {timestamp(item.attemptedAt)}</p>}
       {item.resultId && <p>Server reference {item.resultId}</p>}{item.message && item.status === "review" && <p role="alert">{item.message}</p>}
+      {item.resultId && item.mode === "sale" && item.status === "synced" && props.sync.connection === "online" &&
+        props.session.branches.some((branch) => branch.id === item.branchId && branch.roles.includes("counter")) &&
+        <button className="link" onClick={() => props.navigate(counterRoute("/sales", item.branchId, { sale: item.resultId! }))}>Open posted sale</button>}
       {item.status === "review" && <button className="secondary" onClick={() => void updateIntent(item.key,
         { status:"pending",message:undefined },["review"]).then(props.sync.retry).catch(() => setError("Unable to save the retry on this device."))}>Retry original</button>}
       {item.status === "review" && props.sync.connection === "online" && <details className="document-action"><summary>Record resolution</summary>

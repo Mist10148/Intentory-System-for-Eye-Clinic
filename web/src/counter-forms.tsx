@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, query, write } from "./api";
 import { RequestMessage, type ViewProps } from "./workspace";
+import { money } from "./procurement";
 
 export const pesosInput = { type: "number", min: "0", max: "9999999999.99", step: ".01", inputMode: "decimal" as const };
 export const centavos = (value: FormDataEntryValue | string | null) => Math.round(Number(value) * 100);
@@ -69,14 +70,19 @@ export function TenderFields({ tender, onTender, amount, showAmount = false, acc
   tender: Tender; onTender: (value: Tender) => void; amount: number; showAmount?: boolean; accountKind?: "company" | "hmo";
 }) {
   const choices: Tender[] = ["cash", "card", "ewallet"];
+  const [enteredAmount, setEnteredAmount] = useState("");
+  const [cashReceived, setCashReceived] = useState("");
   if (accountKind) choices.push(accountKind);
   return <div className="counter-fields">
     <label>Tender<select name="tender" value={tender} onChange={(event) => onTender(event.target.value as Tender)}>
       {choices.map((key) => <option key={key} value={key}>{tenderNames[key]}</option>)}
     </select></label>
-    {showAmount && <label>Payment amount (PHP)<input name="amount" {...pesosInput} min=".01" max={(amount / 100).toFixed(2)} required /></label>}
+    {showAmount && <label>Payment amount (PHP)<input name="amount" {...pesosInput} min=".01" max={(amount / 100).toFixed(2)} required
+      value={enteredAmount} onChange={(event) => setEnteredAmount(event.target.value)} /></label>}
     {tender === "cash"
-      ? <label>Cash received (PHP)<input name="received" {...pesosInput} required /></label>
+      ? <><label>Cash received (PHP)<input name="received" {...pesosInput} required value={cashReceived}
+        onChange={(event) => setCashReceived(event.target.value)} /></label>
+        {cashReceived && <p>Change · {money(Math.max(0, centavos(cashReceived) - (showAmount ? centavos(enteredAmount) : amount)))}</p>}</>
       : <label>Confirmed payment reference<input name="paymentReference" required maxLength={80} autoComplete="off"
         aria-describedby="payment-reference-help" /><small id="payment-reference-help">Enter the confirmation reference from the external payment.</small></label>}
   </div>;
