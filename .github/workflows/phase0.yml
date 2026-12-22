@@ -41,12 +41,14 @@ jobs:
           echo 'PG_BIN=/usr/lib/postgresql/17/bin' >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm run build
+      - name: Install Chromium for the offline browser checks
+        run: npx playwright install --with-deps chromium
       - run: |
           npm run db:migrate
           npm run db:migrate
           npm run db:seed
           npm run db:seed
-          npm run check:phase5
+          npm run check:phase6
       - name: Build deployment image
         run: docker build -t optical-phase0-api .
       - name: Check AWS templates
