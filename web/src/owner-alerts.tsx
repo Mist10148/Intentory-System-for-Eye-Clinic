@@ -26,6 +26,7 @@ export function OwnerAlerts({ params, ...props }: ViewProps & { params: URLSearc
         <p>Synthetic delivery</p><button disabled={save.busy} onClick={() =>
           void save.save(path + "/sweep", "POST", undefined, "Alert check complete.")}>Check for alerts</button>
       </div>}
+      {!alerts.synthetic && <p>Outbound delivery is pending clinic activation. Alerts are available in this inbox.</p>}
       <ReportTable title="Owner alerts" headings={["Alert", "Branch", "Created (Manila)", "Delivery", "Attempts", "Last attempt (Manila)"]}
         rows={alerts.rows.map((alert) => [
           <><ReportLink to={alert.link} navigate={props.navigate}>{alert.title}</ReportLink><p>{alert.detail}</p></>,

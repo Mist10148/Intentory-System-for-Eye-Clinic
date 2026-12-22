@@ -31,7 +31,7 @@ async function incidents(db: PoolClient) {
     ON CONFLICT(owner_id,kind,event_key) DO NOTHING`);
 }
 
-export async function sweepSyntheticAlerts(pool: Pool, fail = false) {
+export async function sweepOwnerAlerts(pool: Pool, delivery?: "send" | "fail") {
   return inTransaction(pool, async (db) => {
     // One sweep can classify incidents and claim delivery across API processes.
     const { rows: [lock] } = await db.query("SELECT pg_try_advisory_xact_lock(142117,5) AS held");
@@ -63,6 +63,8 @@ export async function sweepSyntheticAlerts(pool: Pool, fail = false) {
         concat('/dashboard?from=',c.day,'&to=',c.day)
       FROM ops.staff s CROSS JOIN clock c WHERE s.active AND s.owner AND (now() AT TIME ZONE 'Asia/Manila')::time>='08:00'
       ON CONFLICT(owner_id,kind,event_key) DO NOTHING`);
+    if (!delivery) return { delivered: 0 };
+    const fail = delivery === "fail";
     const result = await db.query(`UPDATE ops.owner_alerts a SET state=CASE WHEN $1 THEN 'failed' ELSE 'sent' END,
       attempts=attempts+1,last_attempt_at=clock_timestamp(),delivered_at=CASE WHEN $1 THEN NULL ELSE clock_timestamp() END
       FROM ops.staff s WHERE a.owner_id=s.id AND s.active AND s.owner AND a.state='pending'`, [fail]);
@@ -70,7 +72,10 @@ export async function sweepSyntheticAlerts(pool: Pool, fail = false) {
   });
 }
 
-export function registerOwnerAlerts(app: FastifyInstance, pool: Pool, currentActor: CurrentActor, demo: boolean) {
+export const sweepSyntheticAlerts = (pool: Pool, fail = false) => sweepOwnerAlerts(pool, fail ? "fail" : "send");
+
+export function registerOwnerAlerts(app: FastifyInstance, pool: Pool, currentActor: CurrentActor, mode: "demo" | "cognito" | "disabled") {
+  const demo = mode === "demo";
   app.get<{ Querystring: { branch?: string; page?: number } }>(base, {
     schema: { querystring: object({ branch: uuid, page: { type: "integer", minimum: 1, maximum: 100000 } }, []) },
   }, async (request) => {
@@ -84,15 +89,14 @@ export function registerOwnerAlerts(app: FastifyInstance, pool: Pool, currentAct
     [actor.id, request.query.branch ?? null, (page-1)*25]);
     return { rows, synthetic: demo, total: rows[0]?.total ?? 0, page };
   });
-  if (!demo) return;
-  app.post<{ Querystring: { fail?: boolean } }>(base + "/sweep", {
+  if (demo) app.post<{ Querystring: { fail?: boolean } }>(base + "/sweep", {
     schema: { querystring: object({ fail: { type: "boolean" } }, []) },
   }, async (request) => {
     requireOwner(await currentActor(request));
     return sweepSyntheticAlerts(pool, request.query.fail);
   });
 
-  app.post<{ Params: { id: string } }>(base + "/:id/retry", { schema: idParams }, async (request) => {
+  if (demo) app.post<{ Params: { id: string } }>(base + "/:id/retry", { schema: idParams }, async (request) => {
     const actor = await currentActor(request);
     requireOwner(actor);
     const { rowCount } = await pool.query(`UPDATE ops.owner_alerts SET state='pending'
@@ -101,11 +105,12 @@ export function registerOwnerAlerts(app: FastifyInstance, pool: Pool, currentAct
     return sweepSyntheticAlerts(pool);
   });
 
+  if (mode === "disabled") return;
   let timer: ReturnType<typeof setInterval> | undefined;
   let pending: Promise<unknown> | undefined;
   function schedule() {
     if (pending) return;
-    pending = sweepSyntheticAlerts(pool).catch(() => app.log.warn("Synthetic alert sweep failed."))
+    pending = sweepOwnerAlerts(pool, demo ? "send" : undefined).catch(() => app.log.warn("Owner alert sweep failed."))
       .finally(() => { pending = undefined; });
   }
   app.addHook("onReady", async () => {
@@ -114,7 +119,7 @@ export function registerOwnerAlerts(app: FastifyInstance, pool: Pool, currentAct
   });
   app.addHook("onResponse", async (request, reply) => {
     if (request.method !== "GET" && reply.statusCode < 300 &&
-      /^\/api\/(counter|operations|transfers|purchase-orders|stock|staff-records)\//.test(request.routeOptions.url ?? "")) schedule();
+      /^\/api\/(counter|operations|transfers|purchase-orders|inventory|stock|staff-records)(\/|$)/.test(request.routeOptions.url ?? "")) schedule();
   });
   app.addHook("preClose", async () => { clearInterval(timer); await pending; });
 }

@@ -112,7 +112,7 @@ export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { 
   registerStaffDocuments(app, pool, currentActor);
   registerStaffOperations(app, pool, currentActor);
   registerPerformance(app, pool, currentActor, identity.mode === "demo");
-  registerOwnerAlerts(app, pool, currentActor, identity.mode === "demo");
+  registerOwnerAlerts(app, pool, currentActor, identity.mode);
 
   return app;
 }
