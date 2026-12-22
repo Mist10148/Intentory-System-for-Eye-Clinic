@@ -66,7 +66,7 @@ export function ReportPerformance({ params, ...props }: ViewProps & { params: UR
             branchId: branch, staffId: data.get("cashier") || null, month: report.month, target: Number(data.get("target")),
           }, "Monthly target saved.");
         }}>
-          <label>Branch<select required value={branch} onChange={(event) => setBranch(event.target.value)}>
+          <label>Branch<select aria-label="Target branch" required value={branch} onChange={(event) => setBranch(event.target.value)}>
             <option value="">Select branch</option>{report.branches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select></label>
           <label>Cashier<select key={branch} name="cashier"><option value="">Branch target</option>

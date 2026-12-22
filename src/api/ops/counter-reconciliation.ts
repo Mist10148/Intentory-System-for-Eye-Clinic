@@ -6,7 +6,7 @@ import { canManage } from "./counter-sales.ts";
 import { counterAccess, counterCommand, lockSale, lockShift, managerRoles, paymentReference, requireActivation, saleBalance } from "./counter.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
 import { amount, requiredText } from "./procurement.ts";
-import { body, text, uuid } from "./validation.ts";
+import { body, object, text, uuid } from "./validation.ts";
 
 type Branch = { branchId: string };
 type Correction = { requestKey: string; reason: string; returnedIssues: string[] };
@@ -105,7 +105,9 @@ export function registerCounterReconciliation(app: FastifyInstance, pool: Pool, 
     });
   });
 
-  app.get<{ Params: Branch }>(base + "/shifts", { schema: branchParams }, async (request) => {
+  app.get<{ Params: Branch; Querystring: { shift?: string } }>(base + "/shifts", {
+    schema: { ...branchParams, querystring: object({ shift: uuid }, []) },
+  }, async (request) => {
     const actor = await currentActor(request);
     const { branchId } = request.params;
     await counterAccess(pool, actor, branchId, ["counter", ...managerRoles], false, true);
@@ -116,8 +118,9 @@ export function registerCounterReconciliation(app: FastifyInstance, pool: Pool, 
       FROM ops.counter_shifts sh JOIN ops.staff a ON a.id=sh.cashier_id
       LEFT JOIN ops.shift_reviews r ON r.shift_id=sh.id LEFT JOIN ops.staff reviewer ON reviewer.id=r.actor_id
       WHERE sh.branch_id=$1 AND (sh.cashier_id=$2 OR ($3 AND sh.closed_at IS NOT NULL))
+        AND ($4::uuid IS NULL OR (sh.id=$4 AND sh.closed_at IS NOT NULL))
       ORDER BY (sh.closed_at IS NOT NULL AND sh.cash_count<>sh.expected_cash AND r.shift_id IS NULL) DESC,sh.opened_at DESC LIMIT 100`,
-    [branchId, actor.id, manager])).rows;
+    [branchId, actor.id, manager, request.query.shift ?? null])).rows;
   });
 
   app.get<{ Params: ClinicalParams }>(base + "/shifts/:id/payments", { schema: clinicalParams }, async (request) => {

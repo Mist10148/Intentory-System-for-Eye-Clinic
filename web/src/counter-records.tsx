@@ -190,15 +190,16 @@ type ShiftRow = { id: string; cashier: string; openedAt: string; closedAt: strin
   count: number | null; variance: number | null; reviewReason?: string; reviewer?: string;
   summary?: { openingCash: number; saleCount: number; tenders: { tender: Tender; received: number; refunded: number }[] } };
 
-export function CounterShifts(props: ViewProps & { sync: Sync }) {
-  const [selected, setSelected] = useState("");
+export function CounterShifts(props: ViewProps & { sync: Sync; focusedShift?: string }) {
+  const [selected, setSelected] = useState(props.focusedShift ?? "");
   const mutation = useSave(props);
   const roles = props.session.branches.find((branch) => branch.id === props.branchId)?.roles ?? [];
   const manager = props.session.actor.owner || roles.includes("manager");
   const cashier = roles.includes("counter");
   const online = props.sync.connection === "online";
   const path = counterPath(props.branchId) + "/shifts";
-  const result = useData<ShiftRow[]>(props.branchId && online ? path : null, props.token, props.revision);
+  const list = path + (props.focusedShift ? "?" + query({ shift: props.focusedShift }) : "");
+  const result = useData<ShiftRow[]>(props.branchId && online ? list : null, props.token, props.revision);
   const movements = useData<PaymentRow[]>(props.branchId && online && selected ? path + "/" + selected + "/payments" : null, props.token, props.revision);
   const pending = props.sync.entries.some((entry) => entry.branchId === props.branchId && entry.mode === "sale" && ["pending", "review", "staged"].includes(entry.status));
   if (!props.branchId) return <p className="notice">Select a branch to open its shifts.</p>;
@@ -210,7 +211,8 @@ export function CounterShifts(props: ViewProps & { sync: Sync }) {
   const operation = "/operations/" + props.branchId + "/shifts";
   return <>
     <RequestMessage error={result?.error || mutation.error} loading={!result} />
-    {cashier && result?.data && <section className="panel editor"><h2>{open ? "Close your shift" : "Open your shift"}</h2>
+    {props.focusedShift && result?.data?.length === 0 && <p className="notice">No accessible closed shift matches this link.</p>}
+    {cashier && !props.focusedShift && result?.data && <section className="panel editor"><h2>{open ? "Close your shift" : "Open your shift"}</h2>
       {open && <p>{open.cashier} · Opened {timestamp(open.openedAt)}</p>}
       {open && pending ? <p className="notice">Sync or resolve this branch’s pending sales before closing.</p> :
         <form key={open?.id || "open"} onChange={() => props.setDirty(true)} onSubmit={(event) => {

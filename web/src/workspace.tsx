@@ -11,6 +11,10 @@ import { useOfflineSync } from "./offline-sync";
 import { OpticalJobs } from "./optical-jobs";
 import { CounterSales, CounterSettingsView, CounterShifts } from "./counter-records";
 import { Dashboard, ReportRecords } from "./reporting";
+import { StaffRecords } from "./staff-records";
+import { ReportAnalytics } from "./report-analytics";
+import { ReportPerformance } from "./report-performance";
+import { OwnerAlerts } from "./owner-alerts";
 
 export type ViewProps = {
   token: string; session: Session; branchId: string; revision: number;
@@ -161,6 +165,8 @@ export function Workspace({ token, seedSession, signOut }: {
   const scope = query({ branch: selected?.id || "" });
   const headings: Record<string, string> = {
     "/dashboard": "Dashboard", "/report-records": "Report records",
+    "/staff-records": "Staff records",
+    "/analytics": "Analytics", "/performance": "Targets and commissions", "/owner-alerts": "Owner alerts",
     "/branches": "Branches", "/inventory": "Inventory", "/ledger": "Stock ledger",
     "/purchasing": "Purchasing", "/transfers": "Transfers",
     "/patients": "Patients", "/handoffs": "Prescription handoffs", "/appointments": "Appointments", "/clinical-admin": "Clinical settings",
@@ -171,6 +177,8 @@ export function Workspace({ token, seedSession, signOut }: {
   const pending = sync.entries.filter((entry) => entry.status === "pending" || entry.status === "review").length;
   const secondary = [
     [canManageCounter,"/dashboard","Dashboard"],
+    [owner,"/staff-records","Staff records"],
+    [canManageCounter,"/analytics","Analytics"], [canManageCounter,"/performance","Targets and commissions"], [owner,"/owner-alerts","Owner alerts"],
     [true,"/branches","Branches"], [canReadStock,"/inventory","Inventory"], [canReadLedger,"/purchasing","Purchasing"],
     [canReadLedger,"/transfers","Transfers"], [canReadLedger,"/ledger","Stock ledger"], [canFindPatients,"/patients","Patients"],
     [canFindPatients,"/handoffs","Prescription handoffs"], [canSchedule,"/appointments","Appointments"],
@@ -221,6 +229,10 @@ export function Workspace({ token, seedSession, signOut }: {
           : notInScope ? <p className="notice error" role="alert">This branch is outside your access.</p>
           : section === "/dashboard" && canManageCounter ? <Dashboard key={route.href} {...props} params={route.searchParams} />
           : section === "/report-records" && canManageCounter ? <ReportRecords key={route.href} {...props} params={route.searchParams} />
+          : section === "/staff-records" && owner ? <StaffRecords key={route.href} {...props} params={route.searchParams} />
+          : section === "/analytics" && canManageCounter ? <ReportAnalytics key={route.href} {...props} params={route.searchParams} />
+          : section === "/performance" && canManageCounter ? <ReportPerformance key={route.href} {...props} params={route.searchParams} />
+          : section === "/owner-alerts" && owner ? <OwnerAlerts key={route.href} {...props} params={route.searchParams} />
           : section === "/branches" ? <Branches key={effectiveBranch} {...props} />
           : section === "/inventory" && canReadStock ? <Inventory key={route.href} {...props} params={route.searchParams} />
           : section === "/purchasing" && canReadLedger ? <Purchasing key={route.href} {...props} params={route.searchParams} />
@@ -233,7 +245,8 @@ export function Workspace({ token, seedSession, signOut }: {
           : section === "/checkout" && canCheckout ? <Checkout key={route.href} {...props} sync={sync} handoffId={route.searchParams.get("handoff") ?? undefined} />
           : section === "/jobs" && canUseJobs ? <OpticalJobs key={effectiveBranch} {...props} params={route.searchParams} />
           : section === "/sales" && canReviewSales ? <CounterSales key={effectiveBranch} {...props} params={route.searchParams} />
-          : section === "/shifts" && canReviewSales ? <CounterShifts key={effectiveBranch} {...props} sync={sync} />
+          : section === "/shifts" && canReviewSales ? <CounterShifts key={route.href} {...props} sync={sync}
+            focusedShift={route.searchParams.get("shift") ?? undefined} />
           : section === "/counter-settings" && canManageCounter ? <CounterSettingsView key={effectiveBranch} {...props} />
           : section === "/stock-counts" && canReadLedger ? <StockCounts key={effectiveBranch} {...props} sync={sync} />
           : section === "/prices" && owner ? <PriceSettings key={effectiveBranch} {...props} />

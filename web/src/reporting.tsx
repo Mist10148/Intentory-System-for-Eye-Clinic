@@ -180,10 +180,10 @@ export function ReportRecords({ params, ...props }: ViewProps & { params: URLSea
           const scope = new URLSearchParams({ branch: row.branchId });
           const reference = String(row.reference ?? row.recordId.slice(0, 8));
           const destination = ["sales", "collections", "balances"].includes(kind) ? "/sales"
-            : kind === "jobs" ? "/jobs" : props.session.actor.owner && kind === "stock" ? "/inventory"
+            : kind === "jobs" ? "/jobs" : kind === "shifts" ? "/shifts" : props.session.actor.owner && kind === "stock" ? "/inventory"
             : props.session.actor.owner && kind === "purchasing" ? "/purchasing"
             : props.session.actor.owner && kind === "transfers" ? "/transfers" : "";
-          if (destination) scope.set(({ "/sales": "sale", "/jobs": "job", "/inventory": "item", "/purchasing": "order", "/transfers": "transfer" })[destination]!, row.recordId);
+          if (destination) scope.set(({ "/sales": "sale", "/jobs": "job", "/shifts": "shift", "/inventory": "item", "/purchasing": "order", "/transfers": "transfer" })[destination]!, row.recordId);
           return [destination ? <ReportLink to={destination + "?" + scope} navigate={props.navigate}>{reference}</ReportLink> : reference,
             report.branches.find((branch) => branch.id === row.branchId)?.name, String(row.name ?? labels[String(row.kind)] ?? ""),
             row.day, value];
