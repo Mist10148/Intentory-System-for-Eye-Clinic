@@ -46,7 +46,7 @@ jobs:
           npm run db:migrate
           npm run db:seed
           npm run db:seed
-          npm run check:phase3
+          npm run check:offline
       - name: Build deployment image
         run: docker build -t optical-phase0-api .
       - name: Check AWS templates
