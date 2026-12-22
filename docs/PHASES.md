@@ -88,7 +88,7 @@ Use the [Phase 5 local walkthrough](PHASE-5.md) and `npm run check:phase5` for i
 
 The first offline release covers checkout and physical stock counts.
 
-The local pilot slice covers ready-stock walk-in cash sales, offline count capture and review, and concurrent replay across branches. Clinic tender and device policies, other Phase 4 checkout workflows, and production device checks remain release tasks. Run the [local walkthrough](OFFLINE-SYNC.md#local-walkthrough) for the current verification entry points.
+The synthetic pilot covers ready-stock walk-in cash sales, offline count capture and review, and concurrent replay across branches. Run `npm run check:phase6` with the built app and Chromium. Clinic tender and device policies and physical pilot acceptance remain open. Other Phase 4 checkout workflows use the connected path. [Local walkthrough](OFFLINE-SYNC.md#local-walkthrough) · [Clinic and physical-device acceptance](OFFLINE-SYNC.md#clinic-and-physical-device-acceptance)
 
 | Task | Depends on | Completion evidence |
 | --- | --- | --- |
