@@ -135,8 +135,9 @@ try {
     pgTool("pg_dump", ["--format=custom", "--no-owner", "--no-privileges", "--file", archive], restoreDb);
     pgTool("pg_restore", ["--exit-on-error", "--single-transaction", "--no-owner", "--no-privileges",
       "--dbname", clinicalRestoreDb, archive], clinicalRestoreDb);
-    restoredUrl.pathname = "/" + clinicalRestoreDb;
-    const clinicalDb = new pg.Client({ ...connectionOptions, connectionString: restoredUrl.href });
+    const clinicalUrl = new URL(restoredUrl);
+    clinicalUrl.pathname = "/" + clinicalRestoreDb;
+    const clinicalDb = new pg.Client({ ...connectionOptions, connectionString: clinicalUrl.href });
     try {
       await clinicalDb.connect();
       const { rows } = await clinicalDb.query(
