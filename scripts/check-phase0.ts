@@ -175,6 +175,8 @@ try {
       rolloutUrl.pathname = "/" + rolloutRestoreDb;
       const { verifyRolloutRestore } = await import("./rollout-reconciliation.ts");
       await verifyRolloutRestore(restoredUrl.href, rolloutUrl.href);
+      const { rehearseCutover } = await import("./rehearse-cutover.ts");
+      await rehearseCutover(rolloutUrl.href);
     }
   }
   console.log("Phase 0 HTTP, branch fixture and PostgreSQL backup/restore checks passed.");
