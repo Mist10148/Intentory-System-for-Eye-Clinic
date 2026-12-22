@@ -8,6 +8,8 @@ The React and TypeScript app includes branch inventory, purchasing and transfers
 
 ## Start here
 
+Use the [Phase 7 rollout guide](docs/PHASE-7.md) for the synthetic release suite, cutover rehearsal and clinic acceptance.
+
 Use the [Phase 5 walkthrough](docs/PHASE-5.md) for dashboard drilldowns, staff operations, targets, owner alerts, analytics and actual report exports.
 
 | Document | Use it to |

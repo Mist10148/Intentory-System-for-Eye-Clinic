@@ -103,6 +103,8 @@ See the [offline checkout and multi-branch sync plan](OFFLINE-SYNC.md) for stora
 
 ## Phase 7 · Joint V1 rollout
 
+Follow the [release evidence and cutover guide](PHASE-7.md) and [operator handoff and go/no-go record](PHASE-7-PILOT.md). Record the synthetic and live results against each task below.
+
 | Task | Depends on | Completion evidence |
 | --- | --- | --- |
 | P7.1 Verify reliability and access | P2.2a, P3.3a, P3.5, P4.4a–c, P5.1a–c, P5.2, P6.4 | Parallel checkout/dispatch, retries, isolation, keyboard, narrow viewport, printer/scanner and restore pass. Run the PDF coverage check. |
