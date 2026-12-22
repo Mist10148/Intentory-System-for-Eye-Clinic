@@ -89,6 +89,28 @@ export async function verifyOffline(connectionString: string) {
     assert.deepEqual(await check(call("POST",api(city)+"/sales",winner,payload)),result);
     await check(call("POST",api(city)+"/sales",winner,{...payload,...op()}),409);
 
+    await adjust(city,"receipt",1);
+    const nextShift = await check(call("POST",api(city)+"/shifts",winner));
+    const queued = sale(firstWon ? b : a, firstWon ? shiftB : shiftA);
+    const connected = {
+      ...op(), patientId:null, handoffId:null, referralPatientId:null, discount:"none", shiftId:nextShift.id,
+      lines:[{productId, unitPrice:12345, quantity:1, reserved:false}], job:null,
+      payment:{tender:"cash", amount:12345, received:12345, reference:""}, expectedTotal:12345,
+      accountId:null, guaranteeReference:"", externalReference:"",
+    };
+    const contenders = await Promise.all([
+      call("POST", "/counter/" + city + "/sales", winner, connected),
+      call("POST", api(city) + "/sales", loser, queued),
+    ]);
+    assert.deepEqual(contenders.map((response) => response.statusCode).sort(), [200,409]);
+    assert.equal((await position(city)).onHand,0);
+    assert.equal((await pool.query("SELECT count(*)::int AS count FROM ops.counter_posted_payments WHERE sale_id=$1",
+      [contenders.find((candidate) => candidate.statusCode === 200)!.json().id])).rows[0].count,1);
+    const expired = await enroll(city,winner,"sale");
+    await pool.query("UPDATE ops.offline_leases SET expires_at=now() WHERE id=$1", [expired.id]);
+    const blocked = await check(call("POST",api(city)+"/sales",winner,sale(expired,nextShift)),409);
+    assert.match(blocked.message,/inactive or expired/);
+
     await adjust(city,"receipt",3);
     const countGrant = await enroll(city,stock,"count");
     const snapshot = countGrant.products.find((row: {id:string}) => row.id === productId);

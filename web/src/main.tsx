@@ -39,10 +39,16 @@ async function initialToken() {
 }
 
 function Login({ onSignIn, message }: { onSignIn: (token: string) => Promise<void>; message: string }) {
-  const options = useData<{ mode: string }>("/auth/options");
-  const demos = useData<{ id: string; name: string }[]>(options?.data?.mode === "demo" ? "/auth/demo-users" : null);
+  const [attempt, setAttempt] = useState(0);
+  const options = useData<{ mode: string }>("/auth/options", "", attempt);
+  const demos = useData<{ id: string; name: string }[]>(options?.data?.mode === "demo" ? "/auth/demo-users" : null, "", attempt);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useEffect(() => {
+    const retry = () => setAttempt((value) => value + 1);
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, []);
   async function signIn(id?: string) {
     setBusy(true);
     setError("");
@@ -63,6 +69,8 @@ function Login({ onSignIn, message }: { onSignIn: (token: string) => Promise<voi
       <h2>Staff sign-in</h2>
       {(error || message || demos?.error || options?.error) && <p role="alert" className="notice error">{error || message || demos?.error || options?.error}</p>}
       {!options && <p role="status">Checking sign-in availability…</p>}
+      {options && (!options.data?.mode || demos?.error) && <button type="button" className="secondary"
+        onClick={() => setAttempt((value) => value + 1)}>Retry connection</button>}
       {options?.data?.mode === "demo" && <><p className="muted">Local demo accounts</p><div className="demo-grid">
         {demos?.data?.map((account) => <button key={account.id} disabled={busy} onClick={() => void signIn(account.id)}>{account.name}</button>)}
       </div></>}
@@ -77,8 +85,14 @@ function App() {
   const [access, setAccess] = useState<{ token: string; session: import("./api").Session }>();
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
-  async function signIn(token: string) {
+  async function signIn(token: string, restoring = false) {
     const session = await api<import("./api").Session>("/session", token);
+    if (restoring && sessionEnded()) {
+      forgetActor();
+      sessionStorage.removeItem(demoKey);
+      await oidc?.removeUser();
+      return;
+    }
     rememberActor(session.actor.id);
     setAccess({ token, session });
     setMessage("");
@@ -94,7 +108,7 @@ function App() {
           return;
         }
         token = await initialToken();
-        if (token) await signIn(token);
+        if (token) await signIn(token, true);
         else {
           const health = await api<{ status: string }>("/health/live");
           if (health?.status !== "ok") throw new Error("The service is unreachable.");

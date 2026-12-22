@@ -34,7 +34,7 @@ function useEnrollment(props: OperationView, mode: Mode) {
       if (alive) setError("Device storage is unavailable.");
     });
     return () => { alive = false; };
-  }, [key, props.branchId]);
+  }, [key, props.branchId, props.revision, props.sync.connection]);
   useEffect(() => {
     if (!scope) return;
     const remaining = Date.parse(scope.expiresAt) - Date.now();
@@ -63,7 +63,7 @@ function useEnrollment(props: OperationView, mode: Mode) {
   return { scope: scope?.key === key ? eligibleScope(scope) : undefined, error, busy, enroll };
 }
 
-async function enqueue(props: OperationView, mode: Mode, label: string, payload: object, details: string[]) {
+async function enqueue(props: OperationView, mode: Mode, label: string, payload: Intent["payload"], details: string[]) {
   const key = crypto.randomUUID();
   await saveIntent({ key, mode, label, payload, details, actorId: props.session.actor.id, branchId: props.branchId,
     createdAt: new Date().toISOString(), status: "pending" });
@@ -175,15 +175,25 @@ export function Checkout(props: OperationView & { handoffId?: string }) {
   }
   async function pay() {
     if (submitting.current || !shift || !items.length) return;
+    if (props.sync.connection === "sign-in") { setError("Sign in again before accepting cash."); return; }
     const grant = eligibleScope(enrolled.scope);
+    const lines = items.map(({product, quantity}) => ({ productId: product.id, unitPrice: product.unitPrice ?? 0, quantity }));
+    if (lines.some((line) => line.unitPrice < 1)) { setError("Refresh the branch price before confirming this sale."); return; }
     const payload = { shiftId: shift.id, cash: inCentavos(cash), leaseId: grant?.id ?? null, deviceId: grant?.deviceId ?? null,
-      lines: items.map((item) => ({ productId: item.product.id, unitPrice: item.product.unitPrice, quantity: item.quantity })) };
+      lines };
     if (payload.cash < total) { setError("Cash must cover the sale total."); return; }
     if (!online && !grant) { setError("An active offline device grant is required."); return; }
     submitting.current = true;
     setBusy(true);
     setError("");
     try {
+      if (!online && grant) {
+        const latest = eligibleScope(await readScope(grant.key));
+        if (latest?.id !== grant.id || latest.shift?.id !== shift.id) {
+          setError("The prepared shift changed. Reconnect and check the shift before taking cash.");
+          return;
+        }
+      }
       if (grant) {
         await enqueue(props, "sale", `Cash sale · ${money(total)}`, payload, [
           ...items.map(({product,quantity}) => `${product.sku} · ${quantity} × ${money(product.unitPrice ?? 0)}`),
@@ -197,7 +207,8 @@ export function Checkout(props: OperationView & { handoffId?: string }) {
 
   return <>
     {checkout?.offlineEnabled && shift && <Setup mode="sale" enrolled={enrolled} online={online} />}
-    {!online && enrolled.scope && <p className="notice">Using branch snapshot from {timestamp(enrolled.scope.capturedAt)}. Stock is checked when the sale syncs.</p>}
+    {!online && enrolled.scope && shift && <p className="notice">Using branch snapshot from {timestamp(enrolled.scope.capturedAt)}. Stock is checked when the sale syncs.</p>}
+    {props.sync.connection === "offline" && !shift && <p className="notice">Reconnect and prepare this device with an open cash shift before accepting cash.</p>}
     <RequestMessage error={data?.error || error || mutation.error} loading={online && !data} />
     {checkout && !checkout.checkoutEnabled && <p className="notice">Cash checkout is awaiting clinic activation.</p>}
     {checkout?.checkoutEnabled && !shift && <div className="toolbar"><button disabled={mutation.busy}
@@ -271,7 +282,7 @@ export function Checkout(props: OperationView & { handoffId?: string }) {
           <label>Cash received (PHP)<input {...moneyInput} value={cash} onChange={(event) => { setCash(event.target.value); props.setDirty(true); }} /></label>
           <p>Change {money(Math.max(0,inCentavos(cash)-total))}</p>
           <RequestMessage error={error || mutation.error} />
-          <div className="actions"><button disabled={busy || mutation.busy}>Confirm cash sale</button></div>
+          <div className="actions"><button disabled={busy || mutation.busy || props.sync.connection === "sign-in"}>Confirm cash sale</button></div>
         </form>}
         {review && <button className="link" onClick={() => { setReview(false); scan.current?.focus(); }}>Back to scanning</button>}
       </section>
@@ -341,6 +352,7 @@ export function StockCounts(props: OperationView) {
         event.preventDefault();
         const grant = eligibleScope(enrolled.scope);
         if (saving.current || !item) return;
+        if (props.sync.connection === "sign-in") { setError("Sign in again before recording a count."); return; }
         if (!grant) { setError("An active offline device grant is required."); return; }
         const form = event.currentTarget;
         const fields = new FormData(form);
@@ -348,10 +360,12 @@ export function StockCounts(props: OperationView) {
         try {
           const quantity = Number(fields.get("quantity"));
           const reason = String(fields.get("reason")).trim();
-          await enqueue(props,"count",`Physical count · ${item.sku}`,{
+          const observation = {
             leaseId: grant.id, deviceId: grant.deviceId, productId:item.id, quantity, baseline:item.onHand,
             revision:item.revision, at:new Date().toISOString(), reason,
-          },[`Counted ${quantity} · Cached on hand ${item.onHand}`,reason]);
+          };
+          await enqueue(props,"count",`Physical count · ${item.sku}`,observation,
+            [`Counted ${quantity} · Cached on hand ${item.onHand}`,reason]);
           form.reset(); setId("");
         } catch { setError("The count is still a draft. Device storage could not save it."); }
         finally { saving.current = false; setBusy(false); }
@@ -363,7 +377,7 @@ export function StockCounts(props: OperationView) {
           <label className="full">Reason<input name="reason" maxLength={240} required /></label></div>
         {item && <p>Cached on hand {item.onHand} · Reserved {item.reserved} · {timestamp(enrolled.scope.capturedAt)}</p>}
         <p className="muted">The count will enter review. Stock changes after an authorized adjustment.</p>
-        <RequestMessage error={error} /><div className="actions"><button disabled={busy || !item}>Save count on device</button></div>
+        <RequestMessage error={error} /><div className="actions"><button disabled={busy || !item || props.sync.connection === "sign-in"}>Save count on device</button></div>
       </form></section>}
     {online && <section><h2>Branch count review</h2><RequestMessage error={data?.error} loading={!data} />
       {data?.data?.length === 0 && <p className="notice">No synced counts in this branch.</p>}

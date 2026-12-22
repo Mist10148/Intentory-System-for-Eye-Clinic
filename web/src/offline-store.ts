@@ -7,7 +7,8 @@ export type Shift = { id: string; openedAt: string };
 export type CaptureScope = { key: string; id: string; expiresAt: string; capturedAt: string; products: CatalogItem[];
   actorId: string; branchId: string; mode: Mode; deviceId: string; shift: Shift | null; session: Session };
 export type Intent = { key: string; actorId: string; branchId: string; mode: Mode; createdAt: string; label: string;
-  payload: object; details?: string[]; status: "pending" | "synced" | "review" | "staged" | "resolved";
+  payload: { deviceId?: string | null; shiftId?: string; lines?: { quantity: number; unitPrice: number }[] };
+  details?: string[]; status: "pending" | "synced" | "review" | "staged" | "resolved";
   message?: string; resultId?: string; attemptedAt?: string };
 
 type Store = "scopes" | "intents";

@@ -25,6 +25,8 @@ export async function verifyOfflineBrowser(connectionString: string) {
   let release = false;
   let unavailableAsset = false;
   let unavailableApi = false;
+  let dropSale = false;
+  let droppedKey = "";
   const server = createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? "/", "http://127.0.0.1");
@@ -37,8 +39,18 @@ export async function verifyOfflineBrowser(connectionString: string) {
         for await (const chunk of request) chunks.push(chunk);
         const content = Buffer.concat(chunks);
         const method = (request.method ?? "GET") as "GET" | "POST" | "PUT" | "DELETE";
+        const sale = method === "POST" && /^\/api\/operations\/[^/]+\/sales$/.test(url.pathname);
+        if (sale && dropSale && droppedKey) {
+          response.writeHead(503).end();
+          return;
+        }
         const result = await app.inject({ url: url.pathname + url.search, method,
           headers: request.headers, payload: content.length ? content : undefined });
+        if (sale && dropSale && result.statusCode === 200) {
+          droppedKey = JSON.parse(content.toString()).requestKey;
+          response.destroy();
+          return;
+        }
         response.writeHead(result.statusCode, result.headers).end(result.rawPayload);
         return;
       }
@@ -168,6 +180,23 @@ export async function verifyOfflineBrowser(connectionString: string) {
             unavailableApi = false;
             console.log("Pending checkout survived an incomplete deployment and the next cached build.");
           }
+          if (width === 390) {
+            dropSale = true;
+            await context.setOffline(false);
+            await page.getByText("Sync is waiting for the service or local storage. Pending work stays visible.", { exact: true }).waitFor();
+            assert.equal(droppedKey, key);
+            await card.getByText("Pending sync", { exact: true }).waitFor();
+            await db.query(`UPDATE ops.demo_sessions SET expires_at=now()
+              WHERE staff_id=(SELECT id FROM ops.staff WHERE name='Demo Cashier')`);
+            await page.getByRole("button", { name: "Check connection and retry pending" }).click();
+            await page.getByText("Sign in to sync", { exact: false }).waitFor();
+            await card.getByText("Pending sync", { exact: true }).waitFor();
+            await page.getByRole("button", { name: "Sign out" }).click();
+            dropSale = false;
+            await page.goto(origin + "/sync" + scope);
+            await signIn(page, "Demo Cashier");
+            console.log("Lost acknowledgement and expired sign-in recovered the original sale after reauthentication.");
+          }
           await context.setOffline(false);
           const finished = page.locator("article").filter({ hasText: key });
           await finished.getByText("Synced", { exact: true }).waitFor();
@@ -182,6 +211,8 @@ export async function verifyOfflineBrowser(connectionString: string) {
           console.log("Offline production browser checkout passed at " + width + " CSS px.");
         } finally {
           release = unavailableAsset = unavailableApi = false;
+          dropSale = false;
+          droppedKey = "";
           await context.close();
         }
       }
