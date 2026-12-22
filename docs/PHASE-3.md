@@ -12,7 +12,7 @@ Phase 3 implements [P3.1–P3.5](PHASES.md#phase-3--clinical-records-and-prescri
 
 1. Record the exam fields for three synthetic visits. Validate OD/OS axis, optional measurements, OD/OS/OU diagnoses and total or paired PD. Save a private document on a visit and verify download and export require an optometrist.
 2. Compare the visits, including a 0.25 D change and a 0.50 D change. Check the signed differences, inclusive highlight and all-visit trend table. Use **Copy previous values** on a draft, finalize and amend. Review both versions.
-3. Issue and print an Rx with the clinician's configured license. Amend the visit and issue another version. Verify the first version still prints its saved values. Use **Start sale handoff** and confirm the receiving counter sees the canonical patient and exact prescription reference with limited fields. The cart and posted orders and payments belong to Phase 4.
+3. Issue and print an Rx with the clinician's configured license. Amend the visit and issue another version. Verify the first version still prints its saved values. Use **Start sale handoff** and confirm the receiving counter sees the canonical patient and exact prescription reference with limited fields. Follow the [Phase 4 walkthrough](PHASE-4.md#counter-and-dispensing-walkthrough) to continue into checkout.
 4. For a due record with authorized email or SMS preference, confirm a recall request. In demo mode simulate a failure and retry. Verify the message is recorded once and that an opt-out prevents delivery. Live recall sending requires a clinic-approved provider and configuration.
 
 ## Public booking

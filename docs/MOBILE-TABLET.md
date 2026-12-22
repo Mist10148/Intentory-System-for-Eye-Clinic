@@ -2,7 +2,7 @@
 
 ## Current app
 
-The workspace now has role-aware phone navigation, a collapsible tablet sidebar, phone inventory and ledger cards, and a phone checkout summary. Wide comparisons retain their labeled scroll regions. The Phase 3 smoke check exercised patient, exam, print, handoff, booking and counter access at 360, 768 and 1280 px in Chromium. Physical iOS and Android verification and performance budgets are release work. [Current stylesheet](../web/src/styles.css) · [Phase 3 walkthrough](PHASE-3.md)
+The workspace has role-aware phone navigation, a collapsible tablet sidebar, phone inventory and ledger cards, and a phone checkout summary. Wide comparisons retain their labeled scroll regions. Phase 4 applies the same layout to the order review, job list/detail, posted sales, balances and shift close. Use the [Phase 4 walkthrough](PHASE-4.md#verification) for the synthetic viewport checks. Physical iOS and Android verification and performance budgets are release work. [Current stylesheet](../web/src/styles.css) · [Phase 3 walkthrough](PHASE-3.md)
 
 ## Views to build
 

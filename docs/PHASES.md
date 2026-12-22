@@ -54,6 +54,8 @@ See the [Phase 3 walkthrough](PHASE-3.md) for patient-specific branch grants, th
 
 ## Phase 4 · POS, jobs and shifts
 
+See the [Phase 4 walkthrough and metric definitions](PHASE-4.md). P4.0a is the existing responsive foundation. Verify Phase 4 routes during this checkpoint and physical devices under P7.1a.
+
 | Task | Depends on | Completion evidence |
 | --- | --- | --- |
 | P4.0a Build phone and tablet layouts (UX-01) | P2.4, P3.5 | Implement role-aware phone navigation and a collapsible tablet rail. Verify branch switching, forms, filters and detail views on the implemented inventory, purchasing and clinical routes. See [mobile and tablet plan](MOBILE-TABLET.md). |
@@ -68,16 +70,17 @@ See the [Phase 3 walkthrough](PHASE-3.md) for patient-specific branch grants, th
 | P4.5a Track lab and supplier work (V1-03) | P4.5 | Verify lab/supplier, expected date, days at lab, remake count and linked warranty claim on a job. |
 | P4.6 Add job cancellation, move-back and sale correction (JOB-03, POS-03) | P4.5 | Cancel releases reservations, a move-back is attributed, and post-pickup corrections reconcile original stock and money references. |
 | P4.7 Close cashier shift (SHIFT-01) | P4.2, P4.6 | Reconcile expected cash from payments/refunds, hide it before submit, show variance and manager notification after close. |
+| P4.8 Add operational summaries and diagnostics (POS-03, JOB-02, SHIFT-01) | P4.4a, P4.5a, P4.7 | Active-branch sales, tender, balance, ready/overdue and shift views reconcile to posted records. Checkout duration, posting/replay outcomes and device queue age stay free of patient and payment credentials. |
 
 ## Phase 5 · Reporting and staff operations
 
 | Task | Depends on | Completion evidence |
 | --- | --- | --- |
-| P5.1 Build dashboard and drilldowns (OV-01) | P2.4, P3.4, P4.5 | Scope-aware snapshot matches ledger and queue counts. Alert shortcuts land at the relevant workflow. |
+| P5.1 Build dashboard and drilldowns (OV-01) | P2.4, P3.4, P4.8 | Reuse Phase 4 definitions for scoped dashboard cards, stock and job status or age comparisons. Alert shortcuts land at the relevant workflow. |
 | P5.1a Add owner-only staff records (HR-01) | P3.2, P4.7, P5.1 | Verify all record groups, staff flags, cross-branch access, logged reveals, monthly contributions, 60/30-day PRC alerts, and attributed performance counts. |
 | P5.1b Add targets and commissions (V1-05) | P4.6, P5.1a | Set branch and cashier monthly targets, compare against sales, and reconcile commissions using approved rules. |
 | P5.1c Add owner summary and instant alerts (V1-06) | P4.5a, P4.7, P5.1 | Deliver one daily summary and replay each instant trigger for variance, late job and low stock without duplicate alerts. |
-| P5.2 Add comparative analytics and real export (AN-01) | P4.7, P5.1 | Switch periods and branches. Compare UI to spreadsheet/PDF results, including refunds, service counts and cash reports. |
+| P5.2 Add comparative analytics and real export (AN-01) | P4.8, P5.1 | Compare authorized branches and periods with separate daily sales and collections trends, aging and variance, and matching spreadsheet/PDF results. Document telemetry aggregation separately from clinic reporting. |
 
 ## Phase 6 · Offline sales
 

@@ -4,7 +4,7 @@ A mobile-friendly mini-ERP for multi-branch optometry clinics, with the first re
 
 ## Current status
 
-The React and TypeScript app includes branch inventory, purchasing and transfers, shared patient records, checkups, prescription handoffs and appointments. The [mobile layouts](docs/MOBILE-TABLET.md) and [offline walkthrough](docs/OFFLINE-SYNC.md#local-walkthrough) cover responsive navigation, pilot walk-in cash checkout and stock count review. See the [local setup](docs/PHASE-0.md#p04--verify-locally), [AWS runbook](infra/aws/README.md) and [implementation plan](docs/PHASES.md) for deployment and release tasks.
+The React and TypeScript app includes branch inventory, purchasing and transfers, shared patient records, checkups, prescription handoffs and appointments. The [Phase 4 walkthrough](docs/PHASE-4.md) covers checkout, eyewear jobs, balances and shift reconciliation. The [mobile layouts](docs/MOBILE-TABLET.md) and [offline walkthrough](docs/OFFLINE-SYNC.md#local-walkthrough) cover responsive navigation, pilot walk-in cash checkout and stock count review. See the [local setup](docs/PHASE-0.md#p04--verify-locally), [AWS runbook](infra/aws/README.md) and [implementation plan](docs/PHASES.md) for deployment and release tasks.
 
 ## Start here
 

@@ -11,7 +11,7 @@ The daily operating screens use Philippine pesos (PHP) and Asia/Manila time. One
 | Role | Default landing | Capabilities |
 | --- | --- | --- |
 | Owner / administrator | Dashboard | Manage branch membership and configuration, browse aggregate branch operations, analyze and export sales, and approve corrections where assigned. Only the owner can access the cross-branch staff register. Clinical access requires a separate grant. |
-| Branch manager / stock staff | Branch overview | Maintain catalog and suppliers where granted, receive POs, count stock, dispatch from and receive into assigned branches, and review local jobs and shifts. |
+| Branch manager / stock staff | Cashier shifts for managers, inventory for stock staff | Branch managers review assigned sales, shifts and jobs, record variance reviews and approve posted sale corrections. Stock staff maintain catalog and suppliers where granted, receive POs, count stock, and dispatch and receive at assigned branches. |
 | Counter staff | New sale | Sell from the active branch online or offline within approved counter procedures, view sellable stock, find the shared patient profile and assess prescription eligibility using a limited summary, manage permitted jobs and payments, and close own shift. |
 | Optometrist | Patient records | Find authorized patients, record exams, issue or supersede prescriptions, recommend follow-up, and hand off a prescription to dispensing. |
 | Lab / dispensing staff | Optical jobs | Read assigned job details and minimum required measurements, update lab progress and pickup handoff according to role. An external lab account or integration is a separate launch decision. |
@@ -67,7 +67,7 @@ The linked specifications supply the exact fields, workflow details and acceptan
 | V1-04 | Installments and unpaid customer balances older than 30 days. |
 | V1-05 | Monthly branch/cashier targets on dashboard and staff commissions. |
 | V1-06 | Daily owner summary and instant cash variance, late job and low-stock alerts. |
-| V1-07 | Loyalty points or referral discount with linked family context. |
+| V1-07 | Loyalty points or referral discount with linked family context. Phase 4 implements a branch referral discount with one redemption per patient, permission checks for a linked minor, and an attributable sale adjustment on correction. |
 | V1-08 | Corporate and HMO accounts with company billing and guarantee letter number. |
 | V1-09 | Public appointment booking link feeding the clinic calendar. |
 | V1-10 | Conditional future project for payroll and attendance-device import after owner confirmation. See [detailed V1 operations and scope](V1-OPERATIONS.md). |
