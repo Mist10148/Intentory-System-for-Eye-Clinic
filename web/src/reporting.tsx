@@ -1,5 +1,6 @@
 import { useData } from "./api";
 import { RequestMessage, type ViewProps } from "./workspace";
+import { MonthlyTargets } from "./report-performance";
 
 export type ReportContext = {
   branches: { id: string; name: string }[];
@@ -144,6 +145,7 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
             rows={report.pipeline.map((row) => [labels[row.kind], row.count])} />
         </section>
       </div>
+      <MonthlyTargets props={props} />
     </>}
   </>;
 }
