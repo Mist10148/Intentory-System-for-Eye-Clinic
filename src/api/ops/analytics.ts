@@ -37,7 +37,7 @@ async function readAnalytics(db: PoolClient, scope: Awaited<ReturnType<typeof re
     exams AS (SELECT branch_id,count(*)::int AS count FROM ops.encounters WHERE branch_id=ANY($1::uuid[])
       AND visit_date BETWEEN $2::date AND $3::date AND status='finalized' GROUP BY branch_id)
     SELECT b.name,coalesce(s.net,0),coalesce(s.orders,0),round(s.net/nullif(s.orders,0)),coalesce(p.net,0),coalesce(e.count,0),
-      round((100.0*s.net/nullif(sum(coalesce(s.net,0)) OVER (),0))::numeric,1)::float8
+      round((100.0*coalesce(s.net,0)/nullif(sum(coalesce(s.net,0)) OVER (),0))::numeric,1)::float8
     FROM ops.branches b LEFT JOIN sales s ON s.branch=b.id LEFT JOIN payments p ON p.branch=b.id
       LEFT JOIN exams e ON e.branch_id=b.id WHERE b.id=ANY($1::uuid[]) ORDER BY b.name,b.id`);
   const month = context.period === "12m";

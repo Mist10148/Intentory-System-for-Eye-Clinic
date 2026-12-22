@@ -202,7 +202,11 @@ export function Workspace({ token, seedSession, signOut }: {
       <div className="brand"><img src="/icon-192.png" width="36" height="36" alt="" /><div><strong>Optical Operations</strong><span>Iloilo clinic system</span></div></div>
       <label className="scope">Active branch
         <select aria-label="Active branch" value={selected?.id || ""} onChange={(event) => {
-          const next = query({ branch: event.target.value });
+          const reporting = ["/dashboard", "/analytics", "/report-records", "/performance", "/owner-alerts"].includes(section);
+          const filters = new URLSearchParams(reporting ? route.search : "");
+          for (const key of ["branch", "compare", "page", "record"]) filters.delete(key);
+          if (event.target.value) filters.set("branch", event.target.value);
+          const next = filters.toString();
           navigate(section + (next ? "?" + next : ""));
         }}>
           <option value="">All permitted branches</option>

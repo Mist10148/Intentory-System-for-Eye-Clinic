@@ -131,24 +131,29 @@ export function registerReporting(app: FastifyInstance, pool: Pool, currentActor
       return { ...context, ...await dashboard(db, { ...context, args }) };
     });
   });
-  app.get<{ Params: { kind: Drilldown }; Querystring: ReportFilter & { exception?: boolean; page?: number; record?: string } }>(
+  app.get<{ Params: { kind: Drilldown }; Querystring: ReportFilter & { exception?: boolean; page?: number; record?: string; status?: string } }>(
     "/api/reports/records/:kind", { schema: {
       params: object({ kind: { type: "string", enum: Object.keys(drilldowns) } }),
       querystring: object({ ...filterFields, exception: { type: "boolean" }, record: uuid,
+        status: { type: "string", enum: ["open","reserved","at_lab","ready","collected","cancelled"] },
         page: { type: "integer", minimum: 1, maximum: 100000 } }, []),
     } }, async (request) => {
       const actor = await currentActor(request);
       const { kind } = request.params;
-      const { exception, record, page = 1 } = request.query;
+      const { exception, record, status, page = 1 } = request.query;
+      if (status && kind !== "jobs") throw new OperationError(400, "Job status only applies to job records.");
       return inTransaction(pool, async (db) => {
         await db.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
         const { args, ...context } = await reportContext(db, actor, request.query);
         const values: (string | string[] | number | null)[] = drillArgs(kind, args);
         const recordParam = values.push(record ?? null);
+        const jobFilter = status && status !== "open" ? `AND kind=$${values.push(status)}`
+          : status === "open" ? "AND kind IN ('reserved','at_lab','ready')" : "";
         const offset = values.push((page-1)*25);
         const { rows } = await db.query(`SELECT *,count(*) OVER ()::int AS "totalRows" FROM (${drilldowns[kind]}) report
           WHERE ($${recordParam}::uuid IS NULL OR "recordId"=$${recordParam})
             AND (${exception ? exceptions[kind] ?? "true" : "true"})
+            ${jobFilter}
           ORDER BY "branchId",id LIMIT 25 OFFSET $${offset}`, values);
         return { ...context, page, totalRows: rows[0]?.totalRows ?? 0, rows };
       });

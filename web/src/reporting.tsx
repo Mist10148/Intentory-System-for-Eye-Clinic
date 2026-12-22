@@ -83,11 +83,12 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
   const filters = reportFilters(props.branchId, params, "14d");
   const result = useData<DashboardData>("/reports/dashboard?" + filters, props.token, props.revision);
   const report = result?.data;
-  function records(kind: string, exception = false) {
+  function records(kind: string, exception = false, status?: string) {
     const next = new URLSearchParams(params);
     next.set("kind", kind);
     if (report) { next.set("from", report.from); next.set("to", report.to); }
     if (exception) next.set("exception", "true");
+    if (status) next.set("status", status);
     return "/report-records?" + next;
   }
   const metric = (group: string, name: string) => report?.metrics[group]?.[name] ?? 0;
@@ -129,7 +130,7 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
         ].map(([kind, text]) => <li key={kind}><ReportLink to={records(kind!, true)} navigate={props.navigate}>{text}</ReportLink></li>)}</ul>
       </section>
       <div className="report-grid">{cards.map(([kind, amount, note]) => <section className="panel report-card" key={kind}>
-        <h2><ReportLink to={records(kind!)} navigate={props.navigate}>{labels[kind!]}</ReportLink></h2>
+        <h2><ReportLink to={records(kind!, false, kind === "jobs" ? "open" : undefined)} navigate={props.navigate}>{labels[kind!]}</ReportLink></h2>
         <strong>{amount}</strong><p>{note}</p>
         {["balances", "jobs", "stock", "purchasing", "transfers"].includes(kind!) && <small>Current snapshot</small>}
       </section>)}</div>
@@ -142,7 +143,9 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
         </section>
         <section className="panel"><h2>Job progression</h2>
           <ReportTable title="Current job counts" headings={["Status", "Jobs"]}
-            rows={report.pipeline.map((row) => [labels[row.kind], row.count])} />
+            rows={report.pipeline.map((row) => [
+              <ReportLink to={records("jobs", false, row.kind)} navigate={props.navigate}>{labels[row.kind]}</ReportLink>, row.count,
+            ])} />
         </section>
       </div>
       <MonthlyTargets props={props} />
@@ -153,14 +156,14 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
 export function ReportRecords({ params, ...props }: ViewProps & { params: URLSearchParams }) {
   const kind = params.get("kind") ?? "sales";
   const filters = reportFilters(props.branchId, params, "14d");
-  for (const key of ["page", "exception", "record"]) {
+  for (const key of ["page", "exception", "record", "status"]) {
     const value = params.get(key);
     if (value) filters.set(key, value);
   }
   const result = useData<RecordData>("/reports/records/" + encodeURIComponent(kind) + "?" + filters, props.token, props.revision);
   const report = result?.data;
   const back = new URLSearchParams(params);
-  for (const key of ["kind", "page", "exception", "record"]) back.delete(key);
+  for (const key of ["kind", "page", "exception", "record", "status"]) back.delete(key);
   function page(number: number) {
     const next = new URLSearchParams(params);
     next.set("page", String(number));
@@ -170,7 +173,8 @@ export function ReportRecords({ params, ...props }: ViewProps & { params: URLSea
     <ReportLink to={"/dashboard?" + back} navigate={props.navigate}>Back to dashboard</ReportLink>
     <RequestMessage error={result?.error} loading={!result} />
     {report && <section className="panel">
-      <h2>{labels[kind]}{params.has("exception") ? " needing attention" : ""}</h2>
+      <h2>{labels[kind]}{params.get("exception") === "true" ? " needing attention" : ""}
+        {params.has("status") ? " · " + (labels[params.get("status")!] ?? "Open") : ""}</h2>
       <ReportContextLine report={report} />
       <ReportTable title={labels[kind] ?? "Records"} headings={["Reference", "Branch", "Status or item", "Date", "Value"]}
         rows={report.rows.map((row) => {
