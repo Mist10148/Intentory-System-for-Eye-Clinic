@@ -8,6 +8,8 @@ The React and TypeScript app includes branch inventory, purchasing and transfers
 
 ## Start here
 
+Use the [Phase 5 walkthrough](docs/PHASE-5.md) for dashboard drilldowns, staff operations, targets, owner alerts, analytics and actual report exports.
+
 | Document | Use it to |
 | --- | --- |
 | [Product requirements](docs/PRD.md) | Understand release scope, roles, feature IDs and acceptance criteria. |

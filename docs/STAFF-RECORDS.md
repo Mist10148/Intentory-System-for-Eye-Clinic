@@ -20,3 +20,5 @@ The staff register, attachments, contribution statuses, notes and identifiers re
 Salary and payroll are excluded from V1. **V1-10** documents payroll and attendance device import as a separate project that starts only if the owner confirms. V1 manual attendance and leave remain required.
 
 **Acceptance.** Enter one employee at each of two branches and find both in the owner table. Exercise all flags, the two PRC reminder lead times and contribution month boundaries. Unmask an identifier and inspect the event. Verify other roles cannot view staff details, reveal responses or files by URL. Verify performance totals match sales, checkups, orders and shifts.
+
+Use the [Phase 5 walkthrough](PHASE-5.md#staff-register-and-targets) for profile editing, private document handling and attributed performance checks.

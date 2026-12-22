@@ -1,5 +1,7 @@
 # Additional V1 operations
 
+The [Phase 5 walkthrough](PHASE-5.md) covers V1-05 monthly targets and versioned commission reconciliation and V1-06 synthetic owner delivery. Live commission and outbound delivery remain gated by clinic policy.
+
 Source: Additional Features.pdf, pages 3–4. The nine additions required in V1 are V1-01–09. V1-10 records the PDF's conditional future project. See [implementation phases](PHASES.md) and [PDF coverage](ADDITIONAL-FEATURES.md).
 
 | ID | Requirement | Acceptance evidence |

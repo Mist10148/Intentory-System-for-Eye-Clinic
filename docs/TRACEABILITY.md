@@ -1,5 +1,7 @@
 # Prototype coverage
 
+The operational dashboard and analytics views are implemented in [Phase 5](PHASE-5.md). Production totals come from scoped PostgreSQL facts. Prototype export toasts and simulated trends are source exhibits. The staff, commission and owner alert coverage comes from the [Additional Features PDF index](ADDITIONAL-FEATURES.md).
+
 Both HTML prototypes are included as source exhibits. This matrix maps their screens and behaviors to the [PRD](PRD.md), [UX/UI specification](UX-UI.md), and [technical design](ARCHITECTURE.md). Functions are searchable anchors in each source file. The [Additional Features PDF coverage](ADDITIONAL-FEATURES.md) tracks the expanded and new requirements, including features absent from the mockups.
 
 ## Optical branch system
