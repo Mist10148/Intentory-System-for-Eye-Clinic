@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, api, write } from "./api";
 import { currentDevice, readIntents, updateIntent, type Intent } from "./offline-store";
 
+type CountStatus = { id: string; reviewedAt: string | null; reviewedQuantity: number | null; movementId: string | null };
+
 export function useOfflineSync(actorId: string, token: string, confirmed: () => void) {
   const [entries, setEntries] = useState<Intent[]>([]);
   const [connection, setConnection] = useState<"checking" | "online" | "offline" | "sign-in">("checking");
@@ -40,13 +42,32 @@ export function useOfflineSync(actorId: string, token: string, confirmed: () => 
       if (!queue) return;
       const byBranch = new Map<string, Intent[]>();
       for (const entry of queue) {
-        if (entry.status !== "pending") continue;
+        if (entry.status !== "pending" && entry.status !== "staged") continue;
         const branch = byBranch.get(entry.branchId) ?? [];
         branch.push(entry);
         byBranch.set(entry.branchId, branch);
       }
-      async function replayBranch(pending: Intent[]) {
-        for (const entry of pending) {
+      async function replayBranch(branch: Intent[]) {
+        const staged = branch.filter((item) => item.status === "staged" && item.mode === "count" && item.resultId);
+        for (let offset = 0; offset < staged.length; offset += 50) {
+          if (!alive) return;
+          const page = staged.slice(offset, offset + 50);
+          const params = new URLSearchParams(page.map((item) => ["ids", item.resultId!]));
+          try {
+            const counts = await api<CountStatus[]>(`/operations/${page[0]!.branchId}/counts?${params}`, token, { signal: requestSignal() });
+            const byId = new Map(counts.map((count) => [count.id, count]));
+            for (const item of page) {
+              const result = byId.get(item.resultId!);
+              if (!result?.reviewedAt) continue;
+              await updateIntent(item.key, { status: "reviewed", reviewedAt: result.reviewedAt,
+                reviewedQuantity: result.reviewedQuantity ?? undefined, movementId: result.movementId }, ["staged"]);
+            }
+            channel?.postMessage("refresh");
+          } catch (problem) {
+            if (!(problem instanceof ApiError) || problem.status !== 403) throw problem;
+          }
+        }
+        for (const entry of branch.filter((item) => item.status === "pending")) {
           if (!alive) return;
           const attemptedAt = new Date().toISOString();
           try {

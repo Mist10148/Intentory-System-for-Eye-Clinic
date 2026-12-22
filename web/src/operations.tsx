@@ -335,10 +335,11 @@ function ReviewCount({ props, count }: { props: OperationView; count: CountRevie
   </article>;
 }
 
-export function StockCounts(props: OperationView) {
+export function StockCounts(props: OperationView & { reviewId?: string }) {
   const online = props.sync.connection === "online";
   const enrolled = useEnrollment(props,"count");
-  const data = useData<CountReview[]>(online && props.branchId ? base(props) + "/counts" : null, props.token, props.revision);
+  const path = base(props) + "/counts" + (props.reviewId ? "?" + query({ ids: props.reviewId }) : "");
+  const data = useData<CountReview[]>(online && props.branchId ? path : null, props.token, props.revision);
   const [id,setId] = useState("");
   const [error,setError] = useState("");
   const [busy,setBusy] = useState(false);
@@ -346,8 +347,11 @@ export function StockCounts(props: OperationView) {
   const item = enrolled.scope?.products.find((product) => product.id === id);
   if (!props.branchId) return <p className="notice">Select a stock branch to record physical counts.</p>;
   return <>
-    <Setup enrolled={enrolled} online={online} mode="count" />
-    {enrolled.scope && <section className="panel editor"><h2>Record physical count</h2>
+    {props.reviewId ? <div className="toolbar"><button className="secondary"
+      onClick={() => props.navigate(counterRoute("/stock-counts", props.branchId))}>Back to branch counts</button></div>
+      : <Setup enrolled={enrolled} online={online} mode="count" />}
+    {props.reviewId && !online && <p className="notice">Reconnect to open this count review.</p>}
+    {!props.reviewId && enrolled.scope && <section className="panel editor"><h2>Record physical count</h2>
       <form onChange={() => props.setDirty(true)} onSubmit={async (event) => {
         event.preventDefault();
         const grant = eligibleScope(enrolled.scope);
@@ -380,7 +384,7 @@ export function StockCounts(props: OperationView) {
         <RequestMessage error={error} /><div className="actions"><button disabled={busy || !item || props.sync.connection === "sign-in"}>Save count on device</button></div>
       </form></section>}
     {online && <section><h2>Branch count review</h2><RequestMessage error={data?.error} loading={!data} />
-      {data?.data?.length === 0 && <p className="notice">No synced counts in this branch.</p>}
+      {data?.data?.length === 0 && <p className="notice">{props.reviewId ? "This count was not found in the selected branch." : "No synced counts in this branch."}</p>}
       <div className="document-lines">{data?.data?.map((count) => <ReviewCount key={count.id+count.revision} count={count} props={props} />)}</div>
     </section>}
   </>;
@@ -388,6 +392,7 @@ export function StockCounts(props: OperationView) {
 
 function outcome(item: Intent) {
   if (item.status === "staged") return "Needs review · At branch";
+  if (item.status === "reviewed") return "Count reviewed";
   if (item.status === "review") return "Needs review";
   if (item.status === "synced") return "Synced";
   if (item.status === "resolved") return "Resolved";
@@ -416,6 +421,7 @@ export function SyncQueue(props: OperationView & { shiftId?: string }) {
       </ul></details> : null}
       {item.attemptedAt && <p>Last attempt {timestamp(item.attemptedAt)}</p>}
       {item.resultId && <p>Server reference {item.resultId}</p>}{item.message && item.status === "review" && <p role="alert">{item.message}</p>}
+      {item.reviewedAt && <p>Confirmed {item.reviewedQuantity} · {timestamp(item.reviewedAt)} · {item.movementId ? "Adjustment posted" : "No adjustment needed"}</p>}
       {item.resultId && item.mode === "sale" && item.status === "synced" && props.sync.connection === "online" &&
         props.session.branches.some((branch) => branch.id === item.branchId && branch.roles.includes("counter")) &&
         <button className="link" onClick={() => props.navigate(counterRoute("/sales", item.branchId, { sale: item.resultId! }))}>Open posted sale</button>}
@@ -440,8 +446,9 @@ export function SyncQueue(props: OperationView & { shiftId?: string }) {
         </form>
       </details>}
       {item.status === "resolved" && item.message && <p>{item.message}</p>}
-      {item.status === "staged" && props.session.branches.some((branch) => branch.id === item.branchId) &&
-        <button className="link" onClick={() => props.navigate("/stock-counts?" + query({branch:item.branchId}))}>Open branch review</button>}
+      {(item.status === "staged" || item.status === "reviewed") && item.resultId &&
+        props.session.branches.some((branch) => branch.id === item.branchId && (props.session.actor.owner || branch.roles.includes("stock"))) &&
+        <button className="link" onClick={() => props.navigate(counterRoute("/stock-counts", item.branchId, { count: item.resultId! }))}>Open count review</button>}
     </article>)}</div>
   </>;
 }

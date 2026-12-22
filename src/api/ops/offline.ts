@@ -4,7 +4,7 @@ import { inTransaction, lockBranch, lockPosition, requireOwner } from "./access.
 import { branchParams, branchRole, clinicalParams, type ClinicalParams } from "./clinical-access.ts";
 import { OperationError, type Actor, type CurrentActor } from "./identity.ts";
 import { checkProducts, linesOf, positiveUnits, requiredText, sortedLines } from "./procurement.ts";
-import { body, quantity, text, uuid } from "./validation.ts";
+import { body, object, quantity, text, uuid } from "./validation.ts";
 
 type Branch = { branchId: string };
 type Kind = "sale" | "count";
@@ -298,7 +298,11 @@ export function registerOffline(app: FastifyInstance, pool: Pool, currentActor: 
       });
     });
   });
-  app.get<{ Params: Branch }>("/api/operations/:branchId/counts", { schema: branchParams }, async (request) => {
+  app.get<{ Params: Branch; Querystring: { ids?: string[] } }>("/api/operations/:branchId/counts", {
+    schema: { ...branchParams, querystring: object({
+      ids: { type: "array", minItems: 1, maxItems: 50, items: uuid },
+    }, []) },
+  }, async (request) => {
     const actor = await currentActor(request);
     const { branchId } = request.params;
     if (!actor.owner) await branchRole(pool, actor, branchId, ["stock"]);
@@ -310,8 +314,8 @@ export function registerOffline(app: FastifyInstance, pool: Pool, currentActor: 
        FROM ops.offline_counts c JOIN ops.products p ON p.id=c.product_id JOIN ops.staff a ON a.id=c.staff_id
        LEFT JOIN ops.stock_positions s ON s.branch_id=c.branch_id AND s.product_id=c.product_id
        LEFT JOIN ops.position_balances v ON v.branch_id=c.branch_id AND v.product_id=c.product_id
-       LEFT JOIN ops.count_reviews r ON r.count_id=c.id WHERE c.branch_id=$1
-       ORDER BY (r.count_id IS NOT NULL),c.created_at DESC,c.id LIMIT 100`, [branchId],
+       LEFT JOIN ops.count_reviews r ON r.count_id=c.id WHERE c.branch_id=$1 AND ($2::uuid[] IS NULL OR c.id=ANY($2))
+       ORDER BY (r.count_id IS NOT NULL),c.created_at DESC,c.id LIMIT 100`, [branchId, request.query.ids ?? null],
     )).rows;
   });
   app.post<{ Params: ClinicalParams; Body: Review }>("/api/operations/:branchId/counts/:id/confirm",

@@ -257,6 +257,49 @@ export async function verifyOfflineBrowser(connectionString: string) {
           await context.close();
         }
       }
+      const stock = await browser.newContext({ viewport: { width: 768, height: 900 }, hasTouch: true });
+      try {
+        const page = await stock.newPage();
+        await page.goto(origin + "/stock-counts" + scope);
+        await signIn(page, "Demo Stock Clerk");
+        await page.getByRole("button", { name: "Prepare device", exact: true }).click();
+        await page.getByText(/Device access until/).waitFor();
+        await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+        const other = await stock.newPage();
+        await other.goto(origin + "/sync" + scope);
+        await signIn(other, "Demo Stock Clerk");
+        await stock.setOffline(true);
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await page.getByLabel("Product", { exact: true }).selectOption(product.id);
+        await page.getByLabel("Physical units").fill("7");
+        await page.getByLabel("Reason", { exact: true }).fill("Synthetic shelf count");
+        await page.getByRole("button", { name: "Save count on device" }).click();
+        await page.getByText("Saved on this device · Pending sync.", { exact: true }).waitFor();
+        await page.goto(origin + "/sync" + scope);
+        const card = page.locator("article").filter({ hasText: "Physical count · " + sku });
+        await card.getByText("Pending sync", { exact: true }).waitFor();
+        await stock.setOffline(false);
+        await Promise.all([page, other].map((tab) => tab.getByRole("button", { name: "Check connection and retry pending" }).click()));
+        await card.getByText("Needs review · At branch", { exact: true }).waitFor();
+        const captures = await db.query(`SELECT id FROM ops.offline_counts WHERE branch_id=$1 AND product_id=$2`, [branch.id, product.id]);
+        assert.equal(captures.rowCount, 1);
+        const countId = captures.rows[0].id;
+        assert.equal((await db.query("SELECT count(*)::int AS total FROM ops.count_reviews WHERE count_id=$1", [countId])).rows[0].total, 0);
+        await db.query(`INSERT INTO ops.movements(branch_id,product_id,actor_id,kind,quantity_delta,reason,reference)
+          VALUES ($1,$2,$3,'receipt',1,'Synthetic stock received while count awaited review','PHASE6')`, [branch.id, product.id, clerk.id]);
+        await card.getByRole("button", { name: "Open count review" }).click();
+        assert.equal(new URL(page.url()).searchParams.get("count"), countId);
+        await page.getByLabel("Fresh count").fill("7");
+        await page.getByLabel("I recounted this item").check();
+        await page.getByLabel("Review reason").fill("Verified the shelf after receipt");
+        await page.getByRole("button", { name: "Confirm adjustment" }).click();
+        await page.getByText("Stock count reviewed.", { exact: true }).waitFor();
+        await other.locator("article").filter({ hasText: "Physical count · " + sku }).getByText("Count reviewed", { exact: true }).waitFor();
+        const { rows: [review] } = await db.query(`SELECT r.reviewed_quantity,m.quantity_delta
+          FROM ops.count_reviews r JOIN ops.movements m ON m.id=r.movement_id WHERE r.count_id=$1`, [countId]);
+        assert.deepEqual(review, { reviewed_quantity: 7, quantity_delta: -1 });
+        console.log("Offline counts staged once across tabs, linked to their review, and reflected the confirmed recount in the queue.");
+      } finally { await stock.close(); }
     } finally { await browser.close(); }
   } finally {
     server.closeAllConnections();

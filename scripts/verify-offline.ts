@@ -120,9 +120,12 @@ export async function verifyOffline(connectionString: string) {
     const captured = await Promise.all([1,2].map(() => check(call("POST",api(city)+"/counts",stock,count))));
     assert.deepEqual(captured[0],captured[1]);
     assert.equal((await position(city)).onHand,3);
+    const secondObservation = await check(call("POST",api(city)+"/counts",stock,{...count,...op(),reason:"Another simultaneous observation"}));
+    await check(call("GET",api(city)+"/counts?ids="+secondObservation.id,cashier),403);
+    assert.deepEqual(await check(call("GET",api(pavia)+"/counts?ids="+secondObservation.id,stock)),[]);
     await adjust(city,"receipt",1);
     await adjust(city,"issue",1);
-    const reports = await check(call("GET",api(city)+"/counts",stock));
+    const reports = await check(call("GET",api(city)+"/counts?ids="+captured[0].id,stock));
     assert.equal(reports[0].onHand,3);
     assert.notEqual(reports[0].revision,snapshot.revision);
     const confirm = api(city)+`/counts/${captured[0].id}/confirm`;
@@ -133,6 +136,23 @@ export async function verifyOffline(connectionString: string) {
     assert.equal(posted.delta,-1);
     await check(call("POST",confirm,stock,{...recount,...op()}),409);
     assert.equal((await position(city)).onHand,2);
+    await pool.query(`INSERT INTO ops.reservations(branch_id,product_id,reference,quantity)
+      VALUES ($1,$2,'PHASE6-COUNT-RESERVED',2)`, [city,productId]);
+    const [secondReview] = await check(call("GET",api(city)+"/counts?ids="+secondObservation.id,stock));
+    const secondConfirm = api(city)+`/counts/${secondObservation.id}/confirm`;
+    const stale = await check(call("POST",secondConfirm,stock,{...op(),quantity:2,revision:reports[0].revision,recounted:false,reason:"Stale"}),409);
+    assert.match(stale.message,/changed/i);
+    const reserved = await check(call("POST",secondConfirm,stock,{
+      ...op(),quantity:1,revision:secondReview.revision,recounted:true,reason:"Would undercount a reservation",
+    }),409);
+    assert.match(reserved.message,/reserved/);
+    const matched = await check(call("POST",secondConfirm,stock,{
+      ...op(),quantity:2,revision:secondReview.revision,recounted:true,reason:"Count matched current stock",
+    }));
+    assert.equal(matched.movementId,null);
+    const [reviewed] = await check(call("GET",api(city)+"/counts?ids="+secondObservation.id,stock));
+    assert(reviewed.reviewedAt);
+    assert.equal(reviewed.reviewedQuantity,2);
     await check(call("POST",api(city)+`/enrollment/${countGrant.id}/revoke`,stock));
     await check(call("POST",api(city)+"/counts",stock,{...count,...op()}),409);
     console.log("Offline API checks passed for concurrent checkout, branch and device scope, review, and duplicate stock and cash posting.");

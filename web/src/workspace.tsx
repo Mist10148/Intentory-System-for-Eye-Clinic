@@ -174,7 +174,7 @@ export function Workspace({ token, seedSession, signOut }: {
     "/jobs": "Optical jobs", "/sales": "Sales and balances", "/shifts": "Cashier shifts", "/counter-settings": "Counter setup",
   };
   const localRoute = section === "/checkout" || section === "/stock-counts" || section === "/sync";
-  const pending = sync.entries.filter((entry) => entry.status === "pending" || entry.status === "review").length;
+  const pending = sync.entries.filter((entry) => entry.status === "pending" || entry.status === "review" || entry.status === "staged").length;
   const secondary = [
     [canManageCounter,"/dashboard","Dashboard"],
     [owner,"/staff-records","Staff records"],
@@ -252,7 +252,8 @@ export function Workspace({ token, seedSession, signOut }: {
           : section === "/shifts" && canReviewSales ? <CounterShifts key={route.href} {...props} sync={sync}
             focusedShift={route.searchParams.get("shift") ?? undefined} />
           : section === "/counter-settings" && canManageCounter ? <CounterSettingsView key={effectiveBranch} {...props} />
-          : section === "/stock-counts" && canReadLedger ? <StockCounts key={effectiveBranch} {...props} sync={sync} />
+          : section === "/stock-counts" && canReadLedger ? <StockCounts key={route.href} {...props} sync={sync}
+            reviewId={route.searchParams.get("count") || undefined} />
           : section === "/prices" && owner ? <PriceSettings key={effectiveBranch} {...props} />
           : section === "/sync" ? <SyncQueue {...props} sync={sync} shiftId={route.searchParams.get("shift") || undefined} />
           : <p className="notice error" role="alert">This view is unavailable for your account.</p>}

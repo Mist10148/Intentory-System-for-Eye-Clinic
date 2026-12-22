@@ -8,8 +8,9 @@ export type CaptureScope = { key: string; id: string; expiresAt: string; capture
   actorId: string; branchId: string; mode: Mode; deviceId: string; shift: Shift | null; session: Session };
 export type Intent = { key: string; actorId: string; branchId: string; mode: Mode; createdAt: string; label: string;
   payload: { deviceId?: string | null; shiftId?: string; lines?: { quantity: number; unitPrice: number }[] };
-  details?: string[]; status: "pending" | "synced" | "review" | "staged" | "resolved";
-  message?: string; resultId?: string; attemptedAt?: string };
+  details?: string[]; status: "pending" | "synced" | "review" | "staged" | "reviewed" | "resolved";
+  message?: string; resultId?: string; attemptedAt?: string;
+  reviewedAt?: string; reviewedQuantity?: number; movementId?: string | null };
 
 type Store = "scopes" | "intents";
 let handle: Promise<IDBDatabase> | undefined;
