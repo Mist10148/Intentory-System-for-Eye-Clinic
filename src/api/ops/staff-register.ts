@@ -23,6 +23,7 @@ const fields = {
 type Profile = { hiredOn: string; birthDate: string; licenseExpiresOn: string | null; name: string; position: string };
 type RecordInput = { branchId: string; employeeNo: string; staffId: string | null; profile: Profile };
 const projection = `s.id,s.employee_no AS "employeeNo",s.branch_id AS "branchId",s.staff_id AS "staffId",s.profile,s.version,b.name AS branch,
+  f.expired_document AS "expiredDocument",f.unpaid_contribution AS "unpaidContribution",f.license_days AS "licenseDays",
   ARRAY(SELECT f FROM unnest(ARRAY['SSS','PhilHealth','Pag-IBIG','TIN','GSIS']) f
     WHERE (f<>'GSIS' OR coalesce((s.profile->>'gsisApplicable')::boolean,false))
     AND NOT EXISTS (SELECT 1 FROM ops.staff_identifiers i WHERE i.employee_id=s.id AND i.field=f)) AS "missingIdentifiers"`;
@@ -41,6 +42,7 @@ export function registerStaffRegister(app: FastifyInstance, pool: Pool, currentA
   }, async (request) => {
     requireOwner(await currentActor(request));
     return (await pool.query(`SELECT ${projection} FROM ops.staff_records s JOIN ops.branches b ON b.id=s.branch_id
+      JOIN ops.staff_record_flags f ON f.employee_id=s.id
       WHERE ($1::uuid IS NULL OR s.branch_id=$1) ORDER BY s.profile->>'name',s.id`, [request.query.branch ?? null])).rows;
   });
 
@@ -73,7 +75,8 @@ export function registerStaffRegister(app: FastifyInstance, pool: Pool, currentA
     return inTransaction(pool, async (db) => {
       await db.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
       const { rows: [employee] } = await db.query(`SELECT ${projection}
-        FROM ops.staff_records s JOIN ops.branches b ON b.id=s.branch_id WHERE s.id=$1`, [request.params.id]);
+        FROM ops.staff_records s JOIN ops.branches b ON b.id=s.branch_id
+        JOIN ops.staff_record_flags f ON f.employee_id=s.id WHERE s.id=$1`, [request.params.id]);
       if (!employee) throw new OperationError(404, "Employee record not found.");
       const { rows } = await db.query(`SELECT field,'••••'||CASE WHEN length(value)>4 THEN right(value,4) ELSE '' END AS masked
         FROM ops.staff_identifiers WHERE employee_id=$1 ORDER BY field`, [request.params.id]);
