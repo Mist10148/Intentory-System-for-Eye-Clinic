@@ -20,7 +20,8 @@
     "check:phase1": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase1",
     "check:phase2": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase2",
     "check:phase3": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3",
-    "check:offline": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline"
+    "check:offline": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline",
+    "check:phase4": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4"
   },
   "dependencies": {
     "aws-jwt-verify": "5.2.1",

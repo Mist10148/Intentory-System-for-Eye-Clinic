@@ -11,6 +11,7 @@ import { verifyPhase1 } from "./verify-phase1.ts";
 import { verifyPhase2 } from "./verify-phase2.ts";
 import { verifyPhase3 } from "./verify-phase3.ts";
 import { verifyOffline } from "./verify-offline.ts";
+import { verifyPhase4 } from "./verify-phase4.ts";
 
 const source = requireSyntheticDatabase();
 const expected = JSON.parse(await readFile("db/fixtures/iloilo-walkthrough.json", "utf8"));
@@ -123,6 +124,7 @@ try {
   if (process.argv.some((argument) => /^--phase[123]$/.test(argument))) await verifyPhase1(restoredUrl.href);
   if (process.argv.includes("--phase2") || process.argv.includes("--phase3")) await verifyPhase2(restoredUrl.href);
   if (process.argv.includes("--offline")) await verifyOffline(restoredUrl.href);
+  if (process.argv.includes("--phase4")) await verifyPhase4(restoredUrl.href);
   if (process.argv.includes("--phase3")) {
     const clinical = await verifyPhase3(restoredUrl.href);
     await admin.query(`CREATE DATABASE "${clinicalRestoreDb}"`);
