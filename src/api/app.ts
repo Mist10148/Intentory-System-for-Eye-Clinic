@@ -19,6 +19,7 @@ import { registerStaffRegister } from "./ops/staff-register.ts";
 import { registerStaffDocuments } from "./ops/staff-documents.ts";
 import { registerStaffOperations } from "./ops/staff-operations.ts";
 import { registerPerformance } from "./ops/performance.ts";
+import { registerOwnerAlerts } from "./ops/owner-alerts.ts";
 
 export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { mode: "disabled" }) {
   const app = Fastify({ logger: true, logController: new LogController({ disableRequestLogging: true }) });
@@ -111,6 +112,7 @@ export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { 
   registerStaffDocuments(app, pool, currentActor);
   registerStaffOperations(app, pool, currentActor);
   registerPerformance(app, pool, currentActor, identity.mode === "demo");
+  registerOwnerAlerts(app, pool, currentActor, identity.mode === "demo");
 
   return app;
 }
