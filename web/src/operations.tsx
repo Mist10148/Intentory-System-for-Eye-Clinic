@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, categoryNames, query, stockRoles, useData, write, type Stock } from "./api";
-import { enrolledDevice, readScope, saveIntent, saveScope, scopeKey, updateIntent,
+import { eligibleScope, enrolledDevice, readScope, saveIntent, saveScope, scopeKey, updateIntent,
   type CaptureScope, type CatalogItem, type Intent, type Mode, type Shift } from "./offline-store";
 import { money, timestamp } from "./procurement";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
@@ -18,7 +18,6 @@ type CountReview = { id: string; name: string; sku: string; actor: string; count
   reviewedQuantity?: number; movementId?: string };
 
 function base(props: ViewProps) { return `/operations/${props.branchId}`; }
-function activeScope(scope?: CaptureScope) { return scope && Date.parse(scope.expiresAt) > Date.now() ? scope : undefined; }
 function inCentavos(value: FormDataEntryValue | string | null) { return Math.round(Number(value) * 100); }
 const moneyInput = { type: "number", min: "0", max: "9999999999.99", step: ".01", required: true };
 
@@ -27,6 +26,7 @@ function useEnrollment(props: OperationView, mode: Mode) {
   const [scope, setScope] = useState<CaptureScope>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [, setSnapshotChanged] = useState(0);
   useEffect(() => {
     if (!props.branchId) return;
     let alive = true;
@@ -35,6 +35,14 @@ function useEnrollment(props: OperationView, mode: Mode) {
     });
     return () => { alive = false; };
   }, [key, props.branchId]);
+  useEffect(() => {
+    if (!scope) return;
+    const remaining = Date.parse(scope.expiresAt) - Date.now();
+    const invalidate = () => setSnapshotChanged((value) => value + 1);
+    const timeout = remaining > 0 ? window.setTimeout(invalidate, remaining) : undefined;
+    window.addEventListener("storage", invalidate);
+    return () => { window.clearTimeout(timeout); window.removeEventListener("storage", invalidate); };
+  }, [scope]);
   async function enroll() {
     setError("");
     setBusy(true);
@@ -52,7 +60,7 @@ function useEnrollment(props: OperationView, mode: Mode) {
     } catch (problem) { setError(problem instanceof Error ? problem.message : "Could not prepare this device."); }
     finally { setBusy(false); }
   }
-  return { scope: scope?.key === key ? activeScope(scope) : undefined, error, busy, enroll };
+  return { scope: scope?.key === key ? eligibleScope(scope) : undefined, error, busy, enroll };
 }
 
 async function enqueue(props: OperationView, mode: Mode, label: string, payload: object, details: string[]) {
@@ -167,15 +175,16 @@ export function Checkout(props: OperationView & { handoffId?: string }) {
   }
   async function pay() {
     if (submitting.current || !shift || !items.length) return;
-    const payload = { shiftId: shift.id, cash: inCentavos(cash), leaseId: enrolled.scope?.id ?? null, deviceId: enrolled.scope?.deviceId ?? null,
+    const grant = eligibleScope(enrolled.scope);
+    const payload = { shiftId: shift.id, cash: inCentavos(cash), leaseId: grant?.id ?? null, deviceId: grant?.deviceId ?? null,
       lines: items.map((item) => ({ productId: item.product.id, unitPrice: item.product.unitPrice, quantity: item.quantity })) };
     if (payload.cash < total) { setError("Cash must cover the sale total."); return; }
-    if (!online && !enrolled.scope) { setError("An active offline device grant is required."); return; }
+    if (!online && !grant) { setError("An active offline device grant is required."); return; }
     submitting.current = true;
     setBusy(true);
     setError("");
     try {
-      if (enrolled.scope) {
+      if (grant) {
         await enqueue(props, "sale", `Cash sale · ${money(total)}`, payload, [
           ...items.map(({product,quantity}) => `${product.sku} · ${quantity} × ${money(product.unitPrice ?? 0)}`),
           `Cash recorded ${money(payload.cash)} · Change ${money(payload.cash-total)}`,
@@ -330,7 +339,9 @@ export function StockCounts(props: OperationView) {
     {enrolled.scope && <section className="panel editor"><h2>Record physical count</h2>
       <form onChange={() => props.setDirty(true)} onSubmit={async (event) => {
         event.preventDefault();
-        if (saving.current || !item || !enrolled.scope) return;
+        const grant = eligibleScope(enrolled.scope);
+        if (saving.current || !item) return;
+        if (!grant) { setError("An active offline device grant is required."); return; }
         const form = event.currentTarget;
         const fields = new FormData(form);
         saving.current = true; setBusy(true); setError("");
@@ -338,7 +349,7 @@ export function StockCounts(props: OperationView) {
           const quantity = Number(fields.get("quantity"));
           const reason = String(fields.get("reason")).trim();
           await enqueue(props,"count",`Physical count · ${item.sku}`,{
-            leaseId: enrolled.scope.id, deviceId: enrolled.scope.deviceId, productId:item.id, quantity, baseline:item.onHand,
+            leaseId: grant.id, deviceId: grant.deviceId, productId:item.id, quantity, baseline:item.onHand,
             revision:item.revision, at:new Date().toISOString(), reason,
           },[`Counted ${quantity} · Cached on hand ${item.onHand}`,reason]);
           form.reset(); setId("");

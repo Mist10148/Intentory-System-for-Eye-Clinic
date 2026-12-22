@@ -96,11 +96,31 @@ export async function verifyOfflineBrowser(connectionString: string) {
           await prepare.click();
           await page.getByText(/Device access until/).waitFor();
           await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+          const secondTab = width === 1280 ? await context.newPage() : undefined;
+          if (secondTab) {
+            await secondTab.goto(origin + "/sync" + scope);
+            await signIn(secondTab, "Demo Cashier");
+          }
           await context.setOffline(true);
           await page.reload({ waitUntil: "domcontentloaded" });
           await page.getByText(/Using branch snapshot from/).waitFor();
           await page.getByRole("button", { name: "Add " + sku, exact: true }).click();
           await page.getByLabel("Cash received (PHP)").fill("200");
+          if (width === 390) {
+            await page.evaluate(() => {
+              const add = IDBObjectStore.prototype.add;
+              IDBObjectStore.prototype.add = function (value, key) {
+                if (this.name !== "intents") return add.call(this, value, key);
+                IDBObjectStore.prototype.add = add;
+                throw new DOMException("Synthetic storage failure", "QuotaExceededError");
+              };
+            });
+            await page.getByRole("button", { name: "Confirm cash sale" }).click();
+            await page.getByText("This sale could not be saved on the device. Keep the cart and retry.").first().waitFor();
+            assert.equal(await page.getByLabel("Cash received (PHP)").inputValue(), "200");
+            assert.equal(await page.getByText("Saved on this device · Pending sync.", { exact: true }).count(), 0);
+            assert.equal(await page.getByLabel("Units · " + sku).inputValue(), "1");
+          }
           await page.getByRole("button", { name: "Confirm cash sale" }).click();
           await page.getByText("Saved on this device · Pending sync.", { exact: true }).waitFor();
           await page.goto(origin + "/sync" + scope);
@@ -108,6 +128,20 @@ export async function verifyOfflineBrowser(connectionString: string) {
           await card.getByText("Pending sync", { exact: true }).waitFor();
           const key = (await card.getByText(/Local reference/).innerText()).split(" ").at(-1);
           assert(key);
+          if (secondTab) {
+            await page.getByRole("button", { name: "Sign out" }).click();
+            await secondTab.getByText("This account signed out in another tab.", { exact: true }).waitFor();
+            await context.setOffline(false);
+            await signIn(page, "Demo Stock Clerk");
+            await page.goto(origin + "/sync" + scope);
+            await page.getByText("No saved operations for this account and branch scope.", { exact: true }).waitFor();
+            assert.equal(await page.getByText(key, { exact: false }).count(), 0);
+            await page.getByRole("button", { name: "Sign out" }).click();
+            await secondTab.close();
+            await page.goto(origin + "/sync" + scope);
+            await signIn(page, "Demo Cashier");
+            console.log("Shared-device sign-out cleared both tabs and preserved the original cashier's queue.");
+          }
           if (width === 768) {
             unavailableApi = true;
             unavailableAsset = true;

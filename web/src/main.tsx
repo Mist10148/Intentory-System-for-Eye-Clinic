@@ -4,7 +4,7 @@ import { UserManager, WebStorageStateStore } from "oidc-client-ts";
 import { api, ApiError, useData, write } from "./api";
 import { Workspace } from "./workspace";
 import { Booking } from "./clinical-appointments";
-import { forgetActor, offlineSession, rememberActor } from "./offline-store";
+import { forgetActor, offlineSession, rememberActor, sessionEnded, sharedSignOut, signOutKey } from "./offline-store";
 import "./styles.css";
 
 const demoKey = "optical-demo-session";
@@ -87,6 +87,12 @@ function App() {
     async function restore() {
       let token = "";
       try {
+        if (sessionEnded()) {
+          forgetActor();
+          sessionStorage.removeItem(demoKey);
+          await oidc?.removeUser();
+          return;
+        }
         token = await initialToken();
         if (token) await signIn(token);
         else {
@@ -105,10 +111,26 @@ function App() {
     }
     void restore().finally(() => setLoading(false));
   }, []);
+  const actorId = access?.session.actor.id;
+  useEffect(() => {
+    if (!actorId) return;
+    function onStorage(event: StorageEvent) {
+      if (event.key !== signOutKey(actorId!) || !sessionEnded()) return;
+      window.history.replaceState({}, "", "/");
+      forgetActor();
+      sessionStorage.removeItem(demoKey);
+      setAccess(undefined);
+      setMessage("This account signed out in another tab.");
+      void oidc?.removeUser().catch(() => {});
+    }
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [actorId]);
   async function signOut() {
     const token = access?.token;
     window.history.replaceState({}, "", "/");
     setAccess(undefined);
+    if (actorId) sharedSignOut(actorId);
     forgetActor();
     if (oidc) {
       await oidc.removeUser();
@@ -124,7 +146,7 @@ function App() {
   }
   if (loading) return <main className="login-wrap" role="status">Checking your session…</main>;
   if (!access) return <Login onSignIn={signIn} message={message} />;
-  return <Workspace token={access.token} seedSession={access.session} signOut={() => void signOut()} />;
+  return <Workspace key={access.session.actor.id} token={access.token} seedSession={access.session} signOut={() => void signOut()} />;
 }
 
 const root = document.getElementById("root");

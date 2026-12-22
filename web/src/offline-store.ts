@@ -19,8 +19,14 @@ function database() {
       request.result.createObjectStore("scopes", { keyPath: "key" }).createIndex("actorId", "actorId");
       request.result.createObjectStore("intents", { keyPath: "key" }).createIndex("actorId", "actorId");
     };
+    let blocked = false;
+    request.onblocked = () => {
+      blocked = true;
+      reject(new Error("Close the other app tabs and retry local storage."));
+    };
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
+      if (blocked) { request.result.close(); return; }
       request.result.onversionchange = () => { request.result.close(); handle = undefined; };
       resolve(request.result);
     };
@@ -72,14 +78,40 @@ export function enrolledDevice() {
   return id;
 }
 
+export function currentDevice() {
+  try { return localStorage.getItem("optical.device"); }
+  catch { return null; }
+}
+
+export function eligibleScope(scope?: CaptureScope) {
+  return scope && scope.deviceId === currentDevice() && Date.parse(scope.expiresAt) > Date.now() ? scope : undefined;
+}
+
 const sessionActorKey = "optical.offline-actor";
-export const rememberActor = (id: string) => sessionStorage.setItem(sessionActorKey, id);
+const sessionSignOutKey = "optical.offline-sign-out";
+export const signOutKey = (actorId: string) => "optical.sign-out." + actorId;
+function signOutMarker(actorId: string) {
+  try { return localStorage.getItem(signOutKey(actorId)) ?? ""; }
+  catch { return ""; }
+}
+export function rememberActor(id: string) {
+  sessionStorage.setItem(sessionActorKey, id);
+  sessionStorage.setItem(sessionSignOutKey, signOutMarker(id));
+}
 export const forgetActor = () => sessionStorage.removeItem(sessionActorKey);
+export function sharedSignOut(actorId: string) {
+  try { localStorage.setItem(signOutKey(actorId), crypto.randomUUID()); }
+  catch { /* The current tab can still sign out. */ }
+}
+export function sessionEnded() {
+  const actorId = sessionStorage.getItem(sessionActorKey);
+  return Boolean(actorId && (sessionStorage.getItem(sessionSignOutKey) ?? "") !== signOutMarker(actorId));
+}
 export async function offlineSession(): Promise<Session | undefined> {
   const actorId = sessionStorage.getItem(sessionActorKey);
-  if (!actorId) return;
+  if (!actorId || sessionEnded()) return;
   const cached = await transaction<CaptureScope[]>("scopes", "readonly", (store) => store.index("actorId").getAll(actorId));
-  const active = cached.filter((scope) => Date.parse(scope.expiresAt) > Date.now());
+  const active = cached.filter((scope) => eligibleScope(scope));
   if (!active.length) return;
   const branches = new Map<string, Session["branches"][number]>();
   for (const scope of active) {
