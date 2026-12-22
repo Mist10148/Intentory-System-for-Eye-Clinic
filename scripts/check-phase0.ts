@@ -12,6 +12,7 @@ import { verifyPhase2 } from "./verify-phase2.ts";
 import { verifyPhase3 } from "./verify-phase3.ts";
 import { verifyOffline } from "./verify-offline.ts";
 import { verifyPhase4 } from "./verify-phase4.ts";
+import { verifyPhase5 } from "./verify-phase5.ts";
 
 const source = requireSyntheticDatabase();
 const expected = JSON.parse(await readFile("db/fixtures/iloilo-walkthrough.json", "utf8"));
@@ -152,6 +153,7 @@ try {
       await clinicalDb.end();
     }
   }
+  if (process.argv.includes("--phase5")) await verifyPhase5(restoredUrl.href);
   console.log("Phase 0 HTTP, branch fixture and PostgreSQL backup/restore checks passed.");
 } finally {
   try {
