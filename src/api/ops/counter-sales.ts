@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import { inTransaction } from "./access.ts";
 import { branchParams, clinicalParams, dateField, patientFor, validDate, type ClinicalParams } from "./clinical-access.ts";
-import { checkAvailability, counterAccess, counterCommand, issueStock, jobFields, lockShift, managerRoles, manilaDay,
+import { checkAvailability, counterAccess, counterCommand, issueStock, jobFields, lockSale, lockShift, managerRoles, manilaDay,
   nullableId, paymentFields, postPayment, requireActivation, reserveJob, resolveSubject, saleBalance,
   type JobInput, type Payment, type Subject } from "./counter.ts";
 import { OperationError, type Actor, type CurrentActor } from "./identity.ts";
@@ -75,7 +75,7 @@ async function quote(db: PoolClient, branchId: string, basket: Basket, subject: 
       )) AND NOT EXISTS (
         SELECT FROM ops.counter_sales s WHERE s.branch_id=$3 AND s.patient_id IN (SELECT ops.patient_identity_ids(p.id))
         AND s.discount_kind='referral'
-        AND NOT EXISTS (SELECT FROM ops.counter_sale_corrections c WHERE c.sale_id=s.id)
+        AND NOT EXISTS (SELECT FROM ops.counter_sale_corrections c WHERE c.sale_id=s.id AND c.kind='sale')
       )`, [subject.patientId, referrer.id, branchId]);
     if (!eligible.rowCount) throw new OperationError(409, "This referral cannot be applied to the selected patient.");
     referralPatientId = referrer.id;
@@ -87,7 +87,10 @@ async function quote(db: PoolClient, branchId: string, basket: Basket, subject: 
   }
   const discount = lines.reduce((sum, line) => sum + line.lineDiscount, 0);
   if (basket.discount !== "none" && !discount) throw new OperationError(409, "No items in this cart qualify for this discount.");
-  return { ...subject, lines, subtotal, discount, total: subtotal - discount, referralPatientId };
+  const readyTotal = lines.filter((line) => !line.reserved).reduce((sum, line) => sum + line.lineTotal - line.lineDiscount, 0);
+  const discountBasis = basket.discount === "referral" ? { referralCentavos: policy.referralCentavos }
+    : basket.discount !== "none" ? { basisPoints: policy.statutoryBasisPoints, categories: policy.eligibleCategories } : {};
+  return { ...subject, lines, subtotal, discount, total: subtotal - discount, readyTotal, referralPatientId, discountBasis };
 }
 
 export async function canManage(db: Pool | PoolClient, actor: Actor, branchId: string) {
@@ -145,8 +148,8 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
     return inTransaction(pool, async (db) => {
       await counterAccess(db, actor, branchId, ["counter"]);
       const subject = await resolveSubject(db, actor, branchId, request.body);
-      const { subtotal, discount, total, lines } = await quote(db, branchId, request.body, subject);
-      return { subtotal, discount, total, lines };
+      const { subtotal, discount, total, readyTotal, lines } = await quote(db, branchId, request.body, subject);
+      return { subtotal, discount, total, readyTotal, lines };
     });
   });
 
@@ -185,16 +188,17 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
         if (!command.job && !guarantee && command.payment.amount !== priced.total) {
           throw new OperationError(400, "Ready-stock checkout requires full payment or an approved billing account.");
         }
-        if (command.job && !guarantee && priced.total > 0 && command.payment.amount === 0) {
-          throw new OperationError(400, "Record a deposit or full payment for this job.");
+        const minimum = priced.readyTotal + Number(priced.total > priced.readyTotal);
+        if (command.job && !guarantee && command.payment.amount < minimum) {
+          throw new OperationError(400, "Cover all ready-stock items and record a deposit on the job.");
         }
         const { rows: [sale] } = await db.query<{ id: string }>(
           `INSERT INTO ops.counter_sales (branch_id,cashier_id,shift_id,patient_id,prescription_id,account_id,guarantee_reference,
-            external_reference,subtotal,discount,discount_kind,referral_patient_id)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+            external_reference,subtotal,discount,discount_kind,referral_patient_id,discount_basis)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
           [branchId, actor.id, command.shiftId, priced.patientId, priced.prescriptionId, command.accountId, guarantee,
             command.externalReference.trim() || null, priced.subtotal, priced.discount,
-            command.discount === "none" ? null : command.discount, priced.referralPatientId]);
+            command.discount === "none" ? null : command.discount, priced.referralPatientId, JSON.stringify(priced.discountBasis)]);
         const id = sale!.id;
         const job = command.job ? await reserveJob(db, actor, branchId, priced, command.job, components, id) : null;
         for (const line of priced.lines) {
@@ -219,7 +223,8 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
       return counterCommand(db, request, actor, branchId, "payment", { ...request.body, id }, async () => {
         requireActivation(demo);
         await lockShift(db, actor, branchId, request.body.shiftId);
-        const sale = await db.query("SELECT 1 FROM ops.counter_sales WHERE branch_id=$1 AND id=$2 FOR UPDATE", [branchId, id]);
+        await lockSale(db, id);
+        const sale = await db.query("SELECT 1 FROM ops.counter_sales WHERE branch_id=$1 AND id=$2", [branchId, id]);
         if (!sale.rowCount) throw new OperationError(404, "Sale not found in this branch.");
         const before = await saleBalance(db, id);
         if (before.corrected) throw new OperationError(409, "This sale was corrected. Review its payment history.");

@@ -20,6 +20,7 @@ export const paymentFields = object({
   tender: { type: "string", enum: ["cash", "card", "ewallet", "company", "hmo"] },
   amount: money, received: money, reference: text(80),
 });
+export const counterTrace = new WeakMap<FastifyRequest, { operation: string; outcome: string; commandDurationMs: number }>();
 
 export async function counterAccess(db: Db, actor: Actor, branchId: string, roles: string[], write = false, owner = false) {
   if (!(owner && actor.owner)) await branchRole(db, actor, branchId, roles, write);
@@ -47,7 +48,7 @@ export async function counterCommand<T, C extends { requestKey: string }>(db: Po
       : "unexpected";
     throw error;
   } finally {
-    request.log.info({ operation, outcome, durationMs: performance.now() - start }, "Counter command");
+    counterTrace.set(request, { operation, outcome, commandDurationMs: performance.now() - start });
   }
 }
 
@@ -55,6 +56,10 @@ export async function lockShift(db: PoolClient, actor: Actor, branchId: string, 
   const shift = await db.query(`SELECT 1 FROM ops.counter_shifts WHERE id=$1 AND branch_id=$2
     AND cashier_id=$3 AND closed_at IS NULL FOR UPDATE`, [shiftId, branchId, actor.id]);
   if (!shift.rowCount) throw new OperationError(409, "Open your own shift at this branch before posting payment.");
+}
+
+export async function lockSale(db: PoolClient, saleId: string) {
+  await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,20142))", [saleId.toLowerCase()]);
 }
 
 export async function resolveSubject(db: PoolClient, actor: Actor, branchId: string, subject: Subject) {
@@ -126,13 +131,21 @@ export async function postPayment(db: PoolClient, actor: Actor, saleId: string, 
   }
   const cash = payment.tender === "cash";
   if (cash && payment.received < payment.amount) throw new OperationError(400, "Cash received must cover the payment.");
-  const reference = cash ? null : requiredText(payment.reference, "Confirmed payment reference");
+  const reference = cash ? null : paymentReference(payment.reference, "Confirmed payment reference");
   const { rows: [posted] } = await db.query<{ id: string }>(
     `INSERT INTO ops.counter_payment_events (sale_id,shift_id,actor_id,tender,amount,cash_received,reference)
      VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING id`,
     [saleId, shiftId, actor.id, payment.tender, payment.amount, cash ? payment.received : null, reference]);
   if (!posted) throw new OperationError(409, "This tender reference is already recorded.");
   return posted.id;
+}
+
+export function paymentReference(value: string, label: string) {
+  const reference = requiredText(value, label);
+  if (/^\d{13,19}$/.test(reference.replace(/[ -]/g, ""))) {
+    throw new OperationError(400, "Enter an external confirmation reference without the payment card number.");
+  }
+  return reference;
 }
 
 export async function saleBalance(db: Db, saleId: string) {

@@ -29,6 +29,7 @@ CREATE TABLE ops.counter_sales (
   subtotal bigint NOT NULL CHECK (subtotal > 0),
   discount bigint NOT NULL CHECK (discount BETWEEN 0 AND subtotal),
   discount_kind text CHECK (discount_kind IN ('senior','pwd','referral')),
+  discount_basis jsonb NOT NULL DEFAULT '{}',
   referral_patient_id uuid REFERENCES ops.patients(id),
   total bigint GENERATED ALWAYS AS (subtotal-discount) STORED,
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -184,6 +185,12 @@ FOR EACH ROW EXECUTE FUNCTION ops.protect_counter_event();
 CREATE TRIGGER immutable_counter_returns BEFORE UPDATE OR DELETE ON ops.counter_stock_returns
 FOR EACH ROW EXECUTE FUNCTION ops.protect_counter_event();
 CREATE TRIGGER immutable_legacy_cash_refunds BEFORE UPDATE OR DELETE ON ops.legacy_cash_refunds
+FOR EACH ROW EXECUTE FUNCTION ops.protect_counter_event();
+CREATE TRIGGER immutable_retail_sales BEFORE UPDATE OR DELETE ON ops.retail_sales
+FOR EACH ROW EXECUTE FUNCTION ops.protect_counter_event();
+CREATE TRIGGER immutable_retail_lines BEFORE UPDATE OR DELETE ON ops.retail_sale_lines
+FOR EACH ROW EXECUTE FUNCTION ops.protect_counter_event();
+CREATE TRIGGER immutable_retail_payments BEFORE UPDATE OR DELETE ON ops.retail_cash_payments
 FOR EACH ROW EXECUTE FUNCTION ops.protect_counter_event();
 CREATE TRIGGER immutable_shift_reviews BEFORE UPDATE OR DELETE ON ops.shift_reviews
 FOR EACH ROW EXECUTE FUNCTION ops.protect_counter_event();

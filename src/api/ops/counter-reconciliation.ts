@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { inTransaction, lockPosition } from "./access.ts";
 import { branchParams, clinicalParams, type ClinicalParams } from "./clinical-access.ts";
 import { canManage } from "./counter-sales.ts";
-import { counterAccess, counterCommand, lockShift, managerRoles, requireActivation, saleBalance } from "./counter.ts";
+import { counterAccess, counterCommand, lockSale, lockShift, managerRoles, paymentReference, requireActivation, saleBalance } from "./counter.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
 import { amount, requiredText } from "./procurement.ts";
 import { body, text, uuid } from "./validation.ts";
@@ -25,10 +25,11 @@ export function registerCounterReconciliation(app: FastifyInstance, pool: Pool, 
       await counterAccess(db, actor, branchId, managerRoles, true, true);
       return counterCommand(db, request, actor, branchId, "sale_correction", { ...command, id }, async () => {
         requireActivation(demo);
+        await lockSale(db, id);
         const { rows: [online] } = await db.query<{ total: number }>(
-          "SELECT total::float8 AS total FROM ops.counter_sales WHERE id=$1 AND branch_id=$2 FOR UPDATE", [id, branchId]);
+          "SELECT total::float8 AS total FROM ops.counter_sales WHERE id=$1 AND branch_id=$2", [id, branchId]);
         const { rows: [legacy] } = online ? { rows: [] } : await db.query<{ total: number }>(
-          "SELECT total::float8 AS total FROM ops.retail_sales WHERE id=$1 AND branch_id=$2 FOR UPDATE", [id, branchId]);
+          "SELECT total::float8 AS total FROM ops.retail_sales WHERE id=$1 AND branch_id=$2", [id, branchId]);
         if (!online && !legacy) throw new OperationError(404, "Sale not found in this branch.");
         const job = await db.query("SELECT 1 FROM ops.optical_jobs WHERE sale_id=$1 AND status NOT IN ('collected','cancelled')", [id]);
         if (job.rowCount) throw new OperationError(409, "Cancel or collect the job before correcting the full sale.");
@@ -71,7 +72,8 @@ export function registerCounterReconciliation(app: FastifyInstance, pool: Pool, 
       return counterCommand(db, request, actor, branchId, "refund", { ...command, id }, async () => {
         requireActivation(demo);
         await lockShift(db, actor, branchId, command.shiftId);
-        const online = await db.query("SELECT 1 FROM ops.counter_sales WHERE id=$1 AND branch_id=$2 FOR UPDATE", [id, branchId]);
+        await lockSale(db, id);
+        const online = await db.query("SELECT 1 FROM ops.counter_sales WHERE id=$1 AND branch_id=$2", [id, branchId]);
         if (online.rowCount) {
           const before = await saleBalance(db, id);
           const { rows: [payment] } = await db.query<{ tender: string; available: number }>(
@@ -81,7 +83,7 @@ export function registerCounterReconciliation(app: FastifyInstance, pool: Pool, 
           if (!payment || command.amount > Math.min(payment.available, -before.balance)) {
             throw new OperationError(409, "Refund exceeds the corrected credit or original payment.");
           }
-          const reference = payment.tender === "cash" ? null : requiredText(command.reference, "Confirmed refund reference");
+          const reference = payment.tender === "cash" ? null : paymentReference(command.reference, "Confirmed refund reference");
           const { rows: [refund] } = await db.query<{ id: string }>(
             `INSERT INTO ops.counter_payment_events (sale_id,shift_id,actor_id,tender,amount,reference,reverses_id)
              VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING id`,
@@ -91,7 +93,7 @@ export function registerCounterReconciliation(app: FastifyInstance, pool: Pool, 
         }
         const { rows: [legacy] } = await db.query<{ total: number }>(
           `SELECT s.total::float8 AS total FROM ops.retail_sales s JOIN ops.counter_sale_corrections c ON c.legacy_sale_id=s.id
-           WHERE s.id=$1 AND s.branch_id=$2 FOR UPDATE OF s`, [id, branchId]);
+           WHERE s.id=$1 AND s.branch_id=$2`, [id, branchId]);
         if (!legacy) throw new OperationError(404, "Correct this sale before recording a refund.");
         if (command.paymentId !== id || command.amount !== legacy.total) throw new OperationError(400, "Refund the original cash payment in full.");
         const { rows: [refund] } = await db.query<{ id: string }>(

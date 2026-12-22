@@ -1,4 +1,4 @@
-import Fastify from "fastify";
+import Fastify, { LogController } from "fastify";
 import type { Pool } from "pg";
 import { registerBranches } from "./ops/branches.ts";
 import { OperationError, registerIdentity, type Identity } from "./ops/identity.ts";
@@ -13,13 +13,16 @@ import { registerOffline } from "./ops/offline.ts";
 import { registerCounterSales } from "./ops/counter-sales.ts";
 import { registerOpticalJobs } from "./ops/optical-jobs.ts";
 import { registerCounterReconciliation } from "./ops/counter-reconciliation.ts";
+import { counterTrace } from "./ops/counter.ts";
 
 export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { mode: "disabled" }) {
-  const app = Fastify({ logger: true, disableRequestLogging: true });
+  const app = Fastify({ logger: true, logController: new LogController({ disableRequestLogging: true }) });
   app.addHook("onResponse", async (request, reply) => {
     const route = request.routeOptions.url;
     if (route?.startsWith("/api/counter/") || route?.startsWith("/api/operations/")) {
-      request.log.info({ route, method: request.method, status: reply.statusCode, durationMs: reply.elapsedTime }, "Operations request");
+      const trace = counterTrace.get(request);
+      request.log.info({ route, method: request.method, status: reply.statusCode, durationMs: reply.elapsedTime,
+        ...trace, ...(reply.statusCode >= 500 && trace ? { outcome: "unexpected" } : {}) }, "Operations request");
     }
   });
   app.addHook("onRequest", async (_request, reply) => {

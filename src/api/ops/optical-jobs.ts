@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { inTransaction, lockPosition } from "./access.ts";
 import { auditPatient, branchParams, clinicalParams, patientFor, type ClinicalParams } from "./clinical-access.ts";
-import { appendJobEvent, checkAvailability, counterAccess, counterCommand, issueStock, jobFields, jobRoles, lockShift,
+import { appendJobEvent, checkAvailability, counterAccess, counterCommand, issueStock, jobFields, jobRoles, lockSale, lockShift,
   managerRoles, manilaDay, nullableId, paymentFields, postPayment, requireActivation, reserveJob, resolveSubject, saleBalance,
   type JobInput, type Payment, type Subject } from "./counter.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
@@ -142,7 +142,7 @@ export function registerOpticalJobs(app: FastifyInstance, pool: Pool, currentAct
         const { rows: [link] } = await db.query<{ saleId: string | null }>(
           'SELECT sale_id AS "saleId" FROM ops.optical_jobs WHERE id=$1 AND branch_id=$2', [id, branchId]);
         if (!link) throw new OperationError(404, "Job not found in this branch.");
-        if (link.saleId) await db.query("SELECT 1 FROM ops.counter_sales WHERE id=$1 FOR UPDATE", [link.saleId]);
+        if (link.saleId) await lockSale(db, link.saleId);
         const { rows: [job] } = await db.query<{ status: string; version: number; patientId: string }>(
           'SELECT status,version,patient_id AS "patientId" FROM ops.optical_jobs WHERE id=$1 AND branch_id=$2 FOR UPDATE', [id, branchId]);
         checkVersion(job!.version, command.version);

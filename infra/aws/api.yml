@@ -44,6 +44,11 @@ Parameters:
     Default: "false"
     AllowedValues: ["false", "true"]
     Description: Enable device enrollment and offline replay after the pilot decision
+  Phase4CounterEnabled:
+    Type: String
+    Default: "false"
+    AllowedValues: ["false", "true"]
+    Description: Enable Phase 4 sales, jobs and reconciliation after clinic approval
   DesiredCount:
     Type: Number
     Default: 0
@@ -73,6 +78,7 @@ Resources:
             - { Name: COGNITO_CLIENT_ID, Value: !Ref CognitoClientId }
             - { Name: WALK_IN_CASH_ENABLED, Value: !Ref WalkInCashEnabled }
             - { Name: OFFLINE_OPERATIONS_ENABLED, Value: !Ref OfflineOperationsEnabled }
+            - { Name: PHASE4_COUNTER_ENABLED, Value: !Ref Phase4CounterEnabled }
           Secrets:
             - { Name: DATABASE_URL, ValueFrom: !Ref RuntimeDatabaseSecretArn }
           PortMappings:

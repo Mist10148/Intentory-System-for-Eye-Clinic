@@ -46,6 +46,17 @@ export async function seedOperations(pool: Pool, fixture: Walkthrough) {
         );
       }
     }
+    for (const [index, [subject, name, role]] of [
+      ["phase4-demo-manager", "Demo Branch Manager", "manager"],
+      ["phase4-demo-dispensing", "Demo Dispenser", "dispensing"],
+    ].entries()) {
+      const id = fixtureId(6, index);
+      const account = await db.query(`
+        INSERT INTO ops.staff (id,provider,subject,name) VALUES ($1,'demo',$2,$3)
+        ON CONFLICT (id) DO NOTHING RETURNING id`, [id, subject, name]);
+      if (account.rowCount) await db.query("INSERT INTO ops.memberships (staff_id,branch_id,role) VALUES ($1,$2,$3)",
+        [id, branches.get(fixture.branches[0]!.id), role]);
+    }
     for (const [index, item] of fixture.items.entries()) {
       const id = fixtureId(3, index);
       const isFrame = item.sku.startsWith("FRAME");
