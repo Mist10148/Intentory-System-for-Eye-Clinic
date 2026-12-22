@@ -105,6 +105,39 @@ td small, th small { display: block; font-weight: 400; margin-top: .2rem; overfl
 .trend-legend { display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; padding-inline-start: 1.05rem; }
 .clinical-preview { display: block; max-width: 100%; max-height: 36rem; object-fit: contain; }
 .prescription-slip { padding: 1rem; border: 1px solid var(--border); border-radius: .65rem; }
+.phone-nav, .phone-cart, .rail-toggle { display: none; }
+.sync-indicator { color: #e3edec; font-size: .85rem; }
+.checkout-layout { display: grid; gap: 1rem; grid-template-columns: minmax(0, 2fr) minmax(15rem, 1fr); align-items: start; margin-bottom: 1rem; }
+.cart-pane { position: sticky; top: 1rem; min-width: 0; scroll-margin-top: 1rem; }
+.stock-cards { display: none; }
+.cart-pane .document-line { margin-block: .5rem; }
+@media (min-width: 701px) and (max-width: 1100px) {
+  .shell { display: grid; grid-template-columns: minmax(0,1fr); }
+  .shell.rail-open { grid-template-columns: minmax(10rem, 12rem) minmax(0,1fr); }
+  #workspace-nav { display: none; }
+  .rail-open #workspace-nav { display: block; }
+  button.rail-toggle { display: inline-flex; }
+}
+@media (max-width: 700px) {
+  #workspace-nav { display: none; }
+  .shell { display: block; }
+  .shell main { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+  .phone-nav { display: block; position: fixed; z-index: 3; inset: auto 0 0; padding: .35rem max(.5rem, env(safe-area-inset-right))
+    calc(.35rem + env(safe-area-inset-bottom)) max(.5rem, env(safe-area-inset-left)); background: #e8f2ee; border-top: 1px solid var(--border); }
+  .phone-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: .25rem; }
+  .phone-tabs a { justify-content: center; text-align: center; padding: .4rem .2rem; font-size: .82rem; }
+  .phone-more { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .25rem; max-height: 48dvh; overflow: auto; padding-bottom: .45rem; }
+  .phone-more[hidden] { display: none; }
+  .checkout-layout { grid-template-columns: minmax(0,1fr); padding-bottom: 3rem; }
+  .cart-pane { position: static; }
+  .phone-cart { position: fixed; inset: auto .5rem calc(3.65rem + env(safe-area-inset-bottom)); display: flex; z-index: 2;
+    align-items: center; justify-content: space-between; gap: .5rem; background: white; border: 1px solid var(--border);
+    border-radius: .8rem; padding: .45rem .65rem; box-shadow: 0 2px 9px #16312d24; font-weight: 700; }
+  .record-card { overflow-wrap: anywhere; }
+  .stock-cards { display: grid; gap: .75rem; }
+  .branch-stock-table { display: none; }
+  .clinical-group .field-grid { grid-template-columns: minmax(0,1fr); }
+}
 @media print {
   body:has(.prescription-slip) * { visibility: hidden; }
   body .prescription-slip, body .prescription-slip * { visibility: visible; }

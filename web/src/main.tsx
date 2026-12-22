@@ -4,6 +4,7 @@ import { UserManager, WebStorageStateStore } from "oidc-client-ts";
 import { api, ApiError, useData, write } from "./api";
 import { Workspace } from "./workspace";
 import { Booking } from "./clinical-appointments";
+import { forgetActor, offlineSession, rememberActor } from "./offline-store";
 import "./styles.css";
 
 const demoKey = "optical-demo-session";
@@ -78,19 +79,37 @@ function App() {
   const [loading, setLoading] = useState(true);
   async function signIn(token: string) {
     const session = await api<import("./api").Session>("/session", token);
+    rememberActor(session.actor.id);
     setAccess({ token, session });
     setMessage("");
   }
   useEffect(() => {
-    initialToken().then((token) => token ? signIn(token) : undefined).catch((error) => {
-      sessionStorage.removeItem(demoKey);
-      setMessage(error instanceof ApiError ? error.message : "Could not restore sign-in.");
-    }).finally(() => setLoading(false));
+    async function restore() {
+      let token = "";
+      try {
+        token = await initialToken();
+        if (token) await signIn(token);
+        else {
+          const health = await api<{ status: string }>("/health/live");
+          if (health?.status !== "ok") throw new Error("The service is unreachable.");
+        }
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.status >= 500) {
+          const cached = await offlineSession().catch(() => undefined);
+          if (cached) { setAccess({ token, session: cached }); return; }
+        }
+        forgetActor();
+        sessionStorage.removeItem(demoKey);
+        setMessage(error instanceof ApiError ? error.message : "Could not restore sign-in.");
+      }
+    }
+    void restore().finally(() => setLoading(false));
   }, []);
   async function signOut() {
     const token = access?.token;
     window.history.replaceState({}, "", "/");
     setAccess(undefined);
+    forgetActor();
     if (oidc) {
       await oidc.removeUser();
       const domain = import.meta.env.VITE_COGNITO_LOGIN_DOMAIN;
@@ -111,3 +130,6 @@ function App() {
 const root = document.getElementById("root");
 if (!root) throw new Error("Application root is missing.");
 createRoot(root).render(window.location.pathname === "/booking" ? <Booking /> : <App />);
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  void navigator.serviceWorker.register("/offline-worker.js").catch(() => {});
+}

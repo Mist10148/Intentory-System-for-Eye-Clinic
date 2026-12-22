@@ -6,6 +6,8 @@ import { Purchasing } from "./purchasing";
 import { Transfers } from "./transfers";
 import { ClinicalAdmin, Handoffs, Patients } from "./clinical";
 import { Appointments } from "./clinical-appointments";
+import { Checkout, PriceSettings, StockCounts, SyncQueue } from "./operations";
+import { useOfflineSync } from "./offline-sync";
 
 export type ViewProps = {
   token: string; session: Session; branchId: string; revision: number;
@@ -66,17 +68,21 @@ export function Workspace({ token, seedSession, signOut }: {
   const [location, setLocation] = useState(window.location.pathname + window.location.search);
   const [revision, setRevision] = useState(0);
   const [message, setMessage] = useState("");
+  const [rail, setRail] = useState(false);
+  const [more, setMore] = useState(false);
   const dirty = useRef(false);
   const current = useRef(location);
   const heading = useRef<HTMLHeadingElement>(null);
   const refreshed = useData<Session>("/session", token, revision);
   const session = refreshed?.data ?? seedSession;
+  const sync = useOfflineSync(session.actor.id, token, () => setRevision((value) => value + 1));
   const url = new URL(location, window.location.origin);
   const owner = session.actor.owner;
   const landedBranch = session.branches.find((item) => item.active && item.roles.some((role) => stockRoles.includes(role)));
   const clinicianBranch = session.branches.find((item) => item.active && item.roles.includes("optometrist"));
+  const counterBranch = session.branches.find((item) => item.active && item.roles.includes("counter"));
   const landing = clinicianBranch ? `/patients?branch=${clinicianBranch.id}`
-    : owner ? "/branches" : landedBranch ? `/inventory?branch=${landedBranch.id}` : "/branches";
+    : owner ? "/branches" : counterBranch ? `/checkout?branch=${counterBranch.id}` : landedBranch ? `/inventory?branch=${landedBranch.id}` : "/branches";
   const route = url.pathname === "/" ? new URL(landing, window.location.origin) : url;
   const effectiveBranch = route.searchParams.get("branch") || "";
   const selected = session.branches.find((item) => item.id === effectiveBranch);
@@ -90,6 +96,7 @@ export function Workspace({ token, seedSession, signOut }: {
     .some((branch) => branch.roles.some((role) => roles.includes(role)));
   const canFindPatients = hasRole(["optometrist", "counter", "dispensing"]);
   const canSchedule = hasRole(["optometrist", "counter"]);
+  const canCheckout = hasRole(["counter"]);
   const notInScope = Boolean(effectiveBranch && !selected);
   const labels = [...new Set(owner ? ["Owner"] : (selected ? selected.roles : session.branches.flatMap((item) => item.roles)).map((role) => roleNames[role]))];
   const section = route.pathname;
@@ -101,6 +108,7 @@ export function Workspace({ token, seedSession, signOut }: {
     current.current = next;
     dirty.current = false;
     setMessage("");
+    setMore(false);
     setLocation(next);
   }
   function navigate(next: string) {
@@ -127,6 +135,9 @@ export function Workspace({ token, seedSession, signOut }: {
   useEffect(() => {
     heading.current?.focus();
   }, [location]);
+  useEffect(() => {
+    if (more) document.querySelector<HTMLAnchorElement>("#phone-links a")?.focus();
+  }, [more]);
 
   const props: ViewProps = {
     token, session, branchId: effectiveBranch, revision, navigate, canDiscard: allowLeave,
@@ -138,7 +149,20 @@ export function Workspace({ token, seedSession, signOut }: {
     "/branches": "Branches", "/inventory": "Inventory", "/ledger": "Stock ledger",
     "/purchasing": "Purchasing", "/transfers": "Transfers",
     "/patients": "Patients", "/handoffs": "Prescription handoffs", "/appointments": "Appointments", "/clinical-admin": "Clinical settings",
+    "/checkout": "Checkout", "/stock-counts": "Physical stock counts", "/sync": "Sync queue", "/prices": "Checkout prices",
   };
+  const localRoute = section === "/checkout" || section === "/stock-counts" || section === "/sync";
+  const pending = sync.entries.filter((entry) => entry.status === "pending" || entry.status === "review").length;
+  const secondary = [
+    [true,"/branches","Branches"], [canReadStock,"/inventory","Inventory"], [canReadLedger,"/purchasing","Purchasing"],
+    [canReadLedger,"/transfers","Transfers"], [canReadLedger,"/ledger","Stock ledger"], [canFindPatients,"/patients","Patients"],
+    [canFindPatients,"/handoffs","Prescription handoffs"], [canSchedule,"/appointments","Appointments"],
+    [owner,"/clinical-admin","Clinical settings"], [canCheckout,"/checkout","Checkout"],
+    [canReadLedger,"/stock-counts","Stock counts"], [owner,"/prices","Checkout prices"], [true,"/sync","Sync queue"],
+  ] as const;
+  const priority = [canCheckout ? "/checkout" : canFindPatients ? "/patients" : "/inventory",
+    canCheckout ? "/inventory" : canSchedule ? "/appointments" : "/stock-counts", "/sync"];
+  const phonePrimary = priority.flatMap((path) => secondary.filter((entry) => entry[0] && entry[1] === path));
   function nav(path: string, label: string) {
     const href = path + (scope ? "?" + scope : "");
     return <a key={path} href={href} aria-current={section === path ? "page" : undefined}
@@ -159,24 +183,22 @@ export function Workspace({ token, seedSession, signOut }: {
         </select>
       </label>
       <div className="staff"><span>{session.actor.name}</span><button className="secondary" onClick={() => { if (allowLeave()) { dirty.current = false; signOut(); } }}>Sign out</button></div>
+      <div className="sync-indicator" role="status">
+        {sync.connection === "online" ? "Online" : sync.connection === "sign-in" ? "Sign in to sync" : sync.connection === "checking" ? "Checking connection" : "Offline"}
+        {pending > 0 && ` · ${pending} to sync or review`}
+      </div>
+      <button type="button" className="secondary rail-toggle" aria-expanded={rail} aria-controls="workspace-nav"
+        onClick={() => setRail((open) => !open)}>{rail ? "Hide navigation" : "Show navigation"}</button>
     </header>
-    <div className="shell">
-      <nav aria-label="Workspace">
-        {nav("/branches", "Branches")}
-        {canReadStock && nav("/inventory", "Inventory")}
-        {canReadLedger && nav("/purchasing", "Purchasing")}
-        {canReadLedger && nav("/transfers", "Transfers")}
-        {canReadLedger && nav("/ledger", "Stock ledger")}
-        {canFindPatients && nav("/patients", "Patients")}
-        {canFindPatients && nav("/handoffs", "Prescription handoffs")}
-        {canSchedule && nav("/appointments", "Appointments")}
-        {owner && nav("/clinical-admin", "Clinical settings")}
+    <div className={`shell${rail ? " rail-open" : ""}`}>
+      <nav id="workspace-nav" aria-label="Workspace">
+        {secondary.filter(([visible]) => visible).map(([,path,label]) => nav(path,label))}
       </nav>
       <main id="content">
         <div className="page-heading"><p className="eyebrow">{selected?.name ?? "Branch operations"}{labels.length > 0 ? ` · ${labels.join(", ")}` : ""}</p>
           <h1 ref={heading} tabIndex={-1}>{headings[section] ?? "View unavailable"}</h1></div>
         {message && <p className="notice success" role="status">{message}</p>}
-        {refreshed?.error ? <p role="alert" className="notice error">{refreshed.error}</p>
+        {refreshed?.error && !localRoute ? <p role="alert" className="notice error">{refreshed.error}</p>
           : notInScope ? <p className="notice error" role="alert">This branch is outside your access.</p>
           : section === "/branches" ? <Branches key={effectiveBranch} {...props} />
           : section === "/inventory" && canReadStock ? <Inventory key={route.href} {...props} params={route.searchParams} />
@@ -187,8 +209,22 @@ export function Workspace({ token, seedSession, signOut }: {
           : section === "/handoffs" && canFindPatients ? <Handoffs key={route.href} {...props} params={route.searchParams} />
           : section === "/appointments" && canSchedule ? <Appointments key={route.href} {...props} />
           : section === "/clinical-admin" && owner ? <ClinicalAdmin key={route.href} {...props} />
+          : section === "/checkout" && canCheckout ? <Checkout key={effectiveBranch} {...props} sync={sync} />
+          : section === "/stock-counts" && canReadLedger ? <StockCounts key={effectiveBranch} {...props} sync={sync} />
+          : section === "/prices" && owner ? <PriceSettings key={effectiveBranch} {...props} />
+          : section === "/sync" ? <SyncQueue {...props} sync={sync} />
           : <p className="notice error" role="alert">This view is unavailable for your account.</p>}
       </main>
     </div>
+    <nav className="phone-nav" aria-label="Phone navigation" onKeyDown={(event) => {
+      if (event.key === "Escape") { setMore(false); document.getElementById("phone-more")?.focus(); }
+    }}>
+      <div className="phone-more" id="phone-links" hidden={!more}>
+        {secondary.filter(([visible,path]) => visible && !priority.includes(path)).map(([,path,label]) => nav(path,label))}
+      </div>
+      <div className="phone-tabs">{phonePrimary.map(([,path,label]) => nav(path,label))}
+        <button id="phone-more" className="secondary" aria-controls="phone-links" aria-expanded={more}
+          onClick={() => setMore((open) => !open)}>More</button></div>
+    </nav>
   </>;
 }

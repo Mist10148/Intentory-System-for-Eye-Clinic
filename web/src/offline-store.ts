@@ -1,0 +1,94 @@
+import type { Session } from "./api";
+
+export type Mode = "sale" | "count";
+export type CatalogItem = { id: string; sku: string; barcode: string | null; name: string; unitPrice: number | null;
+  onHand: number; reserved: number; revision: string };
+export type Shift = { id: string; openedAt: string };
+export type CaptureScope = { key: string; id: string; expiresAt: string; capturedAt: string; products: CatalogItem[];
+  actorId: string; branchId: string; mode: Mode; deviceId: string; shift: Shift | null; session: Session };
+export type Intent = { key: string; actorId: string; branchId: string; mode: Mode; createdAt: string; label: string;
+  payload: object; details?: string[]; status: "pending" | "synced" | "review" | "staged" | "resolved";
+  message?: string; resultId?: string; attemptedAt?: string };
+
+type Store = "scopes" | "intents";
+let handle: Promise<IDBDatabase> | undefined;
+function database() {
+  handle ??= new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open("optical-operations", 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore("scopes", { keyPath: "key" }).createIndex("actorId", "actorId");
+      request.result.createObjectStore("intents", { keyPath: "key" }).createIndex("actorId", "actorId");
+    };
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      request.result.onversionchange = () => { request.result.close(); handle = undefined; };
+      resolve(request.result);
+    };
+  }).catch((error) => {
+    handle = undefined;
+    throw error;
+  });
+  return handle;
+}
+
+async function transaction<T>(name: Store, mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T>) {
+  const db = await database();
+  return new Promise<T>((resolve, reject) => {
+    const tx = db.transaction(name, mode, mode === "readwrite" ? { durability: "strict" } : undefined);
+    const request = work(tx.objectStore(name));
+    tx.oncomplete = () => resolve(request.result);
+    tx.onabort = () => reject(tx.error || request.error || new Error("Local storage did not commit."));
+  });
+}
+
+export const scopeKey = (actorId: string, branchId: string, mode: Mode) => [actorId, branchId, mode].join(":");
+export const readScope = (key: string) => transaction<CaptureScope | undefined>("scopes", "readonly", (store) => store.get(key));
+export const saveScope = (value: CaptureScope) => transaction("scopes", "readwrite", (store) => store.put(value));
+export const readIntents = (actorId: string) =>
+  transaction<Intent[]>("intents", "readonly", (store) => store.index("actorId").getAll(actorId));
+export const saveIntent = (intent: Intent) => transaction("intents", "readwrite", (store) => store.add(intent));
+
+export async function updateIntent(key: string, next: Partial<Intent>, allowed: Intent["status"][]) {
+  const db = await database();
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("intents", "readwrite", { durability: "strict" });
+    const store = tx.objectStore("intents");
+    const request = store.get(key);
+    request.onsuccess = () => {
+      const item: Intent | undefined = request.result;
+      if (item && allowed.includes(item.status)) store.put({ ...item, ...next });
+    };
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error || new Error("Local storage did not commit."));
+  });
+}
+
+export function enrolledDevice() {
+  const key = "optical.device";
+  const existing = localStorage.getItem(key);
+  if (existing) return existing;
+  const id = crypto.randomUUID();
+  localStorage.setItem(key, id);
+  return id;
+}
+
+const sessionActorKey = "optical.offline-actor";
+export const rememberActor = (id: string) => sessionStorage.setItem(sessionActorKey, id);
+export const forgetActor = () => sessionStorage.removeItem(sessionActorKey);
+export async function offlineSession(): Promise<Session | undefined> {
+  const actorId = sessionStorage.getItem(sessionActorKey);
+  if (!actorId) return;
+  const cached = await transaction<CaptureScope[]>("scopes", "readonly", (store) => store.index("actorId").getAll(actorId));
+  const active = cached.filter((scope) => Date.parse(scope.expiresAt) > Date.now());
+  if (!active.length) return;
+  const branches = new Map<string, Session["branches"][number]>();
+  for (const scope of active) {
+    const branch = scope.session.branches.find((item) => item.id === scope.branchId);
+    if (!branch) continue;
+    const role = scope.mode === "sale" ? "counter" : "stock";
+    const roles = [...new Set([...(branches.get(branch.id)?.roles ?? []), role])];
+    branches.set(branch.id, { ...branch, roles });
+  }
+  if (!branches.size) return;
+  return { actor: { ...active[0].session.actor, owner: false }, branches: [...branches.values()] };
+}

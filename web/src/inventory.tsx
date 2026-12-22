@@ -94,9 +94,9 @@ function StockControls({ props, item, correction }: { props: ViewProps; item: St
 }
 
 export function Inventory(props: InventoryProps) {
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("");
-  const [low, setLow] = useState(false);
+  const [search, setSearch] = useState(props.params.get("search") ?? "");
+  const [category, setCategory] = useState(props.params.get("category") ?? "");
+  const [low, setLow] = useState(props.params.get("low") === "yes");
   const [editing, setEditing] = useState(false);
   const itemId = props.params.get("item") || "";
   const correction = props.params.get("corrects") || "";
@@ -109,9 +109,10 @@ export function Inventory(props: InventoryProps) {
   const roles = props.session.branches.find((branch) => branch.id === position?.branchId)?.roles || [];
   const manage = Boolean(position?.active && (props.session.actor.owner || roles.includes("stock")));
   const history = props.session.actor.owner || roles.includes("stock");
-  const inventoryLink = "/inventory?" + query({ branch: props.branchId });
+  const browse = { branch: props.branchId, search, category, low: low ? "yes" : "" };
+  const inventoryLink = "/inventory?" + query(browse);
   function selectPosition(row: Stock) {
-    props.navigate("/inventory?" + query({ branch: props.branchId, item: row.productId, position: row.branchId }));
+    props.navigate("/inventory?" + query({ ...browse, item: row.productId, position: row.branchId }));
   }
 
   if (itemId) return <>
@@ -155,13 +156,21 @@ export function Inventory(props: InventoryProps) {
     </div>
     {editing && <ProductForm props={props} item={null} close={() => { props.setDirty(false); setEditing(false); }} />}
     <RequestMessage error={list?.error} loading={!list} />
-    {list?.data && <StockTable rows={list.data} onSelect={selectPosition} />}
+    {list?.data && <StockTable rows={list.data} onSelect={selectPosition} singleBranch={Boolean(props.branchId)} />}
   </>;
 }
 
-function StockTable({ rows, onSelect }: { rows: Stock[]; onSelect: (row: Stock) => void }) {
+function StockTable({ rows, onSelect, singleBranch = false }: { rows: Stock[]; onSelect: (row: Stock) => void; singleBranch?: boolean }) {
   if (!rows.length) return <p className="notice">No stock positions match these filters.</p>;
-  return <div className="table-region" role="region" aria-label="Stock by branch" tabIndex={0}>
+  return <>
+    {singleBranch && <div className="stock-cards">{rows.map((row) => <article key={row.productId} className="panel record-card">
+      <div className="record-header"><h2>{row.name}</h2><span className={row.low ? "badge low" : "badge"}>{row.low ? "Low stock" : "In stock"}</span></div>
+      <p>{row.sku} · {row.branchName}{row.variant && ` · ${row.variant}`}</p>
+      <dl className="profile-values">{[["On hand",row.onHand],["Reserved",row.reserved],["Available",row.available],["Reorder point",row.reorderPoint]].map(([label,value]) =>
+        <div key={label}><dt>{label}</dt><dd>{values.format(Number(value))}</dd></div>)}</dl>
+      <button className="link" onClick={() => onSelect(row)}>View stock details</button>
+    </article>)}</div>}
+    <div className={`table-region${singleBranch ? " branch-stock-table" : ""}`} role="region" aria-label="Stock by branch" tabIndex={0}>
     <table>
       <thead><tr><th scope="col">Product</th><th scope="col">Branch</th><th scope="col">On hand</th><th scope="col">Reserved</th><th scope="col">Available</th><th scope="col">Reorder point</th><th scope="col">Status</th></tr></thead>
       <tbody>{rows.map((row) => <tr key={row.productId + row.branchId}>
@@ -172,7 +181,8 @@ function StockTable({ rows, onSelect }: { rows: Stock[]; onSelect: (row: Stock) 
         <td><span className={row.low ? "badge low" : "badge"}>{row.low ? "Low stock" : "In stock"}</span></td>
       </tr>)}</tbody>
     </table>
-  </div>;
+    </div>
+  </>;
 }
 
 export function Ledger(props: InventoryProps) {
@@ -190,7 +200,17 @@ export function Ledger(props: InventoryProps) {
     <RequestMessage error={list?.error} loading={!list} />
     {list?.data?.entries.length === 0 && <p className="notice">No movements match this view.</p>}
     {list?.data && list.data.entries.length > 0 && <>
-      <div className="table-region" role="region" aria-label="Stock movements" tabIndex={0}>
+      <div className="stock-cards">{list.data.entries.map((entry) => <article className="panel record-card" key={entry.id}>
+        <h2>{entry.name}</h2><p>{entry.sku} · {entry.branchName}</p>
+        <p><strong>{entry.delta > 0 ? "+" : ""}{entry.delta}</strong> · {movementNames[entry.kind] || entry.kind}</p>
+        <p>{dates.format(new Date(entry.createdAt))} · {entry.actor}</p><p>{entry.reference} · {entry.reason}</p>
+        {entry.correctsId && <p>Corrects {entry.correctsId}</p>}
+        {props.session.branches.find(({ id }) => id === entry.branchId)?.active &&
+          <button className="link" onClick={() => props.navigate("/inventory?" + query({
+            branch: entry.branchId, item: entry.productId, position: entry.branchId, corrects: entry.id,
+          }))}>Correct movement</button>}
+      </article>)}</div>
+      <div className="table-region branch-stock-table" role="region" aria-label="Stock movements" tabIndex={0}>
         <table><thead><tr><th scope="col">Item and branch</th><th scope="col">Movement</th><th scope="col">Units</th><th scope="col">Date and actor</th><th scope="col">Reference and reason</th><th scope="col">Action</th></tr></thead>
           <tbody>{list.data.entries.map((entry) => <tr key={entry.id}>
             <th scope="row">{entry.name}<small>{entry.sku} · {entry.branchName}</small></th>

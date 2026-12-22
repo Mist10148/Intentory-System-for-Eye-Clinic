@@ -1,0 +1,343 @@
+import { useEffect, useRef, useState } from "react";
+import { api, query, useData, write } from "./api";
+import { enrolledDevice, readScope, saveIntent, saveScope, scopeKey, updateIntent,
+  type CaptureScope, type CatalogItem, type Intent, type Mode, type Shift } from "./offline-store";
+import { money, timestamp } from "./procurement";
+import { RequestMessage, useSave, type ViewProps } from "./workspace";
+import type { useOfflineSync } from "./offline-sync";
+
+export type Sync = ReturnType<typeof useOfflineSync>;
+type OperationView = ViewProps & { sync: Sync };
+type CashSale = { id: string; total: number; received: number; createdAt: string };
+type SaleSummary = CashSale & { branch: string; cashier: string; lines: { sku: string; name: string; quantity: number; unitPrice: number }[] };
+type CheckoutView = { checkoutEnabled: boolean; offlineEnabled: boolean; shift: Shift | null; products: CatalogItem[]; sales: CashSale[] };
+type CountReview = { id: string; name: string; sku: string; actor: string; counted: number; baseline: number; onHand: number;
+  reserved: number; revision: string; baselineRevision: string; reason: string; observedAt: string; reviewedAt: string | null;
+  reviewedQuantity?: number; movementId?: string };
+
+function base(props: ViewProps) { return `/operations/${props.branchId}`; }
+function activeScope(scope?: CaptureScope) { return scope && Date.parse(scope.expiresAt) > Date.now() ? scope : undefined; }
+function inCentavos(value: FormDataEntryValue | string | null) { return Math.round(Number(value) * 100); }
+const moneyInput = { type: "number", min: "0", max: "9999999999.99", step: ".01", required: true };
+
+function useEnrollment(props: OperationView, mode: Mode) {
+  const key = scopeKey(props.session.actor.id, props.branchId, mode);
+  const [scope, setScope] = useState<CaptureScope>();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!props.branchId) return;
+    let alive = true;
+    readScope(key).then((value) => { if (alive) setScope(value); }).catch(() => {
+      if (alive) setError("Device storage is unavailable.");
+    });
+    return () => { alive = false; };
+  }, [key, props.branchId]);
+  async function enroll() {
+    setError("");
+    setBusy(true);
+    try {
+      const deviceId = enrolledDevice();
+      const found = await api<Pick<CaptureScope, "id"|"expiresAt"|"capturedAt"|"products"|"shift">>(
+        base(props) + "/enroll", props.token, write("POST", { deviceId, capability: mode }),
+      );
+      const branch = props.session.branches.find((row) => row.id === props.branchId);
+      const saved: CaptureScope = { ...found, key, branchId: props.branchId, actorId: props.session.actor.id, mode, deviceId,
+        session: { actor: props.session.actor, branches: branch ? [branch] : [] } };
+      await saveScope(saved);
+      setScope(saved);
+      void navigator.storage?.persist?.().catch(() => false);
+    } catch (problem) { setError(problem instanceof Error ? problem.message : "Could not prepare this device."); }
+    finally { setBusy(false); }
+  }
+  return { scope: scope?.key === key ? activeScope(scope) : undefined, error, busy, enroll };
+}
+
+async function enqueue(props: OperationView, mode: Mode, label: string, payload: object, details: string[]) {
+  const key = crypto.randomUUID();
+  await saveIntent({ key, mode, label, payload, details, actorId: props.session.actor.id, branchId: props.branchId,
+    createdAt: new Date().toISOString(), status: "pending" });
+  props.setDirty(false);
+  props.refresh("Saved on this device · Pending sync.");
+  props.sync.retry();
+}
+
+function Setup({ enrolled, online, mode }: { enrolled: ReturnType<typeof useEnrollment>; online: boolean; mode: Mode }) {
+  return <section className="panel item-detail">
+    <div className="record-header"><div><h2>Offline {mode === "sale" ? "checkout" : "stock counts"}</h2>
+      {enrolled.scope ? <p>Snapshot {timestamp(enrolled.scope.capturedAt)} · Device access until {timestamp(enrolled.scope.expiresAt)}</p>
+        : <p>Prepare this device while the branch API is online.</p>}
+    </div><button className="secondary" disabled={!online || enrolled.busy} onClick={() => void enrolled.enroll()}>
+      {enrolled.scope ? "Refresh snapshot" : "Prepare device"}
+    </button></div>
+    <RequestMessage error={enrolled.error} />
+  </section>;
+}
+
+export function PriceSettings(props: ViewProps) {
+  const data = useData<CatalogItem[]>(props.branchId ? base(props) + "/prices" : null, props.token, props.revision);
+  const mutation = useSave(props);
+  if (!props.branchId) return <p className="notice">Select a branch to set its cash checkout prices.</p>;
+  return <>
+    <RequestMessage error={data?.error ?? mutation.error} loading={!data} />
+    <div className="cards">{data?.data?.map((item) => <section key={item.id} className="panel editor">
+      <h2>{item.name}</h2><p>{item.sku}</p>
+      <form onSubmit={(event) => {
+        event.preventDefault();
+        void mutation.save(base(props) + "/prices", "PUT", { productId: item.id,
+          unitPrice: inCentavos(new FormData(event.currentTarget).get("price")) }, "Branch price saved.");
+      }}><label>Unit price (PHP)<input {...moneyInput} defaultValue={item.unitPrice === null ? "" : item.unitPrice / 100} min=".01" name="price" /></label>
+        <div className="actions"><button disabled={mutation.busy}>Save price</button></div></form>
+    </section>)}</div>
+  </>;
+}
+
+export function Checkout(props: OperationView) {
+  const online = props.sync.connection === "online";
+  const data = useData<CheckoutView>(props.branchId && online ? base(props) + "/checkout" : null, props.token, props.revision);
+  const enrolled = useEnrollment(props, "sale");
+  const mutation = useSave(props);
+  const [cart, setCart] = useState<Record<string, { product: CatalogItem; quantity: number }>>({});
+  const [search, setSearch] = useState("");
+  const [cash, setCash] = useState("");
+  const [review, setReview] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [last, setLast] = useState<{ id: string; expected: number; count: number; variance: number }>();
+  const [error, setError] = useState("");
+  const [printId, setPrintId] = useState("");
+  const submitting = useRef(false);
+  const printable = useData<SaleSummary>(online && printId ? base(props) + "/sales/" + printId : null, props.token);
+  const checkout = data?.data;
+  const products = checkout?.products ?? enrolled.scope?.products ?? [];
+  const shift = checkout ? checkout.shift : enrolled.scope?.shift;
+  const items = Object.values(cart);
+  const total = items.reduce((sum, item) => sum + (item.product.unitPrice ?? 0) * item.quantity, 0);
+  const pending = props.sync.entries.some((item) => item.branchId === props.branchId && item.mode === "sale" && ["pending","review"].includes(item.status));
+  const matches = products.filter((item) => `${item.name} ${item.sku} ${item.barcode ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()));
+  if (!props.branchId) return <p className="notice">Select your assigned branch to open checkout.</p>;
+
+  function setQuantity(product: CatalogItem, amount: number) {
+    setCart((before) => {
+      const next = { ...before };
+      if (amount > 0) next[product.id] = { product, quantity: amount };
+      else delete next[product.id];
+      return next;
+    });
+    props.setDirty(true);
+  }
+  function clear() { setCart({}); setCash(""); setReview(false); props.setDirty(false); }
+  async function pay() {
+    if (submitting.current || !shift || !items.length) return;
+    const payload = { shiftId: shift.id, cash: inCentavos(cash), leaseId: enrolled.scope?.id ?? null, deviceId: enrolled.scope?.deviceId ?? null,
+      lines: items.map((item) => ({ productId: item.product.id, unitPrice: item.product.unitPrice, quantity: item.quantity })) };
+    if (payload.cash < total) { setError("Cash must cover the sale total."); return; }
+    if (!online && !enrolled.scope) { setError("An active offline device grant is required."); return; }
+    submitting.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      if (enrolled.scope) {
+        await enqueue(props, "sale", `Cash sale · ${money(total)}`, payload, [
+          ...items.map(({product,quantity}) => `${product.sku} · ${quantity} × ${money(product.unitPrice ?? 0)}`),
+          `Cash recorded ${money(payload.cash)} · Change ${money(payload.cash-total)}`,
+        ]);
+        clear();
+      } else await mutation.post(base(props) + "/sales", payload, "Sale posted.", clear);
+    } catch { setError("This sale could not be saved on the device. Keep the cart and retry."); }
+    finally { submitting.current = false; setBusy(false); }
+  }
+
+  return <>
+    {checkout?.offlineEnabled && shift && <Setup mode="sale" enrolled={enrolled} online={online} />}
+    {!online && enrolled.scope && <p className="notice">Using branch snapshot from {timestamp(enrolled.scope.capturedAt)}. Stock is checked when the sale syncs.</p>}
+    <RequestMessage error={data?.error || error || mutation.error} loading={online && !data} />
+    {checkout && !checkout.checkoutEnabled && <p className="notice">Cash checkout is awaiting clinic activation.</p>}
+    {checkout?.checkoutEnabled && !shift && <div className="toolbar"><button disabled={mutation.busy}
+      onClick={() => void mutation.save(base(props) + "/shifts","POST",undefined,"Cash shift opened.")}>Open cash shift</button></div>}
+    {shift && (checkout?.checkoutEnabled || !online) && <div className="checkout-layout">
+      <section className="panel">
+        <h2>Walk-in cash sale</h2>
+        <form className="toolbar" onSubmit={(event) => {
+          event.preventDefault();
+          const code = search.trim().toUpperCase();
+          const item = products.find((product) => code === product.sku.toUpperCase() || code === product.barcode?.toUpperCase());
+          if (!item) { setError("Choose a matching SKU or scan its barcode."); return; }
+          setError(""); setQuantity(item,(cart[item.id]?.quantity ?? 0)+1); setSearch("");
+        }}>
+          <label>Scan barcode or search<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+          <button className="secondary">Add exact code</button>
+        </form>
+        {matches.length === 0 && <p className="notice">No priced products match this branch search.</p>}
+        <div className="document-lines">{matches.slice(0, 80).map((item) => <article className="document-line record-header" key={item.id}>
+          <div><strong>{item.name}</strong><p>{item.sku} · {money(item.unitPrice ?? 0)} · {item.onHand-item.reserved} available in snapshot</p></div>
+          <button className="secondary" onClick={() => setQuantity(item,(cart[item.id]?.quantity ?? 0)+1)}>Add {item.sku}</button>
+        </article>)}</div>
+      </section>
+      <section className="panel cart-pane" aria-label="Cart">
+        <h2>Order review</h2>
+        {items.length === 0 && <p className="muted">The cart is empty.</p>}
+        {items.map(({product,quantity}) => <div className="document-line" key={product.id}><strong>{product.name}</strong>
+          <div className="actions"><label>Units · {product.sku}<input type="number" min={1} max={999999} value={quantity}
+            onChange={(event) => { const next = Number(event.target.value); if (Number.isInteger(next) && next > 0 && next <= 999999) setQuantity(product,next); }} />
+          </label><button className="secondary" onClick={() => setQuantity(product,0)}>Remove</button></div>
+        </div>)}
+        <p><strong>Total {money(total)}</strong></p>
+        {items.length > 0 && <form onSubmit={(event) => { event.preventDefault(); void pay(); }}>
+          <label>Cash received (PHP)<input {...moneyInput} value={cash} onChange={(event) => { setCash(event.target.value); props.setDirty(true); }} /></label>
+          <p>Change {money(Math.max(0,inCentavos(cash)-total))}</p>
+          <RequestMessage error={error || mutation.error} />
+          <div className="actions"><button disabled={busy || mutation.busy}>Confirm cash sale</button></div>
+        </form>}
+        {review && <button className="link" onClick={() => setReview(false)}>Close review</button>}
+      </section>
+      {items.length > 0 && <div className="phone-cart"><span>{items.reduce((n,item) => n+item.quantity,0)} units · {money(total)}</span>
+        <button onClick={() => {
+          setReview(true);
+          document.querySelector(".cart-pane")?.scrollIntoView({ block:"start" });
+          document.querySelector<HTMLInputElement>(".cart-pane form input")?.focus({ preventScroll:true });
+        }}>Review order</button></div>}
+    </div>}
+    {online && shift && <section className="panel editor"><h2>Close cash shift</h2>
+      {pending ? <p className="notice">Resolve this branch's pending sales before closing.</p> : <form onSubmit={(event) => {
+        event.preventDefault();
+        void mutation.post<{ id: string; expected: number; count: number; variance: number }>(base(props) + `/shifts/${shift.id}/close`,
+          { count: inCentavos(new FormData(event.currentTarget).get("cashCount")) },"Shift closed.",setLast);
+      }}><label>Counted cash (PHP)<input {...moneyInput} name="cashCount" /></label>
+        <div className="actions"><button disabled={mutation.busy}>Submit cash count</button></div></form>}
+    </section>}
+    {last && <p className="notice">Expected {money(last.expected)} · Counted {money(last.count)} · Variance {money(last.variance)}</p>}
+    {checkout?.sales.length ? <section className="panel"><h2>Recent posted sales</h2><ul>{checkout.sales.map((sale) =>
+      <li key={sale.id}>{timestamp(sale.createdAt)} · {money(sale.total)} · <button className="link" onClick={() => setPrintId(sale.id)}>Open sale summary</button></li>)}</ul></section> : null}
+    {printId && <section className="panel item-detail">
+      <RequestMessage loading={online && !printable} error={printable?.error} />
+      {printable?.data && <article className="prescription-slip">
+        <h2>Internal cash sale summary</h2><p>{printable.data.branch} · {printable.data.cashier}</p>
+        <p>{timestamp(printable.data.createdAt)} · {printable.data.id}</p>
+        <ul>{printable.data.lines.map((line) => <li key={line.sku}>{line.sku} · {line.name} · {line.quantity} × {money(line.unitPrice)}</li>)}</ul>
+        <p>Total {money(printable.data.total)} · Cash {money(printable.data.received)} · Change {money(printable.data.received-printable.data.total)}</p>
+      </article>}
+      <div className="actions"><button disabled={!printable?.data} onClick={() => window.print()}>Print sale summary</button>
+        <button className="secondary" onClick={() => setPrintId("")}>Close summary</button></div>
+    </section>}
+  </>;
+}
+
+function ReviewCount({ props, count }: { props: OperationView; count: CountReview }) {
+  const mutation = useSave(props);
+  const changed = count.revision !== count.baselineRevision || count.onHand !== count.baseline;
+  return <article className="panel record-card">
+    <h2>{count.sku} · {count.name}</h2><p>{count.actor} · {timestamp(count.observedAt)}</p>
+    <p>Counted {count.counted} · Cached {count.baseline} · Current {count.onHand} · Reserved {count.reserved}</p><p>{count.reason}</p>
+    {count.reviewedAt ? <p>Reviewed {timestamp(count.reviewedAt)} · Confirmed {count.reviewedQuantity}
+      {count.movementId && <button className="link movement-link" onClick={() => props.navigate("/ledger?" +
+        query({ branch: props.branchId, search: count.movementId! }))}>View movement</button>}</p> :
+      <form onSubmit={(event) => {
+        event.preventDefault();
+        const fields = new FormData(event.currentTarget);
+        void mutation.post(base(props) + `/counts/${count.id}/confirm`, { quantity: changed ? Number(fields.get("quantity")) : count.counted,
+          recounted: changed && fields.has("recount"), revision: count.revision, reason: fields.get("reason") }, "Stock count reviewed.");
+      }}>
+        {changed && <><p className="notice">Stock activity changed. Enter a fresh physical count.</p>
+          <label>Fresh count<input type="number" name="quantity" min="0" max="999999" required /></label>
+          <label className="check"><input type="checkbox" name="recount" required />I recounted this item</label></>}
+        <label>Review reason<input name="reason" required maxLength={240} /></label>
+        <RequestMessage error={mutation.error} />
+        <div className="actions"><button disabled={mutation.busy}>Confirm adjustment</button></div>
+      </form>}
+  </article>;
+}
+
+export function StockCounts(props: OperationView) {
+  const online = props.sync.connection === "online";
+  const enrolled = useEnrollment(props,"count");
+  const data = useData<CountReview[]>(online && props.branchId ? base(props) + "/counts" : null, props.token, props.revision);
+  const [id,setId] = useState("");
+  const [error,setError] = useState("");
+  const [busy,setBusy] = useState(false);
+  const saving = useRef(false);
+  const item = enrolled.scope?.products.find((product) => product.id === id);
+  if (!props.branchId) return <p className="notice">Select a stock branch to record physical counts.</p>;
+  return <>
+    <Setup enrolled={enrolled} online={online} mode="count" />
+    {enrolled.scope && <section className="panel editor"><h2>Record physical count</h2>
+      <form onChange={() => props.setDirty(true)} onSubmit={async (event) => {
+        event.preventDefault();
+        if (saving.current || !item || !enrolled.scope) return;
+        const form = event.currentTarget;
+        const fields = new FormData(form);
+        saving.current = true; setBusy(true); setError("");
+        try {
+          const quantity = Number(fields.get("quantity"));
+          const reason = String(fields.get("reason")).trim();
+          await enqueue(props,"count",`Physical count · ${item.sku}`,{
+            leaseId: enrolled.scope.id, deviceId: enrolled.scope.deviceId, productId:item.id, quantity, baseline:item.onHand,
+            revision:item.revision, at:new Date().toISOString(), reason,
+          },[`Counted ${quantity} · Cached on hand ${item.onHand}`,reason]);
+          form.reset(); setId("");
+        } catch { setError("The count is still a draft. Device storage could not save it."); }
+        finally { saving.current = false; setBusy(false); }
+      }}>
+        <div className="field-grid"><label>Product<select required value={id} onChange={(event) => setId(event.target.value)}>
+          <option value="">Choose product</option>{enrolled.scope.products.map((product) => <option key={product.id} value={product.id}>
+            {product.sku} · {product.name}</option>)}</select></label>
+          <label>Physical units<input name="quantity" type="number" min={0} max={999999} required /></label>
+          <label className="full">Reason<input name="reason" maxLength={240} required /></label></div>
+        {item && <p>Cached on hand {item.onHand} · Reserved {item.reserved} · {timestamp(enrolled.scope.capturedAt)}</p>}
+        <p className="muted">The count will enter review. Stock changes after an authorized adjustment.</p>
+        <RequestMessage error={error} /><div className="actions"><button disabled={busy || !item}>Save count on device</button></div>
+      </form></section>}
+    {online && <section><h2>Branch count review</h2><RequestMessage error={data?.error} loading={!data} />
+      {data?.data?.length === 0 && <p className="notice">No synced counts in this branch.</p>}
+      <div className="document-lines">{data?.data?.map((count) => <ReviewCount key={count.id+count.revision} count={count} props={props} />)}</div>
+    </section>}
+  </>;
+}
+
+function outcome(item: Intent) {
+  if (item.status === "staged") return "Needs review · At branch";
+  if (item.status === "review") return "Needs review";
+  if (item.status === "synced") return "Synced";
+  if (item.status === "resolved") return "Resolved";
+  return "Pending sync";
+}
+export function SyncQueue(props: OperationView) {
+  const list = props.sync.entries.filter((item) => !props.branchId || props.branchId === item.branchId);
+  const [error, setError] = useState("");
+  return <>
+    <div className="toolbar"><button className="secondary" onClick={props.sync.retry}>Check connection and retry pending</button></div>
+    <RequestMessage error={error || props.sync.error} />
+    {!list.length && <p className="notice">No saved operations for this account and branch scope.</p>}
+    <div className="cards">{list.map((item) => <article className="panel record-card" key={item.key}>
+      <h2>{item.label}</h2><p>{props.session.branches.find((branch) => branch.id === item.branchId)?.name ?? "Original branch access unavailable"} · {timestamp(item.createdAt)}</p>
+      <p><strong>{outcome(item)}</strong></p><p className="muted">Local reference {item.key}</p>
+      {item.details?.length ? <details><summary>Original details</summary><ul>
+        {item.details.map((detail,index) => <li key={index}>{detail}</li>)}
+      </ul></details> : null}
+      {item.attemptedAt && <p>Last attempt {timestamp(item.attemptedAt)}</p>}
+      {item.resultId && <p>Server reference {item.resultId}</p>}{item.message && item.status === "review" && <p role="alert">{item.message}</p>}
+      {item.status === "review" && <button className="secondary" onClick={() => void updateIntent(item.key,
+        { status:"pending",message:undefined },["review"]).then(props.sync.retry).catch(() => setError("Unable to save the retry on this device."))}>Retry original</button>}
+      {item.status === "review" && props.sync.connection === "online" && <details className="document-action"><summary>Record resolution</summary>
+        <form onSubmit={async (event) => {
+          event.preventDefault();
+          const fields = new FormData(event.currentTarget);
+          setError("");
+          try {
+            await api(`/operations/${item.branchId}/resolutions/${item.key}`, props.token, write("PUT", {
+              capability:item.mode, reason:fields.get("reason"), reference:fields.get("reference"),
+            }));
+            await updateIntent(item.key,{ status:"resolved",message:String(fields.get("reason")) },["review"]);
+            props.sync.retry();
+          } catch (problem) { setError(problem instanceof Error ? problem.message : "Resolution did not save."); }
+        }}>
+          <label>Resolution reason<input name="reason" required maxLength={240} /></label>
+          <label>Reference (optional)<input name="reference" maxLength={100} /></label>
+          <div className="actions"><button>Save resolution</button></div>
+        </form>
+      </details>}
+      {item.status === "resolved" && item.message && <p>{item.message}</p>}
+      {item.status === "staged" && props.session.branches.some((branch) => branch.id === item.branchId) &&
+        <button className="link" onClick={() => props.navigate("/stock-counts?" + query({branch:item.branchId}))}>Open branch review</button>}
+    </article>)}</div>
+  </>;
+}
