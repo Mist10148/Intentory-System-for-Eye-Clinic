@@ -34,6 +34,16 @@ Parameters:
   CognitoClientId:
     Type: String
     Description: Public browser app client ID for the staff user pool
+  WalkInCashEnabled:
+    Type: String
+    Default: "false"
+    AllowedValues: ["false", "true"]
+    Description: Enable cash checkout after clinic approval
+  OfflineOperationsEnabled:
+    Type: String
+    Default: "false"
+    AllowedValues: ["false", "true"]
+    Description: Enable device enrollment and offline replay after the pilot decision
   DesiredCount:
     Type: Number
     Default: 0
@@ -61,6 +71,8 @@ Resources:
             - { Name: AUTH_MODE, Value: cognito }
             - { Name: COGNITO_USER_POOL_ID, Value: !Ref CognitoUserPoolId }
             - { Name: COGNITO_CLIENT_ID, Value: !Ref CognitoClientId }
+            - { Name: WALK_IN_CASH_ENABLED, Value: !Ref WalkInCashEnabled }
+            - { Name: OFFLINE_OPERATIONS_ENABLED, Value: !Ref OfflineOperationsEnabled }
           Secrets:
             - { Name: DATABASE_URL, ValueFrom: !Ref RuntimeDatabaseSecretArn }
           PortMappings:

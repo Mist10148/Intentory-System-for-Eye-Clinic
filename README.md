@@ -4,7 +4,7 @@ A mobile-friendly mini-ERP for multi-branch optometry clinics, with the first re
 
 ## Current status
 
-The React and TypeScript app includes branch inventory, purchasing and transfers, shared patient records, checkups, prescription handoffs and appointments. Start with the [Phase 3 walkthrough](docs/PHASE-3.md), [local setup](docs/PHASE-0.md#p04--verify-locally), or the [AWS runbook](infra/aws/README.md). The [implementation plan](docs/PHASES.md) tracks the live pilot and later workflows.
+The React and TypeScript app includes branch inventory, purchasing and transfers, shared patient records, checkups, prescription handoffs and appointments. The [mobile layouts](docs/MOBILE-TABLET.md) and [offline walkthrough](docs/OFFLINE-SYNC.md#local-walkthrough) cover responsive navigation, pilot walk-in cash checkout and stock count review. See the [local setup](docs/PHASE-0.md#p04--verify-locally), [AWS runbook](infra/aws/README.md) and [implementation plan](docs/PHASES.md) for deployment and release tasks.
 
 ## Start here
 
@@ -16,6 +16,8 @@ The React and TypeScript app includes branch inventory, purchasing and transfers
 | [Staff records](docs/STAFF-RECORDS.md) | Review owner access, staff data, alerts and the payroll scope boundary. |
 | [Additional V1 operations](docs/V1-OPERATIONS.md) | Review the nine required additions, including offline checkout and booking. |
 | [UX and UI specification](docs/UX-UI.md) | Design navigation, screens, mobile interactions and accessible states. |
+| [Mobile and tablet plan](docs/MOBILE-TABLET.md) | Review current layout gaps, phone and tablet views, and device verification. |
+| [Offline checkout, stock counts and sync plan](docs/OFFLINE-SYNC.md) | Review device storage, reconnect replay, and multi-user and multi-branch reconciliation. |
 | [Technical design](docs/ARCHITECTURE.md) | Implement branch scope, stock posting, clinical handoff and durable transactions. |
 | [Iloilo launch requirements](docs/ILOILO.md) | Validate patient privacy, clinical practice and the clinic’s external finance procedures. |
 | [Implementation phases](docs/PHASES.md) | Pick the next dependency-ready task and see how to verify it. |

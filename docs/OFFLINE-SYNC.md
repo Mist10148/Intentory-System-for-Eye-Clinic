@@ -1,0 +1,48 @@
+# Offline checkout, stock counts and multi-branch sync plan
+
+## Scope and dependency
+
+Phase 6 will let an enrolled counter save a supported sale on the device during an outage and sync automatically when the app can reach the API again. Phase 4 supplies sales, stock and tender posting, and shift close. AWS remains the hosted deployment target. PostgreSQL behind the API remains the authoritative ledger.
+
+The first offline release covers checkout under [V1-01](V1-OPERATIONS.md#offline-posting-design) and physical stock counts under [INV-03](PRD.md#requirements). The Phase 3 manifest and browser-session retry keys provide the current baseline. Durable offline capture, an offline app shell, and reconnect replay are planned.
+
+## Device storage and reconnect
+
+1. **Prepare while connected.** Enroll the device for the assigned branch and bind the offline session to the signed-in staff member, role, branch and device. Tie checkout to its shift. Cache the versioned app shell and the approved branch catalog and stock fields needed for checkout and counts. Define grant expiry, shared-device sign-out and retention with the clinic.
+2. **Capture locally.** Use IndexedDB transactions for the outbound queue, with a versioned record format and an opaque operation ID per confirmed sale. Store original branch, device, cashier and shift IDs, a client timestamp, selected item quantities and confirmed price and tender summary. Minimize patient data and exclude charts, attachments, staff files, login secrets and payment credentials. Show **Pending sync** only after the local transaction succeeds. If storage fails, keep the draft visible and explain that it has yet to be saved. [IndexedDB](https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API)
+3. **Replay automatically.** An open or reopened app checks API reachability and resumes with valid authorization. Trigger on startup, reconnect and return to foreground. Retry transient failures with bounded backoff and jitter, coordinate replay across tabs, and provide a manual retry. Background Sync can supplement this flow where supported. A closed app on a browser without that support resumes when reopened. [Background Synchronization API](https://developer.mozilla.org/en-US/docs/Web/API/Background_Synchronization_API)
+4. **Commit and confirm.** Send the original operation ID and scope on every retry. The server checks staff and device grants, shift policy, stock, reservations, prices and approved tender evidence. Store the resulting sale, stock and payment events and the replay outcome atomically in PostgreSQL. An identical replay recovers the committed result. Reused keys with changed data return a conflict. A missing response stays pending while the client checks the result and retries safely.
+5. **Reconcile.** Show **Online** and **Offline** for connectivity, and **Pending sync**, **Synced** and **Needs review** for sale outcomes. Show branch, original cashier, pending reference, last attempt and actionable reason where authorized. Keep the original intent and a linked, attributed resolution. Show pending totals separately at shift close. Use the clinic's approved outage tender process and external invoicing and BIR procedures.
+
+## Physical stock counts
+
+1. **Capture the observation.** An authorized stock user on an enrolled device selects a branch SKU and records the physical quantity, including zero, and a reason. Store the original staff, branch and device IDs, a client observation time, and the last server-provided on-hand balance and position version. Show the snapshot's age while offline. Saving the draft leaves available and reserved stock unchanged.
+2. **Upload on reconnect.** With fresh staff and device authorization, replay the original count key and stage one server review record. Keep the count, its baseline and timestamps intact. Retries return the existing review record. Mark the count **Needs review** and show that its observation reached the server. Filing a review record leaves the stock ledger unchanged.
+3. **Review and post.** Show counted quantity, cached and current on-hand counts, reservations and intervening activity. Using a server-issued position version lets the reviewer see activity even when the net balance is unchanged. If sales, transfers, adjustments or reservations changed the position, require a fresh count and preserve a link to the original observation. An authorized reviewer explicitly confirms the adjustment through the existing inventory posting rules. Recheck the position under lock, respect reservations, and use a separate idempotent posting key linked to the review record. A matching count can close the review without a movement.
+
+For example, a tablet last saw 10 frames and recorded a physical count of 9 while disconnected. Another device posts two sales before the count syncs. The reviewer sees the original count of 9, its baseline of 10 and the current on-hand count of 8. The app asks for a fresh count before the reviewer can post an adjustment.
+
+## Concurrent sync
+
+Queues are isolated by registered device, original staff member and branch. A different sign-in or branch switch leaves another person's queue private and its original scope intact. Serialize dependent actions within a queue. Let independent devices and branches replay concurrently with bounded client and server work. Recheck shared stock and shift state inside the transaction, under the same locks used by online posting. Show **Synced** for sales only after the API confirms the ledger outcome. For counts, keep server receipt of the draft and posting of any adjustment visible as separate events.
+
+| Scenario | Required result |
+| --- | --- |
+| Two cashiers at one branch sell its last available unit while disconnected. | One sale posts when replayed. The other is preserved for review with its tender evidence. Availability stays nonnegative. |
+| Iloilo City and Pavia both sell the same SKU on separate devices. | Each result posts against its own branch's balance and shift. Role-based review shows only permitted records. |
+| Several tabs retry after the API commits but the response is lost. | One sale, one set of stock movements and one payment result exist. Identical retries obtain the same result. |
+| A grant expires or the shift closes before replay. | The original intent remains recoverable. The server applies the approved authorization and shift reconciliation rules before posting. |
+| A cashier signs out, switches branches or loses device access with pending records. | Another cashier cannot read or submit those sales. The original cashier or explicitly authorized reconciliation staff can recover them under clinic policy. |
+| Storage is full, internet returns in bursts, or the app is upgraded with pending sales. | A failed local save is explicit. Pending records that were durably committed survive reload and upgrade, and replay resumes without duplicate ledger effects. |
+| Two staff count the same SKU while offline, or a sale posts during the count. | Preserve each observation and show intervening movement. Recheck the position and any required recount before confirmation. A retry creates one review record and can post at most one adjustment for that record. |
+
+Run these cases with synthetic data across at least two branches, three signed-in cashiers, stock staff and two devices. Include an online sale competing against a replay, a second tab, lost acknowledgements, browser restart, airplane mode, captive portal or API outage, and stock and payment reconciliation against the ledger. Use real pilot phones and tablets for the final verification. See [Phase 6 tasks](PHASES.md#phase-6--offline-sales).
+
+## Local walkthrough
+
+1. Follow the [Phase 0 setup](PHASE-0.md#p04--verify-locally), apply migrations and seed. Start the demo API. Run `npm run build` and `npm exec -- vite preview` so the browser loads the production service worker. Development source reloads use the Vite dev server.
+2. Sign in as **Demo Cashier**, open a cash shift, and select **Prepare device** in Checkout. The synthetic catalog includes branch checkout prices. Disconnect, reload the same authenticated tab, capture a walk-in cash sale and open **Sync queue**. Reconnect and wait for **Synced**. Open the posted sale summary, then close the shift and reconcile the expected cash.
+3. Sign in as **Demo Stock Clerk**, open **Stock counts** at an assigned branch, and prepare the device. Disconnect, submit the count, and reconnect. The draft arrives in the branch review list. Confirm it after verifying the current stock. Repeat with an intervening movement and verify that review requires a recount.
+4. Run `npm run check:offline` on the freshly seeded synthetic database. It runs the existing regression and restore checks plus concurrent offline API acceptance cases.
+
+The implemented checkout supports ready-stock walk-in cash during the pilot. Sales with a patient or prescription, deposits, other tenders, and advanced shift workflows have their own Phase 4 tasks. Browser restart offline access requires a prepared shell, an unexpired device grant, and the original tab session. A fresh sign-in requires connectivity. With the app open, eligible uploads resume automatically. Automatic background execution while the app is closed and physical pilot-device acceptance remain release work.

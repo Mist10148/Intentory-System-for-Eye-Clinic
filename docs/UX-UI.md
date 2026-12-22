@@ -2,6 +2,8 @@
 
 The main interface combines the optical demo's navy controls, mint and teal accents, fast counter workflows and clinical layouts with the branch operations demo's forms, stock tables, status histories and detail views. See the [prototype coverage matrix](TRACEABILITY.md) and [product requirements](PRD.md).
 
+See the [mobile and tablet plan](MOBILE-TABLET.md) for the current layout gaps, device-specific views, accessibility and performance checks.
+
 ## App shell
 
 - Desktop uses a persistent sidebar, page header, branch selector and one prominent page action where needed. Use a visible role or account menu, notification bell and New sale shortcut for permitted staff.

@@ -17,6 +17,8 @@ Source: Additional Features.pdf, pages 3–4. The nine additions required in V1 
 
 ## Offline posting design
 
+See the [offline checkout and multi-branch sync plan](OFFLINE-SYNC.md) for the build sequence, storage, reconnect behavior and concurrent acceptance cases.
+
 Use browser storage scoped to a registered counter and authenticated branch. Persist a minimal sale intent with a stable key and the exact line, price and tender snapshot the operator confirmed. Minimize local patient context, keep clinical and staff records out of the queue, and confirm device access and local retention with the clinic. Display **Online**, **Offline**, **Pending sync**, **Synced**, and **Needs review** as applicable. Keep pending state across reloads and avoid exposing local information in a shared session.
 
 Allocate a device-generated reference for the queued sale. On reconnect, replay requests per counter against the server using the same idempotency key. Apply normal permissions and stock/tender checks before posting. For conflicting stock, changed eligibility, an uncertain payment, or an expired grant, keep the sale visible for authorized reconciliation with its original intent intact. Record the resolution and link the resulting sale or adjustment. Never present a queued or conflicted sale as a confirmed server post.

@@ -81,7 +81,8 @@ Distinguish input errors, denied access, missing records and concurrency conflic
 - Store the programmed period and target per branch/cashier and derive commissions from attributed sales with a versioned approved rule. Use discrete records for loyalty points or referral discounts so returns can be reconciled. Every visible staff metric remains scoped by role.
 - Store lab/supplier, expected date, time at lab, remakes and warranty events against the job. Send daily owner summaries and instant owner alerts for cash difference, late job and low-stock events with recoverable delivery status and duplicate suppression.
 - Public booking submits requests to a slot-capacity check and creates the calendar record atomically. Show public scheduling information and keep calendar patient data behind staff access.
-- Offline V1 posting uses the durable local queue, replay states and reconciliation procedure specified in [V1 operations](V1-OPERATIONS.md#offline-posting-design). On uncertain outcome, recover the server command result before resubmitting with the same reference.
+- The [offline sync plan](OFFLINE-SYNC.md) stores confirmed sale intents in a durable local queue scoped by cashier, registered device and branch. Replay uses the original command key and the same authorization and transaction rules as online checkout. On uncertain outcome, recover the committed server result with the same reference. Concurrent queues reconcile against the shared PostgreSQL ledger.
+- The same queue transports [offline count observations](OFFLINE-SYNC.md#physical-stock-counts) under an authorized stock role. Replay creates an attributed review record. A separate idempotent confirmation rechecks the position version and reservations under lock before posting a linked adjustment.
 
 ## Reporting, recovery and pilot choices
 

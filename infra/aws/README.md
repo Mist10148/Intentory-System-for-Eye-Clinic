@@ -46,14 +46,22 @@ These files prepare the Phase 0 deployment. Cloud provisioning and account appro
    GRANT UPDATE (status, version, visit_date) ON ops.encounters TO optical_runtime;
    GRANT UPDATE (status) ON ops.recalls TO optical_runtime;
    GRANT UPDATE (capacity) ON ops.appointment_slots TO optical_runtime;
+   GRANT SELECT, INSERT ON ops.checkout_prices, ops.counter_shifts,
+     ops.offline_leases, ops.retail_sales, ops.retail_sale_lines, ops.retail_cash_payments,
+     ops.offline_counts, ops.count_reviews, ops.offline_commands, ops.offline_resolutions TO optical_runtime;
+   GRANT UPDATE (unit_price) ON ops.checkout_prices TO optical_runtime;
+   GRANT UPDATE (closed_at, cash_count, expected_cash) ON ops.counter_shifts TO optical_runtime;
+   GRANT UPDATE (revoked_at) ON ops.offline_leases TO optical_runtime;
    ```
 
    Keep ownership and schema modification with the migration role. Adjust default connectivity grants to the clinic's approved least-privilege model.
 6. Update the API stack desired count to one. Confirm the ECS task reaches steady state and the load balancer reports the ready route as healthy. Set the API hostname DNS to the load balancer and verify external HTTPS. The live and ready endpoints expose service status only.
-7. Use [amplify.yml](../../amplify.yml) at the repository root. Set `VITE_API_ORIGIN` to the exact HTTPS API origin without a trailing slash. Set `VITE_COGNITO_ISSUER` to the Cognito user pool issuer, `VITE_COGNITO_CLIENT_ID` to the same public app client ID, and `VITE_COGNITO_LOGIN_DOMAIN` to the Cognito managed-login origin for hosted sign-out. Use SPA rewrites for `/branches`, `/inventory`, `/ledger`, `/purchasing`, `/transfers`, `/patients`, `/handoffs`, `/appointments`, `/clinical-admin` and `/booking`. Keep manifests, icons and bundled assets served directly. Verify sign-in, sign-out, grant enforcement and public booking privacy on the deployed Amplify origin before accepting real records.
+7. Use [amplify.yml](../../amplify.yml) at the repository root. Set `VITE_API_ORIGIN` to the exact HTTPS API origin without a trailing slash. Set `VITE_COGNITO_ISSUER` to the Cognito user pool issuer, `VITE_COGNITO_CLIENT_ID` to the same public app client ID, and `VITE_COGNITO_LOGIN_DOMAIN` to the Cognito managed-login origin for hosted sign-out. Use SPA rewrites for the existing staff and public routes plus `/checkout`, `/stock-counts`, `/sync` and `/prices`. Serve `/offline-worker.js`, the manifest, icons and bundled assets directly. Verify sign-in, sign-out, grant enforcement and public booking privacy on the deployed Amplify origin before accepting real records.
 8. Record the image digest and commit deployed, log group, RDS backup configuration, cost alarms, API health evidence, and recovery contacts. Roll forward with a migration reviewed for backward compatibility. Roll back the API by restoring the previous image digest only if database compatibility still holds. Use a separate instance for RDS restore rehearsal.
 
 An authorized database operator can give a clinician who also owns the clinic an explicit optometrist membership. The owner flag alone only grants clinic administration. Set verified issuer licenses under **Clinical settings**. Restrict raw clinical document access to the application runtime and its authorized routes, and verify that private backups restore both document metadata and bytes. Confirm production retention, file review, recall provider, and public booking abuse controls with clinic operations before launch.
+
+After the clinic approves its outage and cash procedures, set `WalkInCashEnabled` and `OfflineOperationsEnabled` on the API stack for the pilot. Both default to false. Use managed device profiles for shared tablets, configure branch prices and staff roles, and run [the offline walkthrough](../../docs/OFFLINE-SYNC.md#local-walkthrough) against the approved HTTPS pilot before enrolling production devices.
 
 ## AWS references
 
