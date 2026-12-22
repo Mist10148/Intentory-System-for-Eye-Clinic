@@ -60,5 +60,5 @@ export function query(params: Record<string, string>) {
 export const stockRoles = ["stock", "counter", "dispensing"];
 export const categoryNames = ["Frames", "Lenses", "Contacts", "Solutions", "Accessories"];
 export const roleNames: Record<string, string> = {
-  owner: "Owner", stock: "Stock staff", counter: "Counter staff", optometrist: "Optometrist", dispensing: "Dispensing staff",
+  owner: "Owner", stock: "Stock staff", counter: "Counter staff", optometrist: "Optometrist", dispensing: "Dispensing staff", manager: "Branch manager",
 };

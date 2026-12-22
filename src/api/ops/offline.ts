@@ -14,7 +14,7 @@ type SaleLine = Price & { quantity: number };
 type Sale = { requestKey: string; shiftId: string; cash: number; lines: SaleLine[]; leaseId: string | null; deviceId: string | null };
 type Count = { requestKey: string; leaseId: string; deviceId: string; productId: string; quantity: number; baseline: number; revision: string; at: string; reason: string };
 type Review = { requestKey: string; quantity: number; revision: string; recounted: boolean; reason: string };
-const money = { type: "integer", minimum: 0, maximum: 999999999999 };
+export const money = { type: "integer", minimum: 0, maximum: 999999999999 };
 const unitPrice = { type: "integer", minimum: 1, maximum: 9999999999 };
 const revision = { type: "string", pattern: "^(0|[1-9][0-9]{0,17})$" };
 const reason = text(240, 1);
@@ -32,7 +32,7 @@ async function counterBranch(db: PoolClient, actor: Actor, branchId: string) {
   if (!branch.rowCount) throw new OperationError(409, "This branch is unavailable.");
 }
 
-async function replay<T>(db: PoolClient, actor: Actor, requestKey: string, payload: object, work: () => Promise<T>) {
+export async function replay<T>(db: PoolClient, actor: Actor, requestKey: string, payload: object, work: () => Promise<T>, trace?: () => void) {
   await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,67113))", [actor.id + requestKey.toLowerCase()]);
   const encoded = JSON.stringify(payload);
   const { rows } = await db.query<{ matches: boolean; result: T }>(
@@ -41,6 +41,7 @@ async function replay<T>(db: PoolClient, actor: Actor, requestKey: string, paylo
   );
   if (rows[0]) {
     if (!rows[0].matches) throw new OperationError(409, "This reference belongs to a different submission.");
+    trace?.();
     return rows[0].result;
   }
   const resolved = await db.query("SELECT 1 FROM ops.offline_resolutions WHERE staff_id=$1 AND operation_id=$2",
@@ -149,14 +150,22 @@ export function registerOffline(app: FastifyInstance, pool: Pool, currentActor: 
       });
     });
 
-  app.post<{ Params: Branch }>("/api/operations/:branchId/shifts", { schema: branchParams }, async (request) => {
+  app.post<{ Params: Branch; Body?: { openingCash: number; requestKey: string } }>("/api/operations/:branchId/shifts", {
+    schema: { ...branchParams, body: { anyOf: [{ type: "null" }, body({ openingCash: money, requestKey: uuid }).body] } },
+  }, async (request) => {
     const actor = await currentActor(request);
     const { branchId } = request.params;
     return inTransaction(pool, async (db) => {
       await access(db, actor, branchId, "sale");
-      const { rows } = await db.query(`INSERT INTO ops.counter_shifts (branch_id,cashier_id) VALUES ($1,$2)
-        ON CONFLICT (branch_id,cashier_id) WHERE closed_at IS NULL DO NOTHING RETURNING id,opened_at AS "openedAt"`, [branchId, actor.id]);
-      return rows[0] ?? currentShift(db, actor, branchId);
+      async function open() {
+        const { rows } = await db.query(`INSERT INTO ops.counter_shifts (branch_id,cashier_id,opening_cash) VALUES ($1,$2,$3)
+          ON CONFLICT (branch_id,cashier_id) WHERE closed_at IS NULL DO NOTHING RETURNING id,opened_at AS "openedAt"`,
+          [branchId, actor.id, request.body?.openingCash ?? 0]);
+        return rows[0] ?? currentShift(db, actor, branchId);
+      }
+      return request.body
+        ? replay(db, actor, request.body.requestKey, { action: "shift-open", branchId, openingCash: request.body.openingCash }, open)
+        : open();
     });
   });
   app.post<{ Params: ClinicalParams; Body: { count: number; requestKey: string } }>("/api/operations/:branchId/shifts/:id/close",
@@ -166,17 +175,24 @@ export function registerOffline(app: FastifyInstance, pool: Pool, currentActor: 
       return inTransaction(pool, async (db) => {
         await access(db, actor, branchId, "sale");
         return replay(db, actor, request.body.requestKey, { action: "close", branchId, id, count: request.body.count }, async () => {
-          const shift = await db.query(`SELECT id FROM ops.counter_shifts WHERE id=$1 AND branch_id=$2 AND cashier_id=$3
+          const shift = await db.query<{ opening: number }>(`SELECT opening_cash::float8 AS opening FROM ops.counter_shifts WHERE id=$1 AND branch_id=$2 AND cashier_id=$3
             AND closed_at IS NULL FOR UPDATE`, [id, branchId, actor.id]);
           if (!shift.rowCount) throw new OperationError(409, "This shift is closed or unavailable.");
-          const totals = await db.query<{ expected: number }>(
-            `SELECT COALESCE(sum(p.amount),0)::float8 AS expected FROM ops.retail_cash_payments p
-             JOIN ops.retail_sales s ON s.id=p.sale_id WHERE s.shift_id=$1`, [id]);
-          const expected = totals.rows[0]!.expected;
+          const { rows: tenders } = await db.query<{ tender: string; received: number; refunded: number }>(
+            `SELECT tender,COALESCE(sum(amount) FILTER (WHERE amount>0),0)::float8 AS received,
+              COALESCE(-sum(amount) FILTER (WHERE amount<0),0)::float8 AS refunded
+             FROM ops.counter_posted_payments WHERE shift_id=$1 GROUP BY tender ORDER BY tender`, [id]);
+          const { rows: [sales] } = await db.query<{ count: number }>(
+            `SELECT ((SELECT count(*) FROM ops.counter_sales WHERE shift_id=$1)+
+              (SELECT count(*) FROM ops.retail_sales WHERE shift_id=$1))::int AS count`, [id]);
+          const openingCash = shift.rows[0]!.opening;
+          const cash = tenders.find((item) => item.tender === "cash");
+          const expected = openingCash + (cash?.received ?? 0) - (cash?.refunded ?? 0);
           const count = request.body.count;
-          await db.query("UPDATE ops.counter_shifts SET closed_at=now(),cash_count=$2,expected_cash=$3 WHERE id=$1",
-            [id, count, expected]);
-          return { id, expected, count, variance: count - expected };
+          const summary = { openingCash, saleCount: sales!.count, tenders };
+          await db.query("UPDATE ops.counter_shifts SET closed_at=clock_timestamp(),cash_count=$2,expected_cash=$3,close_summary=$4 WHERE id=$1",
+            [id, count, expected, JSON.stringify(summary)]);
+          return { id, expected, count, variance: count - expected, ...summary };
         });
       });
     });

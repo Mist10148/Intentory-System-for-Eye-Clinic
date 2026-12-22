@@ -10,9 +10,17 @@ import { registerEncounters } from "./ops/encounters.ts";
 import { registerClinicalOutput } from "./ops/clinical-output.ts";
 import { registerAppointments } from "./ops/appointments.ts";
 import { registerOffline } from "./ops/offline.ts";
+import { registerCounterSales } from "./ops/counter-sales.ts";
+import { registerOpticalJobs } from "./ops/optical-jobs.ts";
 
 export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { mode: "disabled" }) {
-  const app = Fastify({ logger: true });
+  const app = Fastify({ logger: true, disableRequestLogging: true });
+  app.addHook("onResponse", async (request, reply) => {
+    const route = request.routeOptions.url;
+    if (route?.startsWith("/api/counter/") || route?.startsWith("/api/operations/")) {
+      request.log.info({ route, method: request.method, status: reply.statusCode, durationMs: reply.elapsedTime }, "Operations request");
+    }
+  });
   app.addHook("onRequest", async (_request, reply) => {
     reply.header("Cache-Control", "no-store");
   });
@@ -64,7 +72,8 @@ export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { 
           AND COALESCE(has_table_privilege(to_regclass('ops.transfers'), 'SELECT'), false)
           AND COALESCE(has_table_privilege(to_regclass('ops.patients'), 'SELECT'), false)
           AND COALESCE(has_table_privilege(to_regclass('ops.appointment_slots'), 'SELECT'), false)
-          AND COALESCE(has_table_privilege(to_regclass('ops.offline_commands'), 'SELECT'), false) AS ready`,
+          AND COALESCE(has_table_privilege(to_regclass('ops.offline_commands'), 'SELECT'), false)
+          AND COALESCE(has_table_privilege(to_regclass('ops.counter_sales'), 'SELECT'), false) AS ready`,
       );
       if (rows[0]?.ready) return { status: "ready" };
       app.log.warn("Database migration or runtime access is missing.");
@@ -85,6 +94,8 @@ export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { 
   registerClinicalOutput(app, pool, currentActor, identity);
   registerAppointments(app, pool, currentActor);
   registerOffline(app, pool, currentActor, identity.mode === "demo");
+  registerCounterSales(app, pool, currentActor, identity.mode === "demo");
+  registerOpticalJobs(app, pool, currentActor, identity.mode === "demo");
 
   return app;
 }
