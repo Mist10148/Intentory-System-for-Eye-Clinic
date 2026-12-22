@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
-import { extname, resolve, sep } from "node:path";
-import { chromium, type Page } from "playwright";
+import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, extname, join, resolve, sep } from "node:path";
+import { chromium, type BrowserContext, type Page } from "playwright";
 import pg from "pg";
 import { buildApp } from "../src/api/app.ts";
 
@@ -16,6 +17,16 @@ const assets = resolve("dist/web");
 async function signIn(page: Page, name: string) {
   await page.getByRole("button", { name, exact: true }).click();
   await page.getByRole("button", { name: "Sign out" }).waitFor();
+}
+
+async function prepareSale(page: Page) {
+  const open = page.getByRole("button", { name: "Open cash shift", exact: true });
+  const prepare = page.getByRole("button", { name: "Prepare device", exact: true });
+  await open.or(prepare).waitFor();
+  if (await open.isVisible()) await open.click();
+  await prepare.click();
+  await page.getByText(/Device access until/).waitFor();
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
 }
 
 export async function verifyOfflineBrowser(connectionString: string) {
@@ -108,13 +119,7 @@ export async function verifyOfflineBrowser(connectionString: string) {
           const page = await context.newPage();
           await page.goto(origin + "/checkout" + scope);
           await signIn(page, "Demo Cashier");
-          const open = page.getByRole("button", { name: "Open cash shift", exact: true });
-          const prepare = page.getByRole("button", { name: "Prepare device", exact: true });
-          await open.or(prepare).waitFor();
-          if (await open.isVisible()) await open.click();
-          await prepare.click();
-          await page.getByText(/Device access until/).waitFor();
-          await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+          await prepareSale(page);
           const secondTab = width === 1280 ? await context.newPage() : undefined;
           if (secondTab) {
             await secondTab.goto(origin + "/sync" + scope);
@@ -325,6 +330,48 @@ export async function verifyOfflineBrowser(connectionString: string) {
         assert.deepEqual(review, { reviewed_quantity: 7, quantity_delta: -1 });
         console.log("Offline counts staged once across tabs, linked to their review, and reflected the confirmed recount in the queue.");
       } finally { await stock.close(); }
+
+      const temp = await realpath(tmpdir());
+      const profile = await mkdtemp(join(temp, "optical-offline-browser-"));
+      const options = { headless: true, executablePath, viewport: { width: 390, height: 900 } };
+      let device: BrowserContext | undefined;
+      try {
+        device = await chromium.launchPersistentContext(profile, options);
+        const page = device.pages()[0]!;
+        await page.goto(origin + "/checkout" + scope);
+        await signIn(page, "Demo Cashier");
+        await prepareSale(page);
+        const originalDevice = await page.evaluate(() => localStorage.getItem("optical.device"));
+        assert(originalDevice);
+        await device.setOffline(true);
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await page.getByRole("button", { name: "Add " + sku, exact: true }).click();
+        await page.getByLabel("Cash received (PHP)").fill("200");
+        await page.getByRole("button", { name: "Confirm cash sale" }).click();
+        await page.getByText("Saved on this device · Pending sync.", { exact: true }).waitFor();
+        await page.goto(origin + "/sync" + scope);
+        const card = page.locator("article").filter({ hasText: "Pending sync" });
+        const key = (await card.getByText(/Local reference/).innerText()).split(" ").at(-1);
+        assert(key);
+        await device.close();
+
+        device = await chromium.launchPersistentContext(profile, options);
+        const reopened = await device.newPage();
+        await reopened.goto(origin + "/sync" + scope);
+        await signIn(reopened, "Demo Cashier");
+        assert.equal(await reopened.evaluate(() => localStorage.getItem("optical.device")), originalDevice);
+        const original = reopened.locator("article").filter({ hasText: key });
+        await original.getByText("Synced", { exact: true }).waitFor();
+        const { rows: [receipt] } = await db.query(`SELECT p.amount::int FROM ops.offline_commands c
+          JOIN ops.retail_cash_payments p ON p.sale_id=(c.result->>'id')::uuid WHERE c.request_key=$1`, [key]);
+        assert.equal(receipt.amount, 12345);
+        console.log("A browser restart preserved the same device and pending sale, which posted after fresh sign-in.");
+      } finally {
+        await device?.close();
+        const target = await realpath(profile);
+        assert.equal(dirname(target), temp);
+        await rm(target, { recursive: true, maxRetries: 3, retryDelay: 80 });
+      }
     } finally { await browser.close(); }
   } finally {
     server.closeAllConnections();
