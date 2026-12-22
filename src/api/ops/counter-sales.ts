@@ -265,15 +265,9 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
            AND ($4::date IS NULL OR (created_at AT TIME ZONE 'Asia/Manila')::date <= $4)
          ORDER BY created_at DESC,id LIMIT 150`, args);
       const { rows: [totals] } = await db.query(
-        `WITH sale_events AS (
-           SELECT cashier_id,created_at,total AS amount,true AS original FROM ops.counter_sales WHERE branch_id=$1
-           UNION ALL SELECT cashier_id,created_at,total,true FROM ops.retail_sales WHERE branch_id=$1
-           UNION ALL SELECT s.cashier_id,c.created_at,c.amount,false FROM ops.counter_sale_corrections c
-             JOIN ops.counter_sales s ON s.id=c.sale_id WHERE s.branch_id=$1
-           UNION ALL SELECT s.cashier_id,c.created_at,c.amount,false FROM ops.counter_sale_corrections c
-             JOIN ops.retail_sales s ON s.id=c.legacy_sale_id WHERE s.branch_id=$1
-         ) SELECT coalesce(sum(amount),0)::float8 AS net,count(*) FILTER (WHERE original)::int AS count FROM sale_events
-         WHERE ($2::uuid IS NULL OR cashier_id=$2) AND (created_at AT TIME ZONE 'Asia/Manila')::date
+        `SELECT coalesce(sum(amount),0)::float8 AS net,count(*) FILTER (WHERE kind='original')::int AS count
+         FROM ops.report_sale_events WHERE branch_id=$1 AND ($2::uuid IS NULL OR cashier_id=$2)
+           AND (posted_at AT TIME ZONE 'Asia/Manila')::date
            BETWEEN coalesce($3::date,'-infinity') AND coalesce($4::date,'infinity')`, args);
       const { rows: adjustments } = await db.query(
         `SELECT c.id,coalesce(s.id,legacy.id) AS "saleId",c.kind,c.amount::float8 AS amount,c.created_at AS "postedAt"
