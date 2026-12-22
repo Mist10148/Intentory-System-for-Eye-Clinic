@@ -63,6 +63,7 @@ const directory = await mkdtemp(join(tmpdir(), "optical-restore-"));
 const archive = join(directory, "phase0.dump");
 const restoreDb = `optical_restore_${randomUUID().replaceAll("-", "")}`;
 const clinicalRestoreDb = restoreDb + "_clinical";
+const rolloutRestoreDb = restoreDb + "_rollout";
 const bootstrap = new URL(source);
 bootstrap.pathname = "/postgres";
 const connectionOptions = {
@@ -72,6 +73,7 @@ const connectionOptions = {
 const admin = new pg.Client({ ...connectionOptions, connectionString: bootstrap.href });
 let restoreCreated = false;
 let clinicalRestoreCreated = false;
+let rolloutRestoreCreated = false;
 
 try {
   const pool = createPool();
@@ -163,12 +165,27 @@ try {
     await verifyRuntimeRole(restoredUrl.href);
     const { verifyRolloutStock } = await import("./verify-rollout-stock.ts");
     await verifyRolloutStock(restoredUrl.href);
+    if (process.argv.includes("--phase5")) {
+      await admin.query(`CREATE DATABASE "${rolloutRestoreDb}"`);
+      rolloutRestoreCreated = true;
+      pgTool("pg_dump", ["--format=custom", "--no-owner", "--no-privileges", "--file", archive], restoreDb);
+      pgTool("pg_restore", ["--exit-on-error", "--single-transaction", "--no-owner", "--no-privileges",
+        "--dbname", rolloutRestoreDb, archive], rolloutRestoreDb);
+      const rolloutUrl = new URL(restoredUrl);
+      rolloutUrl.pathname = "/" + rolloutRestoreDb;
+      const { verifyRolloutRestore } = await import("./rollout-reconciliation.ts");
+      await verifyRolloutRestore(restoredUrl.href, rolloutUrl.href);
+    }
   }
   console.log("Phase 0 HTTP, branch fixture and PostgreSQL backup/restore checks passed.");
 } finally {
   try {
     try {
-      if (clinicalRestoreCreated) await admin.query(`DROP DATABASE "${clinicalRestoreDb}"`);
+      try {
+        if (rolloutRestoreCreated) await admin.query(`DROP DATABASE "${rolloutRestoreDb}"`);
+      } finally {
+        if (clinicalRestoreCreated) await admin.query(`DROP DATABASE "${clinicalRestoreDb}"`);
+      }
     } finally {
       if (restoreCreated) await admin.query(`DROP DATABASE "${restoreDb}"`);
     }
