@@ -1,0 +1,156 @@
+import type { FastifyInstance } from "fastify";
+import type { Pool, PoolClient } from "pg";
+import { allowedBranches, inTransaction } from "./access.ts";
+import { dateField, validDate } from "./clinical-access.ts";
+import { OperationError, type Actor, type CurrentActor } from "./identity.ts";
+import { object, uuid } from "./validation.ts";
+
+export type ReportFilter = { branches?: string[]; period?: "7d" | "14d" | "30d" | "12m"; from?: string; to?: string };
+export const filterFields = {
+  branches: { type: "array", items: uuid, minItems: 1, maxItems: 100, uniqueItems: true },
+  period: { type: "string", enum: ["7d", "14d", "30d", "12m"] },
+  from: dateField, to: dateField,
+};
+export const manila = (column: string) => `(${column} AT TIME ZONE 'Asia/Manila')::date`;
+export const dates = (column: string) => `${column} >= ($2::date::timestamp AT TIME ZONE 'Asia/Manila')
+  AND ${column} < (($3::date+1)::timestamp AT TIME ZONE 'Asia/Manila')`;
+
+export async function reportContext(db: PoolClient, actor: Actor, filter: ReportFilter) {
+  const allowed = await allowedBranches(db, actor, ["manager"]);
+  const requested = filter.branches?.map((id) => id.toLowerCase()) ?? allowed;
+  if ((!actor.owner && !allowed.length) || requested.some((id) => !allowed.includes(id))) {
+    throw new OperationError(403, "This report is outside your branch access.");
+  }
+  const from = filter.from ? validDate(filter.from) : null;
+  const to = filter.to ? validDate(filter.to) : null;
+  const period = filter.period ?? "14d";
+  const { rows: [clock] } = await db.query<{ today: string; from: string; to: string; asOf: Date }>(
+    `WITH clock AS (SELECT transaction_timestamp() AS stamp,${manila("transaction_timestamp()")} AS today),
+     bounds AS (SELECT *,coalesce($2::date,today) AS finish FROM clock)
+     SELECT stamp AS "asOf",today::text,finish::text AS "to",
+       coalesce($1::date,CASE WHEN $3='12m' THEN (date_trunc('month',finish)-interval '11 months')::date
+         ELSE finish-CASE $3 WHEN '7d' THEN 6 WHEN '30d' THEN 29 ELSE 13 END END)::text AS "from"
+     FROM bounds`, [from, to, period]);
+  if (clock!.from > clock!.to || clock!.to > clock!.today ||
+    Date.parse(clock!.to) - Date.parse(clock!.from) > 366 * 86400000) {
+    throw new OperationError(400, "Choose a date range of up to one year ending today or earlier.");
+  }
+  const branches = (await db.query<{ id: string; name: string }>(
+    "SELECT id,name FROM ops.branches WHERE id=ANY($1::uuid[]) ORDER BY name,id", [requested])).rows;
+  return { ...clock!, branches, period, args: [requested, clock!.from, clock!.to] as const };
+}
+
+export const drilldowns = {
+  sales: `SELECT e.id,e.branch_id AS "branchId",e.sale_id AS "recordId",e.kind,
+    e.amount::float8 AS amount,${manila("e.posted_at")}::text AS day
+    FROM ops.report_sale_events e WHERE e.branch_id=ANY($1::uuid[]) AND ${dates("e.posted_at")}`,
+  collections: `SELECT p.id,p.branch_id AS "branchId",p.sale_id AS "recordId",p.tender AS kind,
+    p.amount::float8 AS amount,${manila("p.posted_at")}::text AS day
+    FROM ops.counter_posted_payments p WHERE p.branch_id=ANY($1::uuid[]) AND ${dates("p.posted_at")}`,
+  balances: `SELECT s.id,s.branch_id AS "branchId",s.id AS "recordId",
+    (s.total+coalesce(c.amount,0)-coalesce(p.amount,0))::float8 AS amount,
+    ${manila("s.created_at")}::text AS day,
+    ${manila("transaction_timestamp()")}-${manila("s.created_at")} AS age
+    FROM ops.report_sales s
+    LEFT JOIN LATERAL (SELECT sum(amount) AS amount FROM ops.report_sale_events
+      WHERE branch_id=s.branch_id AND sale_id=s.id AND kind<>'original') c ON true
+    LEFT JOIN LATERAL (SELECT sum(amount) AS amount FROM ops.counter_posted_payments
+      WHERE branch_id=s.branch_id AND sale_id=s.id) p ON true
+    WHERE s.branch_id=ANY($1::uuid[]) AND s.total+coalesce(c.amount,0)<>coalesce(p.amount,0)`,
+  jobs: `SELECT j.id,j.branch_id AS "branchId",j.id AS "recordId",j.status AS kind,
+    j.job_no::text AS reference,j.promised_on::text AS day,
+    status IN ('reserved','at_lab','ready') AND promised_on<${manila("transaction_timestamp()")} AS late,
+    ${manila("transaction_timestamp()")}-${manila("j.created_at")} AS age,
+    CASE WHEN j.status='at_lab' THEN ${manila("transaction_timestamp()")}-${manila("j.at_lab_at")} END AS "labAge"
+    FROM ops.optical_jobs j WHERE j.branch_id=ANY($1::uuid[])`,
+  stock: `SELECT p.id,b.id AS "branchId",p.id AS "recordId",p.sku AS reference,p.name,
+    coalesce(v.on_hand,0)::float8 AS units,(coalesce(v.on_hand,0)-coalesce(v.reserved,0))::float8 AS available,
+    coalesce(v.reorder_override,p.reorder_point) AS threshold,
+    (coalesce(v.on_hand,0)-coalesce(v.reserved,0))<=coalesce(v.reorder_override,p.reorder_point) AS low
+    FROM ops.products p CROSS JOIN ops.branches b
+    LEFT JOIN ops.position_balances v ON v.branch_id=b.id AND v.product_id=p.id WHERE b.id=ANY($1::uuid[])`,
+  purchasing: `SELECT po.id,po.branch_id AS "branchId",po.id AS "recordId",po.supplier_name AS name,
+    po.expected_date::text AS day,sum(l.quantity-coalesce(r.quantity,0))::float8 AS units
+    FROM ops.purchase_orders po JOIN ops.purchase_lines l ON l.order_id=po.id
+    LEFT JOIN LATERAL (SELECT sum(rl.quantity) AS quantity FROM ops.purchase_receipt_lines rl
+      WHERE rl.order_id=po.id AND rl.product_id=l.product_id) r ON true
+    WHERE po.branch_id=ANY($1::uuid[]) GROUP BY po.id HAVING sum(l.quantity-coalesce(r.quantity,0))>0`,
+  transfers: `SELECT t.id,CASE WHEN t.source_id=ANY($1::uuid[]) THEN t.source_id ELSE t.destination_id END AS "branchId",
+    t.id AS "recordId",t.status AS kind,${manila("t.created_at")}::text AS day,
+    sum(l.quantity)::float8 AS units,
+    EXISTS (SELECT 1 FROM ops.transfer_events e WHERE e.transfer_id=t.id AND action='discrepancy') AS discrepancy
+    FROM ops.transfers t JOIN ops.transfer_lines l ON l.transfer_id=t.id
+    WHERE (t.source_id=ANY($1::uuid[]) OR t.destination_id=ANY($1::uuid[])) AND t.status<>'received' GROUP BY t.id`,
+  shifts: `SELECT s.id,s.branch_id AS "branchId",s.id AS "recordId",
+    ${manila("s.closed_at")}::text AS day,(s.cash_count-s.expected_cash)::float8 AS amount,
+    (s.cash_count-s.expected_cash<>0 AND r.shift_id IS NULL) AS "needsReview"
+    FROM ops.counter_shifts s LEFT JOIN ops.shift_reviews r ON r.shift_id=s.id
+    WHERE s.branch_id=ANY($1::uuid[]) AND ${dates("s.closed_at")}`,
+};
+export type Drilldown = keyof typeof drilldowns;
+const windowed = new Set<Drilldown>(["sales", "collections", "shifts"]);
+export const drillArgs = (kind: Drilldown, args: Awaited<ReturnType<typeof reportContext>>["args"]) =>
+  windowed.has(kind) ? [...args] : [args[0]];
+
+const exceptions: Partial<Record<Drilldown, string>> = {
+  jobs: "late", stock: "low", transfers: "discrepancy", balances: "age>30 AND amount>0", shifts: '"needsReview"',
+};
+
+export async function dashboard(db: PoolClient, context: Awaited<ReturnType<typeof reportContext>>) {
+  const totals = {
+    sales: "coalesce(sum(amount),0) AS net,count(*) FILTER (WHERE kind='original')::int AS count",
+    collections: "coalesce(sum(amount),0) AS net",
+    balances: 'coalesce(sum(amount) FILTER (WHERE amount>0),0) AS due,coalesce(sum(amount) FILTER (WHERE amount<0),0) AS credit,coalesce(sum(amount) FILTER (WHERE age>30 AND amount>0),0) AS overdue',
+    jobs: "count(*) FILTER (WHERE kind IN ('reserved','at_lab','ready'))::int AS open,count(*) FILTER (WHERE late)::int AS late,count(*) FILTER (WHERE kind='ready')::int AS ready",
+    stock: "coalesce(sum(units),0) AS units,count(*) FILTER (WHERE low)::int AS low",
+    purchasing: "count(*)::int AS open,coalesce(sum(units),0) AS units",
+    transfers: "count(*)::int AS pending,coalesce(sum(units) FILTER (WHERE kind='in_transit'),0) AS units,count(*) FILTER (WHERE discrepancy)::int AS discrepancies",
+    shifts: 'count(*)::int AS closed,count(*) FILTER (WHERE "needsReview")::int AS exceptions',
+  };
+  const metrics: Record<string, Record<string, number>> = {};
+  for (const kind of Object.keys(totals) as Drilldown[]) {
+    const { rows: [row] } = await db.query(`SELECT ${totals[kind]} FROM (${drilldowns[kind]}) report`,
+      drillArgs(kind, context.args));
+    metrics[kind] = Object.fromEntries(Object.entries(row ?? {}).map(([key, value]) => [key, Number(value)]));
+  }
+  const { rows: prior } = await db.query(`SELECT coalesce(sum(amount),0)::float8 AS net FROM ops.report_sale_events
+    WHERE branch_id=ANY($1::uuid[]) AND ${manila("posted_at")} BETWEEN $2::date-($3::date-$2::date+1) AND $2::date-1`, [...context.args]);
+  const { rows: trend } = await db.query(`SELECT d::date::text AS day,coalesce(sum(s.amount),0)::float8 AS net
+    FROM generate_series($2::date,$3::date,interval '1 day') d
+    LEFT JOIN (${drilldowns.sales}) s ON s.day=d::date::text GROUP BY d ORDER BY d`, [...context.args]);
+  const { rows: pipeline } = await db.query(`SELECT kind,count(*)::int AS count FROM (${drilldowns.jobs}) jobs GROUP BY kind ORDER BY kind`, [context.args[0]]);
+  return { metrics, priorSales: prior[0].net, trend, pipeline };
+}
+
+export function registerReporting(app: FastifyInstance, pool: Pool, currentActor: CurrentActor) {
+  app.get<{ Querystring: ReportFilter }>("/api/reports/dashboard", { schema: { querystring: object(filterFields, []) } }, async (request) => {
+    const actor = await currentActor(request);
+    return inTransaction(pool, async (db) => {
+      await db.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
+      const { args, ...context } = await reportContext(db, actor, request.query);
+      return { ...context, ...await dashboard(db, { ...context, args }) };
+    });
+  });
+  app.get<{ Params: { kind: Drilldown }; Querystring: ReportFilter & { exception?: boolean; page?: number; record?: string } }>(
+    "/api/reports/records/:kind", { schema: {
+      params: object({ kind: { type: "string", enum: Object.keys(drilldowns) } }),
+      querystring: object({ ...filterFields, exception: { type: "boolean" }, record: uuid,
+        page: { type: "integer", minimum: 1, maximum: 100000 } }, []),
+    } }, async (request) => {
+      const actor = await currentActor(request);
+      const { kind } = request.params;
+      const { exception, record, page = 1 } = request.query;
+      return inTransaction(pool, async (db) => {
+        await db.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
+        const { args, ...context } = await reportContext(db, actor, request.query);
+        const values: (string | string[] | number | null)[] = drillArgs(kind, args);
+        const recordParam = values.push(record ?? null);
+        const offset = values.push((page-1)*25);
+        const { rows } = await db.query(`SELECT *,count(*) OVER ()::int AS "totalRows" FROM (${drilldowns[kind]}) report
+          WHERE ($${recordParam}::uuid IS NULL OR "recordId"=$${recordParam})
+            AND (${exception ? exceptions[kind] ?? "true" : "true"})
+          ORDER BY "branchId",id LIMIT 25 OFFSET $${offset}`, values);
+        return { ...context, page, totalRows: rows[0]?.totalRows ?? 0, rows };
+      });
+    });
+}

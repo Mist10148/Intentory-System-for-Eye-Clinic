@@ -14,6 +14,7 @@ import { registerCounterSales } from "./ops/counter-sales.ts";
 import { registerOpticalJobs } from "./ops/optical-jobs.ts";
 import { registerCounterReconciliation } from "./ops/counter-reconciliation.ts";
 import { counterTrace } from "./ops/counter.ts";
+import { registerReporting } from "./ops/reporting.ts";
 
 export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { mode: "disabled" }) {
   const app = Fastify({ logger: true, logController: new LogController({ disableRequestLogging: true }) });
@@ -101,6 +102,7 @@ export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { 
   registerCounterSales(app, pool, currentActor, identity.mode === "demo");
   registerOpticalJobs(app, pool, currentActor, identity.mode === "demo");
   registerCounterReconciliation(app, pool, currentActor, identity.mode === "demo");
+  registerReporting(app, pool, currentActor);
 
   return app;
 }
