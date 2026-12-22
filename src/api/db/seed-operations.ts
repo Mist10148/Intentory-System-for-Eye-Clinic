@@ -60,6 +60,10 @@ export async function seedOperations(pool: Pool, fixture: Walkthrough) {
       const position = [branches.get(stock.branchId), products.get(stock.sku)];
       await db.query("INSERT INTO ops.stock_positions (branch_id,product_id) VALUES ($1,$2) ON CONFLICT DO NOTHING", position);
       await db.query(
+        "INSERT INTO ops.checkout_prices (branch_id,product_id,unit_price) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING",
+        [...position, stock.sku.startsWith("FRAME") ? 120000 : 50000],
+      );
+      await db.query(
         `INSERT INTO ops.movements (id,branch_id,product_id,actor_id,kind,quantity_delta,reason,reference)
          VALUES ($1,$2,$3,$4,'opening',$5,'Synthetic opening stock','ILOILO-DEMO') ON CONFLICT (id) DO NOTHING`,
         [fixtureId(4, index), ...position, fixtureId(2, 0), stock.onHand],
