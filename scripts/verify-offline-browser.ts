@@ -21,11 +21,18 @@ async function signIn(page: Page, name: string) {
 export async function verifyOfflineBrowser(connectionString: string) {
   const db = new pg.Pool({ connectionString });
   const app = buildApp(db, undefined, { mode: "demo" });
-  await readFile(resolve(assets, "index.html"));
+  const entry = await readFile(resolve(assets, "index.html"), "utf8");
+  let release = false;
+  let unavailableAsset = false;
+  let unavailableApi = false;
   const server = createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? "/", "http://127.0.0.1");
       if (url.pathname.startsWith("/api/")) {
+        if (unavailableApi) {
+          response.writeHead(503).end();
+          return;
+        }
         const chunks: Buffer[] = [];
         for await (const chunk of request) chunks.push(chunk);
         const content = Buffer.concat(chunks);
@@ -35,13 +42,21 @@ export async function verifyOfflineBrowser(connectionString: string) {
         response.writeHead(result.statusCode, result.headers).end(result.rawPayload);
         return;
       }
-      const path = extname(url.pathname) ? url.pathname : "/index.html";
+      const next = url.pathname.startsWith("/assets/next-");
+      if (next && unavailableAsset) {
+        response.writeHead(503).end();
+        return;
+      }
+      const path = !extname(url.pathname) ? "/index.html"
+        : next ? url.pathname.replace("/assets/next-", "/assets/") : url.pathname;
       const filename = resolve(assets, "." + path);
       if (!filename.startsWith(assets + sep)) {
         response.writeHead(404).end();
         return;
       }
-      const body = await readFile(filename);
+      const body = path === "/index.html" && release
+        ? entry.replaceAll("/assets/", "/assets/next-")
+        : await readFile(filename);
       response.writeHead(200, { "content-type": mime[extname(path)] ?? "application/octet-stream", "cache-control": "no-store" }).end(body);
     } catch {
       response.writeHead(404).end();
@@ -93,6 +108,32 @@ export async function verifyOfflineBrowser(connectionString: string) {
           await card.getByText("Pending sync", { exact: true }).waitFor();
           const key = (await card.getByText(/Local reference/).innerText()).split(" ").at(-1);
           assert(key);
+          if (width === 768) {
+            unavailableApi = true;
+            unavailableAsset = true;
+            release = true;
+            await context.setOffline(false);
+            // Exercise a partly deployed build in another tab while the original queue is pending.
+            const update = await context.newPage();
+            await update.goto(origin + "/sync" + scope);
+            await update.close();
+            await context.setOffline(true);
+            await page.reload({ waitUntil: "domcontentloaded" });
+            await card.getByText("Pending sync", { exact: true }).waitFor();
+            unavailableAsset = false;
+            await context.setOffline(false);
+            await page.reload({ waitUntil: "domcontentloaded" });
+            await page.waitForFunction(async () => {
+              const cache = await caches.open("optical-shell-v2");
+              const shell = await cache.match("/__optical_shell");
+              return (await shell?.text())?.includes("/assets/next-");
+            });
+            await context.setOffline(true);
+            await page.reload({ waitUntil: "domcontentloaded" });
+            await card.getByText(key).waitFor();
+            unavailableApi = false;
+            console.log("Pending checkout survived an incomplete deployment and the next cached build.");
+          }
           await context.setOffline(false);
           const finished = page.locator("article").filter({ hasText: key });
           await finished.getByText("Synced", { exact: true }).waitFor();
@@ -105,7 +146,10 @@ export async function verifyOfflineBrowser(connectionString: string) {
           assert.deepEqual(posted, { total: 12345, amount: 12345, quantity_delta: -1 });
           assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
           console.log("Offline production browser checkout passed at " + width + " CSS px.");
-        } finally { await context.close(); }
+        } finally {
+          release = unavailableAsset = unavailableApi = false;
+          await context.close();
+        }
       }
     } finally { await browser.close(); }
   } finally {
