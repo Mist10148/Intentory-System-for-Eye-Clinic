@@ -20,6 +20,7 @@ import { registerStaffDocuments } from "./ops/staff-documents.ts";
 import { registerStaffOperations } from "./ops/staff-operations.ts";
 import { registerPerformance } from "./ops/performance.ts";
 import { registerOwnerAlerts } from "./ops/owner-alerts.ts";
+import { registerAnalytics } from "./ops/analytics.ts";
 
 export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { mode: "disabled" }) {
   const app = Fastify({ logger: true, logController: new LogController({ disableRequestLogging: true }) });
@@ -83,7 +84,11 @@ export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { 
           AND COALESCE(has_table_privilege(to_regclass('ops.patients'), 'SELECT'), false)
           AND COALESCE(has_table_privilege(to_regclass('ops.appointment_slots'), 'SELECT'), false)
           AND COALESCE(has_table_privilege(to_regclass('ops.offline_commands'), 'SELECT'), false)
-          AND COALESCE(has_table_privilege(to_regclass('ops.counter_sales'), 'SELECT'), false) AS ready`,
+          AND COALESCE(has_table_privilege(to_regclass('ops.counter_sales'), 'SELECT'), false)
+          AND COALESCE(has_table_privilege(to_regclass('ops.report_sale_events'), 'SELECT'), false)
+          AND COALESCE(has_table_privilege(to_regclass('ops.staff_records'), 'SELECT'), false)
+          AND COALESCE(has_table_privilege(to_regclass('ops.owner_alerts'), 'SELECT'), false)
+          AND COALESCE(has_table_privilege(to_regclass('ops.report_snapshots'), 'SELECT'), false) AS ready`,
       );
       if (rows[0]?.ready) return { status: "ready" };
       app.log.warn("Database migration or runtime access is missing.");
@@ -113,6 +118,7 @@ export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { 
   registerStaffOperations(app, pool, currentActor);
   registerPerformance(app, pool, currentActor, identity.mode === "demo");
   registerOwnerAlerts(app, pool, currentActor, identity.mode);
+  registerAnalytics(app, pool, currentActor);
 
   return app;
 }
