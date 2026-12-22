@@ -161,6 +161,8 @@ try {
   if (process.argv.includes("--phase7")) {
     const { verifyRuntimeRole } = await import("./verify-runtime-role.ts");
     await verifyRuntimeRole(restoredUrl.href);
+    const { verifyRolloutStock } = await import("./verify-rollout-stock.ts");
+    await verifyRolloutStock(restoredUrl.href);
   }
   console.log("Phase 0 HTTP, branch fixture and PostgreSQL backup/restore checks passed.");
 } finally {
