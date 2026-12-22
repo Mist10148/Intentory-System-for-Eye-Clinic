@@ -29,7 +29,7 @@ async function prepareSale(page: Page) {
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
 }
 
-export async function verifyOfflineBrowser(connectionString: string) {
+export async function verifyOfflineBrowser(connectionString: string, rollout = false) {
   const db = new pg.Pool({ connectionString });
   const app = buildApp(db, undefined, { mode: "demo" });
   const entry = await readFile(resolve(assets, "index.html"), "utf8");
@@ -371,6 +371,10 @@ export async function verifyOfflineBrowser(connectionString: string) {
         const target = await realpath(profile);
         assert.equal(dirname(target), temp);
         await rm(target, { recursive: true, maxRetries: 3, retryDelay: 80 });
+      }
+      if (rollout) {
+        const { verifyRolloutBrowser } = await import("./verify-rollout-browser.ts");
+        await verifyRolloutBrowser(browser, origin, db);
       }
     } finally { await browser.close(); }
   } finally {

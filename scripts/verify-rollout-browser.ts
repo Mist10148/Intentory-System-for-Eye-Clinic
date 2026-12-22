@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import type { Browser, Page } from "playwright";
+import type { Pool } from "pg";
+
+async function signIn(page: Page, name: string) {
+  await page.getByRole("button", { name, exact: true }).click();
+  await page.getByRole("button", { name: "Sign out" }).waitFor();
+}
+
+async function reflows(page: Page) {
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1),
+    "Page scrolls sideways at " + (await page.viewportSize())?.width + " px: " + new URL(page.url()).pathname);
+}
+
+export async function verifyRolloutBrowser(browser: Browser, origin: string, db: Pool) {
+  const { rows: [fixture] } = await db.query(`SELECT b.id AS branch,s.id AS stock,p.id AS patient,
+    (SELECT id FROM ops.products WHERE sku='FRAME-DEMO-01') AS product
+    FROM ops.branches b JOIN ops.staff s ON s.name='Demo Stock Clerk'
+    JOIN LATERAL (SELECT id FROM ops.patients WHERE home_branch_id=b.id AND merged_into IS NULL ORDER BY id LIMIT 1) p ON true
+    WHERE b.code='ILOILO-CITY-DEMO'`);
+  assert(fixture?.product);
+  const { branch, stock, patient, product } = fixture;
+  const scope = "?branch=" + branch;
+  const { rows: [supplier] } = await db.query(`INSERT INTO ops.suppliers(branch_id,name,updated_by)
+    VALUES ($1,'Synthetic rollout browser supplier',$2) RETURNING id`, [branch, stock]);
+  for (const [width, height] of [[320, 780], [768, 1000], [1024, 768], [1280, 900]]) {
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 1100 });
+    try {
+      const { rows: [slot] } = await db.query(`INSERT INTO ops.appointment_slots(branch_id,starts_at,capacity,created_by)
+        VALUES ($1,now()+interval '2 days',1,$2) RETURNING id`, [branch, stock]);
+      const page = await context.newPage();
+      await page.goto(origin + "/booking");
+      await page.locator("select").selectOption(slot.id);
+      await page.getByLabel("Name", { exact: true }).fill("Synthetic Rollout Booking");
+      await page.getByLabel("Contact number").fill("09000000000");
+      await page.getByRole("button", { name: "Confirm appointment" }).focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("heading", { name: "Appointment confirmed" }).waitFor();
+      await reflows(page);
+      assert.equal((await db.query("SELECT count(*)::int AS count FROM ops.appointments WHERE slot_id=$1", [slot.id])).rows[0].count, 1);
+
+      await page.goto(origin + "/patients" + scope + "&patient=" + patient + "&tab=checkups");
+      await signIn(page, "Demo Optometrist");
+      await page.getByRole("button", { name: "New checkup", exact: true }).click();
+      await page.getByLabel("Visit type").selectOption("New exam");
+      await page.getByLabel("Chief complaint").fill("Synthetic rollout " + width);
+      await reflows(page);
+      await page.getByRole("button", { name: "Save checkup", exact: true }).click();
+      await page.getByRole("button", { name: "Finalize checkup", exact: true }).waitFor();
+      const visit = new URL(page.url()).searchParams.get("visit");
+      assert(visit);
+      assert.equal((await db.query("SELECT data->'values'->>'complaint' AS complaint FROM ops.encounter_versions WHERE encounter_id=$1",
+        [visit])).rows[0].complaint, "Synthetic rollout " + width);
+      await page.getByRole("button", { name: "Sign out", exact: true }).click();
+
+      const { rows: [po] } = await db.query(`INSERT INTO ops.purchase_orders(branch_id,supplier_id,supplier_name,expected_date,notes,created_by)
+        VALUES ($1,$2,'Synthetic rollout browser supplier',current_date,'',$3) RETURNING id`, [branch, supplier.id, stock]);
+      await db.query("INSERT INTO ops.purchase_lines(order_id,product_id,quantity,unit_cost) VALUES($1,$2,1,15000)", [po.id, product]);
+      await page.goto(origin + "/purchasing" + scope + "&order=" + po.id);
+      await signIn(page, "Demo Stock Clerk");
+      await page.getByRole("heading", { name: "Receive delivery" }).waitFor();
+      await page.locator(`input[name="${product}"]`).fill("1");
+      await page.getByLabel(/Delivery reference/).fill("P7-BROWSER-" + width);
+      await reflows(page);
+      await page.getByRole("button", { name: "Post receipt" }).click();
+      await page.getByText("Delivery posted.", { exact: true }).waitFor();
+      assert.equal((await db.query("SELECT sum(quantity)::int AS units FROM ops.purchase_receipt_lines WHERE order_id=$1",
+        [po.id])).rows[0].units, 1);
+      console.log("Connected booking, exam draft and purchase receipt passed at " + width + " CSS px.");
+    } finally { await context.close(); }
+  }
+}

@@ -158,7 +158,7 @@ try {
   if (process.argv.includes("--phase5")) await verifyPhase5(restoredUrl.href);
   if (process.argv.includes("--offline-browser")) {
     const { verifyOfflineBrowser } = await import("./verify-offline-browser.ts");
-    await verifyOfflineBrowser(restoredUrl.href);
+    await verifyOfflineBrowser(restoredUrl.href, process.argv.includes("--phase7"));
   }
   if (process.argv.includes("--phase7")) {
     const { verifyRuntimeRole } = await import("./verify-runtime-role.ts");
