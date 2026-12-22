@@ -1,6 +1,6 @@
 # AWS deployment runbook
 
-These files prepare the Phase 0 deployment. Cloud provisioning and account approval are separate pilot work. Use a synthetic database and isolated AWS environment for the first deployment.
+Use a synthetic database and isolated AWS environment for the first deployment. Cloud provisioning and account approval are separate pilot work.
 
 ## Required AWS inputs
 
@@ -18,53 +18,9 @@ These files prepare the Phase 0 deployment. Cloud provisioning and account appro
 4. Deploy [api.yml](api.yml) at desired count zero using the versioned image, scoped execution role, secret ARNs and network inputs. Launch its migration task once in the same private subnets and task security group, with public IP disabled. Inspect its exit code and logs. The image excludes the development fixture and does not seed cloud databases.
 5. As the database operator grant the runtime role the privileges below after migrations run. Create staff identity mappings in `ops.staff` with `provider='cognito'` and the user's Cognito `sub`. Set `owner=true` only for an approved owner. The owner assigns branch roles to active staff through Staff access.
 
-   ```sql
-   GRANT CONNECT ON DATABASE optical TO optical_runtime;
-   GRANT USAGE ON SCHEMA ops TO optical_runtime;
-   GRANT SELECT ON ops.branches, ops.staff, ops.memberships, ops.products,
-     ops.stock_positions, ops.reservations, ops.movements, ops.position_balances,
-     ops.adjustment_requests TO optical_runtime;
-   GRANT INSERT, UPDATE ON ops.branches, ops.products, ops.stock_positions,
-     ops.adjustment_requests TO optical_runtime;
-   GRANT INSERT, DELETE ON ops.memberships TO optical_runtime;
-   GRANT INSERT ON ops.movements TO optical_runtime;
-   GRANT SELECT, INSERT ON ops.suppliers, ops.reorder_defaults, ops.purchase_orders,
-     ops.purchase_lines, ops.purchase_receipts, ops.purchase_receipt_lines, ops.supplier_bills,
-     ops.supplier_payments, ops.transfers, ops.transfer_lines, ops.transfer_events,
-     ops.transfer_event_lines, ops.procurement_requests TO optical_runtime;
-   GRANT UPDATE ON ops.suppliers, ops.reorder_defaults TO optical_runtime;
-   GRANT UPDATE (version) ON ops.purchase_orders TO optical_runtime;
-   GRANT UPDATE (status, version) ON ops.transfers TO optical_runtime;
-   GRANT UPDATE (result) ON ops.procurement_requests TO optical_runtime;
-   GRANT SELECT, INSERT ON ops.patients, ops.patient_grants, ops.patient_audit,
-     ops.patient_consents, ops.patient_relationships, ops.clinical_issuers,
-     ops.diagnoses, ops.clinical_settings, ops.encounters, ops.encounter_versions,
-     ops.prescriptions, ops.dispensing_handoffs, ops.clinical_documents,
-     ops.recalls, ops.recall_events, ops.appointment_slots, ops.appointments TO optical_runtime;
-   GRANT UPDATE ON ops.patients, ops.patient_grants, ops.patient_relationships,
-     ops.clinical_issuers, ops.diagnoses, ops.clinical_settings TO optical_runtime;
-   GRANT UPDATE (status, version, visit_date) ON ops.encounters TO optical_runtime;
-   GRANT UPDATE (status) ON ops.recalls TO optical_runtime;
-   GRANT UPDATE (capacity) ON ops.appointment_slots TO optical_runtime;
-   GRANT SELECT, INSERT ON ops.checkout_prices, ops.counter_shifts,
-     ops.offline_leases, ops.retail_sales, ops.retail_sale_lines, ops.retail_cash_payments,
-     ops.offline_counts, ops.count_reviews, ops.offline_commands, ops.offline_resolutions TO optical_runtime;
-   GRANT UPDATE (unit_price) ON ops.checkout_prices TO optical_runtime;
-   GRANT UPDATE (closed_at, cash_count, expected_cash, close_summary) ON ops.counter_shifts TO optical_runtime;
-   GRANT UPDATE (revoked_at) ON ops.offline_leases TO optical_runtime;
-   GRANT SELECT, INSERT ON ops.counter_policies, ops.billing_accounts, ops.counter_sales,
-     ops.counter_sale_lines, ops.counter_payment_events, ops.counter_sale_corrections,
-     ops.counter_stock_returns, ops.legacy_cash_refunds, ops.optical_jobs,
-     ops.optical_job_components, ops.optical_job_events, ops.shift_reviews TO optical_runtime;
-   GRANT SELECT ON ops.counter_posted_payments TO optical_runtime;
-   GRANT UPDATE ON ops.counter_policies TO optical_runtime;
-   GRANT UPDATE (status, version, at_lab_at, ready_at) ON ops.optical_jobs TO optical_runtime;
-   GRANT UPDATE (issue_id) ON ops.optical_job_components TO optical_runtime;
-   GRANT INSERT ON ops.reservations TO optical_runtime;
-   GRANT UPDATE (released_at) ON ops.reservations TO optical_runtime;
-   ```
+   Grant CONNECT on the target database to the runtime login. As the migration role, apply [runtime-grants.sql](runtime-grants.sql) in that database with `psql -v ON_ERROR_STOP=1 -f infra/aws/runtime-grants.sql`. The SQL uses the runtime role name `optical_runtime`.
 
-   Keep ownership and schema modification with the migration role. Adjust default connectivity grants to the clinic's approved least-privilege model.
+   Keep ownership and schema modification with the migration role. The alert sweep uses temporary tables, which requires the database TEMP privilege. Adjust default connectivity grants to the clinic's approved least-privilege model.
 6. Update the API stack desired count to one. Confirm the ECS task reaches steady state and the load balancer reports the ready route as healthy. Set the API hostname DNS to the load balancer and verify external HTTPS. The live and ready endpoints expose service status only.
 7. Use [amplify.yml](../../amplify.yml) at the repository root. Set `VITE_API_ORIGIN` to the exact HTTPS API origin without a trailing slash. Set `VITE_COGNITO_ISSUER` to the Cognito user pool issuer, `VITE_COGNITO_CLIENT_ID` to the same public app client ID, and `VITE_COGNITO_LOGIN_DOMAIN` to the Cognito managed-login origin for hosted sign-out. Use SPA rewrites for the staff and public routes, including `/checkout`, `/stock-counts`, `/sync`, `/prices`, `/jobs`, `/sales`, `/shifts` and `/counter-settings`. Serve `/offline-worker.js`, the manifest, icons and bundled assets directly. Verify sign-in, sign-out, grant enforcement and public booking privacy on the deployed Amplify origin before accepting real records.
 8. Record the image digest and commit deployed, log group, RDS backup configuration, cost alarms, API health evidence, and recovery contacts. Roll forward with a migration reviewed for backward compatibility. Roll back the API by restoring the previous image digest only if database compatibility still holds. Use a separate instance for RDS restore rehearsal.
