@@ -102,23 +102,41 @@ CREATE TABLE ops.counter_payment_events (
   amount bigint NOT NULL CHECK (amount <> 0),
   cash_received bigint CHECK (cash_received >= amount),
   reference text CHECK (length(btrim(reference)) BETWEEN 1 AND 80),
-  reverses_id uuid UNIQUE REFERENCES ops.counter_payment_events(id),
+  reverses_id uuid REFERENCES ops.counter_payment_events(id),
   posted_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   CHECK ((amount < 0) = (reverses_id IS NOT NULL)),
   CHECK (tender = 'cash' OR reference IS NOT NULL)
 );
 CREATE INDEX counter_payment_sale ON ops.counter_payment_events(sale_id);
 CREATE INDEX counter_payment_shift ON ops.counter_payment_events(shift_id);
+CREATE INDEX counter_payment_reverse ON ops.counter_payment_events(reverses_id);
 CREATE UNIQUE INDEX counter_payment_external ON ops.counter_payment_events(tender,reference)
   WHERE tender <> 'cash' AND amount > 0;
+CREATE UNIQUE INDEX counter_refund_external ON ops.counter_payment_events(tender,reference)
+  WHERE tender <> 'cash' AND amount < 0;
 
 CREATE TABLE ops.counter_sale_corrections (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  sale_id uuid NOT NULL UNIQUE REFERENCES ops.counter_sales(id),
+  sale_id uuid REFERENCES ops.counter_sales(id),
+  legacy_sale_id uuid REFERENCES ops.retail_sales(id),
+  kind text NOT NULL CHECK (kind IN ('sale','job')),
   actor_id uuid NOT NULL REFERENCES ops.staff(id),
   amount bigint NOT NULL CHECK (amount <= 0),
   reason text NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT clock_timestamp()
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  UNIQUE (sale_id,kind),
+  UNIQUE (legacy_sale_id,kind),
+  CHECK ((sale_id IS NULL) <> (legacy_sale_id IS NULL)),
+  CHECK (legacy_sale_id IS NULL OR kind='sale')
+);
+
+CREATE TABLE ops.legacy_cash_refunds (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  sale_id uuid NOT NULL UNIQUE REFERENCES ops.retail_cash_payments(sale_id),
+  shift_id uuid NOT NULL REFERENCES ops.counter_shifts(id),
+  actor_id uuid NOT NULL REFERENCES ops.staff(id),
+  amount bigint NOT NULL CHECK (amount < 0),
+  posted_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 
 CREATE TABLE ops.counter_stock_returns (
@@ -142,7 +160,10 @@ CREATE OR REPLACE VIEW ops.counter_posted_payments AS
   JOIN ops.counter_sales s ON s.id=p.sale_id
   UNION ALL
   SELECT s.id,s.id,s.shift_id,s.branch_id,'cash',p.amount,s.created_at
-  FROM ops.retail_sales s JOIN ops.retail_cash_payments p ON p.sale_id=s.id;
+  FROM ops.retail_sales s JOIN ops.retail_cash_payments p ON p.sale_id=s.id
+  UNION ALL
+  SELECT p.id,s.id,p.shift_id,s.branch_id,'cash',p.amount,p.posted_at
+  FROM ops.retail_sales s JOIN ops.legacy_cash_refunds p ON p.sale_id=s.id;
 
 CREATE FUNCTION ops.protect_counter_event() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -161,6 +182,8 @@ FOR EACH ROW EXECUTE FUNCTION ops.protect_counter_event();
 CREATE TRIGGER immutable_counter_job_events BEFORE UPDATE OR DELETE ON ops.optical_job_events
 FOR EACH ROW EXECUTE FUNCTION ops.protect_counter_event();
 CREATE TRIGGER immutable_counter_returns BEFORE UPDATE OR DELETE ON ops.counter_stock_returns
+FOR EACH ROW EXECUTE FUNCTION ops.protect_counter_event();
+CREATE TRIGGER immutable_legacy_cash_refunds BEFORE UPDATE OR DELETE ON ops.legacy_cash_refunds
 FOR EACH ROW EXECUTE FUNCTION ops.protect_counter_event();
 CREATE TRIGGER immutable_shift_reviews BEFORE UPDATE OR DELETE ON ops.shift_reviews
 FOR EACH ROW EXECUTE FUNCTION ops.protect_counter_event();

@@ -190,6 +190,11 @@ export function registerOpticalJobs(app: FastifyInstance, pool: Pool, currentAct
           ready_at=CASE WHEN $3='ready' THEN clock_timestamp() WHEN $2 IN ('at_lab','reserved','cancelled') THEN NULL ELSE ready_at END WHERE id=$1`,
         [id, status, action]);
         await appendJobEvent(db, id, actor, action, reason);
+        if (action === "cancelled" && link.saleId) {
+          await db.query(`INSERT INTO ops.counter_sale_corrections (sale_id,kind,actor_id,amount,reason)
+            SELECT $1,'job',$2,-sum(quantity*unit_price-discount),$3 FROM ops.counter_sale_lines WHERE sale_id=$1 AND job_id=$4`,
+          [link.saleId, actor.id, reason, id]);
+        }
         return { id, status, version: job!.version + 1 };
       });
     });

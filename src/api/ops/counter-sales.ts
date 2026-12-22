@@ -243,12 +243,15 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
       `WITH sales AS (
          SELECT s.id,s.cashier_id,s.created_at,s.total,a.name AS payer,false AS legacy,
            (s.total+coalesce(c.amount,0)-coalesce(p.paid,0))::float8 AS balance,
-           c.id IS NOT NULL AS corrected
+           c.corrected
          FROM ops.counter_sales s LEFT JOIN ops.billing_accounts a ON a.id=s.account_id
-         LEFT JOIN ops.counter_sale_corrections c ON c.sale_id=s.id
+         LEFT JOIN LATERAL (SELECT sum(amount) AS amount,count(*)>0 AS corrected FROM ops.counter_sale_corrections WHERE sale_id=s.id) c ON true
          LEFT JOIN LATERAL (SELECT sum(amount) AS paid FROM ops.counter_payment_events WHERE sale_id=s.id) p ON true
          WHERE s.branch_id=$1
-         UNION ALL SELECT id,cashier_id,created_at,total,NULL,true,0,false FROM ops.retail_sales WHERE branch_id=$1
+         UNION ALL SELECT s.id,s.cashier_id,s.created_at,s.total,NULL,true,
+           CASE WHEN c.id IS NOT NULL AND r.id IS NULL THEN -s.total ELSE 0 END::float8,c.id IS NOT NULL
+           FROM ops.retail_sales s LEFT JOIN ops.counter_sale_corrections c ON c.legacy_sale_id=s.id
+           LEFT JOIN ops.legacy_cash_refunds r ON r.sale_id=s.id WHERE s.branch_id=$1
        ) SELECT id,created_at AS "createdAt",total::float8 AS total,payer,balance,legacy,corrected
        FROM sales WHERE ($2::uuid IS NULL OR cashier_id=$2)
          AND ($3::date IS NULL OR (created_at AT TIME ZONE 'Asia/Manila')::date >= $3)
@@ -260,6 +263,8 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
          UNION ALL SELECT cashier_id,created_at,total,true FROM ops.retail_sales WHERE branch_id=$1
          UNION ALL SELECT s.cashier_id,c.created_at,c.amount,false FROM ops.counter_sale_corrections c
            JOIN ops.counter_sales s ON s.id=c.sale_id WHERE s.branch_id=$1
+         UNION ALL SELECT s.cashier_id,c.created_at,c.amount,false FROM ops.counter_sale_corrections c
+           JOIN ops.retail_sales s ON s.id=c.legacy_sale_id WHERE s.branch_id=$1
        ) SELECT coalesce(sum(amount),0)::float8 AS net,count(*) FILTER (WHERE original)::int AS count FROM sale_events
        WHERE ($2::uuid IS NULL OR cashier_id=$2) AND (created_at AT TIME ZONE 'Asia/Manila')::date
          BETWEEN coalesce($3::date,'-infinity') AND coalesce($4::date,'infinity')`, args);
@@ -268,7 +273,13 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
        JOIN ops.counter_shifts sh ON sh.id=p.shift_id WHERE p.branch_id=$1 AND ($2::uuid IS NULL OR sh.cashier_id=$2)
        AND (p.posted_at AT TIME ZONE 'Asia/Manila')::date BETWEEN coalesce($3::date,'-infinity') AND coalesce($4::date,'infinity')
        GROUP BY p.tender ORDER BY p.tender`, args);
-    return { rows, totals, collections };
+    const { rows: paymentRows } = await pool.query(
+      `SELECT p.id,p.sale_id AS "saleId",p.tender,p.amount::float8 AS amount,p.posted_at AS "postedAt"
+       FROM ops.counter_posted_payments p JOIN ops.counter_shifts sh ON sh.id=p.shift_id
+       WHERE p.branch_id=$1 AND ($2::uuid IS NULL OR sh.cashier_id=$2)
+       AND (p.posted_at AT TIME ZONE 'Asia/Manila')::date BETWEEN coalesce($3::date,'-infinity') AND coalesce($4::date,'infinity')
+       ORDER BY p.posted_at DESC,p.id LIMIT 150`, args);
+    return { rows, totals, collections, paymentRows };
   });
 
   app.get<{ Params: ClinicalParams }>(base + "/sales/:id", { schema: clinicalParams }, async (request) => {
@@ -280,23 +291,45 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
       `SELECT s.id,s.created_at AS "createdAt",s.subtotal::float8 AS subtotal,s.discount::float8 AS discount,
         s.discount_kind AS "discountKind",s.total::float8 AS total,b.name AS branch,a.name AS cashier,
         account.name AS payer,s.guarantee_reference AS "guaranteeReference",s.external_reference AS "externalReference",
-        j.id AS "jobId",c.id AS "correctionId",c.reason AS "correctionReason"
+        j.id AS "jobId",j.status AS "jobStatus",c.id AS "correctionId",c.reason AS "correctionReason"
        FROM ops.counter_sales s JOIN ops.branches b ON b.id=s.branch_id JOIN ops.staff a ON a.id=s.cashier_id
        LEFT JOIN ops.billing_accounts account ON account.id=s.account_id LEFT JOIN ops.optical_jobs j ON j.sale_id=s.id
-       LEFT JOIN ops.counter_sale_corrections c ON c.sale_id=s.id
+       LEFT JOIN LATERAL (SELECT id,reason FROM ops.counter_sale_corrections WHERE sale_id=s.id
+         ORDER BY created_at DESC LIMIT 1) c ON true
        WHERE s.id=$1 AND s.branch_id=$2 AND ($3 OR s.cashier_id=$4 OR EXISTS (
          SELECT FROM ops.memberships WHERE branch_id=$2 AND staff_id=$4 AND role='counter'
        ))`, [id, branchId, allowed, actor.id]);
-    if (!sale) throw new OperationError(404, "Sale not found in this branch.");
+    if (!sale) {
+      const { rows: [legacy] } = await pool.query(
+        `SELECT s.id,s.created_at AS "createdAt",s.total::float8 AS subtotal,s.total::float8 AS total,
+          0 AS discount,b.name AS branch,a.name AS cashier,c.id AS "correctionId",c.reason AS "correctionReason",
+          (CASE WHEN r.id IS NULL THEN s.total ELSE 0 END)::float8 AS paid,
+          (CASE WHEN c.id IS NOT NULL AND r.id IS NULL THEN -s.total ELSE 0 END)::float8 AS balance,
+          c.id IS NOT NULL AS corrected,true AS legacy
+         FROM ops.retail_sales s JOIN ops.branches b ON b.id=s.branch_id JOIN ops.staff a ON a.id=s.cashier_id
+         LEFT JOIN ops.counter_sale_corrections c ON c.legacy_sale_id=s.id LEFT JOIN ops.legacy_cash_refunds r ON r.sale_id=s.id
+         WHERE s.branch_id=$1 AND s.id=$2`, [branchId, id]);
+      if (!legacy) throw new OperationError(404, "Sale not found in this branch.");
+      const { rows: lines } = await pool.query(`SELECT l.movement_id AS id,l.movement_id AS "issueId",p.sku,p.name,
+        l.quantity,l.unit_price::float8 AS "unitPrice",0 AS discount,false AS reserved
+        FROM ops.retail_sale_lines l JOIN ops.products p ON p.id=l.product_id WHERE l.sale_id=$1 ORDER BY p.sku`, [id]);
+      const { rows: payments } = await pool.query(`SELECT p.id,p.tender,p.amount::float8 AS amount,p.posted_at AS "postedAt",
+        CASE WHEN p.amount>0 AND r.id IS NULL THEN p.amount ELSE 0 END::float8 AS refundable,
+        CASE WHEN p.amount>0 THEN s.received::float8 END AS "cashReceived"
+        FROM ops.counter_posted_payments p JOIN ops.retail_sales s ON s.id=p.sale_id
+        LEFT JOIN ops.legacy_cash_refunds r ON r.sale_id=s.id WHERE s.id=$1 ORDER BY p.posted_at,p.id`, [id]);
+      return { ...legacy, lines, payments };
+    }
     const { rows: lines } = await pool.query(
       `SELECT l.id,l.sku,l.name,l.quantity,l.unit_price::float8 AS "unitPrice",l.discount::float8 AS discount,
-        l.job_id IS NOT NULL AS reserved,(l.issue_id IS NOT NULL OR comp.issue_id IS NOT NULL) AS issued
+        l.job_id IS NOT NULL AS reserved,coalesce(l.issue_id,comp.issue_id) AS "issueId"
        FROM ops.counter_sale_lines l LEFT JOIN ops.optical_job_components comp
          ON comp.job_id=l.job_id AND comp.product_id=l.product_id WHERE l.sale_id=$1 ORDER BY l.sku`, [id]);
     const { rows: payments } = await pool.query(
       `SELECT p.id,p.tender,p.amount::float8 AS amount,p.cash_received::float8 AS "cashReceived",
-        p.posted_at AS "postedAt",r.id AS "refundId" FROM ops.counter_payment_events p
-       LEFT JOIN ops.counter_payment_events r ON r.reverses_id=p.id WHERE p.sale_id=$1 ORDER BY p.posted_at,p.id`, [id]);
+        p.posted_at AS "postedAt",greatest(0,p.amount+coalesce(r.refunds,0))::float8 AS refundable
+       FROM ops.counter_payment_events p LEFT JOIN LATERAL (SELECT sum(amount) AS refunds FROM ops.counter_payment_events
+         WHERE reverses_id=p.id) r ON true WHERE p.sale_id=$1 ORDER BY p.posted_at,p.id`, [id]);
     return { ...sale, ...await saleBalance(pool, id), lines, payments };
   });
 
@@ -309,7 +342,7 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
          SELECT s.id,a.name AS payer,s.created_at AS "createdAt",${manilaDay}-(s.created_at AT TIME ZONE 'Asia/Manila')::date AS age,
            (s.total+coalesce(c.amount,0)-coalesce(p.paid,0))::float8 AS balance
          FROM ops.counter_sales s LEFT JOIN ops.billing_accounts a ON a.id=s.account_id
-         LEFT JOIN ops.counter_sale_corrections c ON c.sale_id=s.id
+         LEFT JOIN LATERAL (SELECT sum(amount) AS amount FROM ops.counter_sale_corrections WHERE sale_id=s.id) c ON true
          LEFT JOIN LATERAL (SELECT sum(amount) AS paid FROM ops.counter_payment_events WHERE sale_id=s.id) p ON true
          WHERE s.branch_id=$1
        ) SELECT *,sum(balance) OVER () AS outstanding,
@@ -330,7 +363,7 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
           (s.total+coalesce(c.amount,0)-coalesce(p.paid,0))::float8 AS balance,a.name AS payer
          FROM ops.counter_sales s LEFT JOIN ops.optical_jobs j ON j.sale_id=s.id
          LEFT JOIN ops.billing_accounts a ON a.id=s.account_id
-         LEFT JOIN ops.counter_sale_corrections c ON c.sale_id=s.id
+         LEFT JOIN LATERAL (SELECT sum(amount) AS amount FROM ops.counter_sale_corrections WHERE sale_id=s.id) c ON true
          LEFT JOIN LATERAL (SELECT sum(amount) AS paid FROM ops.counter_payment_events WHERE sale_id=s.id) p ON true
          WHERE s.branch_id=$1 AND s.patient_id IN (SELECT ops.patient_identity_ids($2))
          ORDER BY s.created_at DESC,s.id LIMIT 100`, [branchId, patient.id])).rows;

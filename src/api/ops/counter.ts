@@ -139,9 +139,10 @@ export async function saleBalance(db: Db, saleId: string) {
   const { rows: [row] } = await db.query<{ total: number; paid: number; balance: number; accountKind: string | null; corrected: boolean }>(
     `SELECT s.total::float8 AS total,coalesce(p.paid,0)::float8 AS paid,
        (s.total+coalesce(c.amount,0)-coalesce(p.paid,0))::float8 AS balance,
-       a.kind AS "accountKind",c.id IS NOT NULL AS corrected
+       a.kind AS "accountKind",coalesce(c.corrected,false) AS corrected
      FROM ops.counter_sales s LEFT JOIN ops.billing_accounts a ON a.id=s.account_id
-     LEFT JOIN ops.counter_sale_corrections c ON c.sale_id=s.id
+     LEFT JOIN LATERAL (SELECT sum(amount) AS amount,bool_or(kind='sale') AS corrected
+       FROM ops.counter_sale_corrections WHERE sale_id=s.id) c ON true
      LEFT JOIN LATERAL (SELECT sum(amount) AS paid FROM ops.counter_payment_events WHERE sale_id=s.id) p ON true
      WHERE s.id=$1`, [saleId]);
   return row!;

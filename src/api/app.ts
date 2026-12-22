@@ -12,6 +12,7 @@ import { registerAppointments } from "./ops/appointments.ts";
 import { registerOffline } from "./ops/offline.ts";
 import { registerCounterSales } from "./ops/counter-sales.ts";
 import { registerOpticalJobs } from "./ops/optical-jobs.ts";
+import { registerCounterReconciliation } from "./ops/counter-reconciliation.ts";
 
 export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { mode: "disabled" }) {
   const app = Fastify({ logger: true, disableRequestLogging: true });
@@ -96,6 +97,7 @@ export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { 
   registerOffline(app, pool, currentActor, identity.mode === "demo");
   registerCounterSales(app, pool, currentActor, identity.mode === "demo");
   registerOpticalJobs(app, pool, currentActor, identity.mode === "demo");
+  registerCounterReconciliation(app, pool, currentActor, identity.mode === "demo");
 
   return app;
 }
