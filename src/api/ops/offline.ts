@@ -19,7 +19,7 @@ const unitPrice = { type: "integer", minimum: 1, maximum: 9999999999 };
 const revision = { type: "string", pattern: "^(0|[1-9][0-9]{0,17})$" };
 const reason = text(240, 1);
 
-const stockCatalog = `SELECT p.id,p.sku,p.barcode,p.name,pr.unit_price::float8 AS "unitPrice",
+const stockCatalog = `SELECT p.id,p.sku,p.barcode,p.name,p.category,pr.unit_price::float8 AS "unitPrice",
   COALESCE(v.on_hand,0)::float8 AS "onHand",COALESCE(v.reserved,0)::float8 AS reserved,
   COALESCE(pos.revision,0)::text AS revision
   FROM ops.products p LEFT JOIN ops.checkout_prices pr ON pr.product_id=p.id AND pr.branch_id=$1

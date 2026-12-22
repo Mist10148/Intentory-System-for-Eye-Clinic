@@ -1,0 +1,279 @@
+import { useState } from "react";
+import { categoryNames, query, useData } from "./api";
+import { centavos, counterPath, counterRoute, manilaToday, paymentFrom, pesosInput, shortRef, TenderFields, tenderNames, type Tender } from "./counter-forms";
+import type { CounterSettings } from "./checkout-payment";
+import type { Shift } from "./offline-store";
+import type { Sync } from "./operations";
+import { money, timestamp } from "./procurement";
+import { RequestMessage, useSave, type ViewProps } from "./workspace";
+
+type PaymentRow = { id: string; saleId: string; tender: Tender; amount: number; postedAt: string };
+type SaleRow = { id: string; balance: number; payer?: string; total: number; createdAt: string; corrected?: boolean; age?: number };
+type SaleSummary = { rows: SaleRow[]; totals: { net: number; count: number }; collections: { tender: Tender; net: number }[]; paymentRows: PaymentRow[] };
+type SaleDetail = SaleRow & { subtotal: number; discount: number; discountKind?: string; paid: number; accountKind?: "hmo" | "company";
+  branch: string; cashier: string; guaranteeReference?: string; externalReference?: string; jobId?: string; jobStatus?: string;
+  correctionReason?: string; legacy?: boolean;
+  lines: { id: string; sku: string; name: string; quantity: number; unitPrice: number; discount: number; issueId?: string; reserved: boolean }[];
+  payments: (PaymentRow & { refundable: number; cashReceived: number | null })[];
+};
+
+export function PaymentTable({ props, rows, link = false }: { props: ViewProps; rows: PaymentRow[]; link?: boolean }) {
+  if (!rows.length) return <p className="muted">No posted payments in this view.</p>;
+  return <div className="table-region" role="region" tabIndex={0} aria-label="Posted payments">
+    <table><thead><tr><th>Time</th><th>Tender</th><th>Amount</th>{link && <th>Sale</th>}</tr></thead>
+      <tbody>{rows.map((p) => <tr key={p.id}><td>{timestamp(p.postedAt)}</td><td>{tenderNames[p.tender]}</td>
+        <td className="number">{money(p.amount)}</td>{link && <td><button className="link"
+          onClick={() => props.navigate(counterRoute("/sales", props.branchId, { sale: p.saleId }))}>{shortRef(p.saleId)}</button></td>}</tr>)}</tbody></table>
+  </div>;
+}
+
+function SalesDetail({ props, id, manager, cashier }: { props: ViewProps; id: string; manager: boolean; cashier: boolean }) {
+  const path = counterPath(props.branchId) + "/sales/" + id;
+  const result = useData<SaleDetail>(path, props.token, props.revision);
+  const shift = useData<{ shift: Shift | null }>(cashier ? "/operations/" + props.branchId + "/checkout" : null, props.token, props.revision);
+  const mutation = useSave(props);
+  const [tender, setTender] = useState<Tender>("cash");
+  const [refundId, setRefundId] = useState("");
+  const sale = result?.data;
+  if (!sale) return <RequestMessage loading={!result} error={result?.error} />;
+  const shiftId = shift?.data?.shift?.id;
+  const refund = sale.payments.find((payment) => payment.id === refundId);
+  const allowsCorrection = manager && !sale.corrected && (!sale.jobStatus || ["cancelled", "collected"].includes(sale.jobStatus));
+  return <>
+    <article className="panel counter-detail prescription-slip">
+      <div className="record-header"><div><h2>Internal sale summary · {shortRef(sale.id)}</h2>
+        <p>{sale.branch} · {sale.cashier} · {timestamp(sale.createdAt)}</p></div>
+        <span className={sale.balance ? "badge low" : "badge"}>{sale.balance > 0 ? "Balance due" : sale.balance < 0 ? "Credit to refund" : "Settled"}</span></div>
+      <p className="muted">Internal reference {sale.id}</p>
+      {sale.payer && <p>Billed to {sale.payer} · Guarantee {sale.guaranteeReference}</p>}
+      {sale.externalReference && <p>External document reference {sale.externalReference}</p>}
+      <ul className="sale-lines">{sale.lines.map((line) => <li key={line.id}><span>{line.name} · {line.sku} × {line.quantity}
+        {line.reserved && !line.issueId && " · Reserved for job"}</span><strong className="number">{money(line.unitPrice * line.quantity - line.discount)}</strong></li>)}</ul>
+      <dl className="counter-totals">
+        <div><dt>Subtotal</dt><dd>{money(sale.subtotal)}</dd></div>
+        {sale.discount > 0 && <div><dt>{sale.discountKind?.toUpperCase()} discount</dt><dd>{money(sale.discount)}</dd></div>}
+        <div><dt>Original sale total</dt><dd>{money(sale.total)}</dd></div>
+        <div><dt>Net payments</dt><dd>{money(sale.paid)}</dd></div>
+        <div><dt>{sale.balance < 0 ? "Credit to refund" : "Outstanding balance"}</dt><dd>{money(Math.abs(sale.balance))}</dd></div>
+      </dl>
+      {sale.correctionReason && <p>Correction · {sale.correctionReason}</p>}
+      <h3>Payment history</h3><PaymentTable props={props} rows={sale.payments} />
+      {sale.payments.filter((entry) => entry.cashReceived != null).map((entry) => <p key={entry.id}>
+        Cash received {money(entry.cashReceived!)} · Change {money(entry.cashReceived! - entry.amount)}
+      </p>)}
+    </article>
+    <div className="toolbar"><button className="secondary" onClick={() => window.print()}>Print internal summary</button>
+      {cashier && <button onClick={() => props.navigate(counterRoute("/checkout", props.branchId))}>New sale</button>}
+      {sale.jobId && <button className="secondary" onClick={() => props.navigate(counterRoute("/jobs", props.branchId, { job: sale.jobId! }))}>Open job</button>}
+    </div>
+    <RequestMessage error={mutation.error} />
+    {cashier && sale.balance > 0 && !sale.corrected && <section className="panel editor"><h2>Record installment</h2>
+      {shiftId ? <form onChange={() => props.setDirty(true)} onSubmit={(event) => {
+        event.preventDefault(); const form = new FormData(event.currentTarget);
+        void mutation.post(path + "/payments", { shiftId, payment: paymentFrom(form, tender, centavos(form.get("amount"))) },
+          "Payment posted.", () => event.currentTarget?.reset());
+      }}><TenderFields key={props.revision} tender={tender} onTender={setTender} amount={sale.balance} showAmount accountKind={sale.accountKind ?? undefined} />
+        <div className="actions"><button disabled={mutation.busy}>Confirm payment</button></div>
+      </form> : <p>Open a counter shift before collecting a payment.</p>}</section>}
+    {allowsCorrection && <section className="panel editor"><h2>Correct this sale</h2>
+      <form onChange={() => props.setDirty(true)} onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        void mutation.post(path + "/correct", { reason: form.get("reason"), returnedIssues: form.getAll("returned") },
+          "Sale correction posted. Review any remaining payment credit.");
+      }}>
+        <p>Confirm each issued line that physically returned in full and can go back into stock.</p>
+        {sale.lines.filter((line) => line.issueId).map((line) => <label className="check full" key={line.id}>
+          <input type="checkbox" name="returned" value={line.issueId} />{line.sku} × {line.quantity}
+        </label>)}
+        <label>Correction reason<textarea name="reason" required maxLength={240} /></label>
+        <div className="actions"><button disabled={mutation.busy}>Post sale correction</button></div>
+      </form>
+    </section>}
+    {cashier && sale.balance < 0 && <section className="panel editor"><h2>Record refund</h2>
+      {shiftId ? <form onChange={() => props.setDirty(true)} onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        void mutation.post(path + "/refund", { shiftId, paymentId: refundId,
+          amount: sale.legacy ? -sale.balance : centavos(form.get("refund")), reference: String(form.get("reference") ?? "") },
+        "Refund posted.", () => setRefundId(""));
+      }}>
+        <label>Original payment<select value={refundId} required onChange={(event) => setRefundId(event.target.value)}>
+          <option value="">Choose payment</option>{sale.payments.filter((p) => p.refundable > 0).map((p) => <option key={p.id} value={p.id}>
+            {tenderNames[p.tender]} · {money(p.refundable)} · {timestamp(p.postedAt)}
+          </option>)}
+        </select></label>
+        {refund && (sale.legacy ? <p>Refund {money(-sale.balance)} cash.</p> : <>
+          <label>Refund amount (PHP)<input name="refund" {...pesosInput} min=".01" max={(Math.min(-sale.balance, refund.refundable) / 100).toFixed(2)} required /></label>
+          {refund.tender !== "cash" && <label>Confirmed refund reference<input name="reference" maxLength={80} required /></label>}
+        </>)}
+        <div className="actions"><button disabled={!refund || mutation.busy}>Confirm refund record</button></div>
+      </form> : <p>Open a counter shift before recording a refund.</p>}
+    </section>}
+  </>;
+}
+
+export function CounterSales(props: ViewProps & { params: URLSearchParams }) {
+  const id = props.params.get("sale");
+  const [mode, setMode] = useState(props.params.get("view") === "balances" ? "balances" : "sales");
+  const [filter, setFilter] = useState({ from: manilaToday(), to: manilaToday() });
+  const [onlyOverdue, setOnlyOverdue] = useState(false);
+  const roles = props.session.branches.find((branch) => branch.id === props.branchId)?.roles ?? [];
+  const manager = props.session.actor.owner || roles.includes("manager");
+  const cashier = roles.includes("counter");
+  const base = counterPath(props.branchId);
+  const sales = useData<SaleSummary>(props.branchId && !id && mode !== "balances" ? base + "/sales?" + query(filter) : null, props.token, props.revision);
+  const balances = useData<{ rows: SaleRow[]; outstanding: number; overdue: number }>(
+    props.branchId && !id && mode === "balances" ? base + "/balances" : null, props.token, props.revision);
+  if (!props.branchId) return <p className="notice">Select a branch to review posted sales.</p>;
+  if (id) return <><div className="toolbar"><button className="secondary" onClick={() => props.navigate(counterRoute("/sales", props.branchId))}>Back to sales</button></div>
+    <SalesDetail props={props} id={id} manager={manager} cashier={cashier} /></>;
+  const current = mode === "balances" ? balances : sales;
+  const rows = mode === "balances" && onlyOverdue ? balances?.data?.rows.filter((row) => (row.age ?? 0) > 30) : current?.data?.rows;
+  return <>
+    <div className="toolbar" role="group" aria-label="Sales views">{["sales", "collections", "balances"].map((key) =>
+      <button key={key} className={mode === key ? "" : "secondary"} aria-pressed={mode === key} onClick={() => setMode(key)}>
+        {key[0].toUpperCase() + key.slice(1)}
+      </button>)}</div>
+    {mode !== "balances" ? <form className="toolbar" onSubmit={(event) => {
+      event.preventDefault(); const form = new FormData(event.currentTarget);
+      setFilter({ from: String(form.get("from")), to: String(form.get("to")) });
+    }}>
+      <label>From · Manila date<input type="date" name="from" defaultValue={filter.from} /></label>
+      <label>To · Manila date<input type="date" name="to" defaultValue={filter.to} /></label>
+      <button className="secondary">Apply dates</button>
+    </form> : <label className="check"><input type="checkbox" checked={onlyOverdue}
+      onChange={(event) => setOnlyOverdue(event.target.checked)} /> Only balances older than 30 days</label>}
+    <RequestMessage loading={!current} error={current?.error} />
+    {mode === "balances" && balances?.data && <div className="counter-metrics">
+      <div className="counter-metric"><span>Outstanding now</span><strong>{money(balances.data.outstanding)}</strong></div>
+      <div className="counter-metric"><span>Over 30 days</span><strong>{money(balances.data.overdue)}</strong></div>
+    </div>}
+    {mode === "sales" && sales?.data && <div className="counter-metrics">
+      <div className="counter-metric"><span>Net posted sales</span><strong>{money(sales.data.totals.net)}</strong></div>
+      <div className="counter-metric"><span>Sale count</span><strong>{sales.data.totals.count}</strong></div>
+    </div>}
+    {mode === "collections" && sales?.data ? <>
+      <div className="counter-metrics">{sales.data.collections.map((item) => <div key={item.tender} className="counter-metric">
+        <span>{tenderNames[item.tender]} · Net collected</span><strong>{money(item.net)}</strong>
+      </div>)}</div>
+      <PaymentTable props={props} rows={sales.data.paymentRows} link />
+    </> : <>
+      {rows?.length === 0 && <p className="notice">No records match this view.</p>}
+      {Boolean(rows?.length) && <div className="table-region" tabIndex={0} role="region" aria-label={mode === "balances" ? "Outstanding balances" : "Posted sales"}>
+        <table><thead><tr><th>Sale</th><th>Posted</th><th>Payer</th>{mode === "balances" ? <th>Age</th> : <th>Sale total</th>}<th>Balance</th></tr></thead>
+          <tbody>{rows?.map((row) => <tr key={row.id}><th scope="row"><button className="link"
+            onClick={() => props.navigate(counterRoute("/sales", props.branchId, { sale: row.id }))}>{shortRef(row.id)}</button>
+            {row.corrected && <small>Corrected</small>}</th><td>{timestamp(row.createdAt)}</td><td>{row.payer || "Customer"}</td>
+            <td className="number">{mode === "balances" ? row.age + " days" : money(row.total)}</td>
+            <td className="number">{money(row.balance)}</td></tr>)}</tbody></table>
+      </div>}
+    </>}
+  </>;
+}
+
+type ShiftRow = { id: string; cashier: string; openedAt: string; closedAt: string | null; expected: number | null;
+  count: number | null; variance: number | null; reviewReason?: string; reviewer?: string;
+  summary?: { openingCash: number; saleCount: number; tenders: { tender: Tender; received: number; refunded: number }[] } };
+
+export function CounterShifts(props: ViewProps & { sync: Sync }) {
+  const [selected, setSelected] = useState("");
+  const mutation = useSave(props);
+  const roles = props.session.branches.find((branch) => branch.id === props.branchId)?.roles ?? [];
+  const manager = props.session.actor.owner || roles.includes("manager");
+  const cashier = roles.includes("counter");
+  const online = props.sync.connection === "online";
+  const path = counterPath(props.branchId) + "/shifts";
+  const result = useData<ShiftRow[]>(props.branchId && online ? path : null, props.token, props.revision);
+  const movements = useData<PaymentRow[]>(props.branchId && online && selected ? path + "/" + selected + "/payments" : null, props.token, props.revision);
+  const pending = props.sync.entries.some((entry) => entry.branchId === props.branchId && entry.mode === "sale" && ["pending", "review", "staged"].includes(entry.status));
+  if (!props.branchId) return <p className="notice">Select a branch to open its shifts.</p>;
+  if (!online) return <p className="notice">Reconnect to close or reconcile a shift.</p>;
+  const rows = result?.data ?? [];
+  const open = rows.find((row) => !row.closedAt);
+  const detail = rows.find((row) => row.id === selected);
+  const variance = rows.filter((row) => Boolean(row.variance) && !row.reviewReason);
+  const operation = "/operations/" + props.branchId + "/shifts";
+  return <>
+    <RequestMessage error={result?.error || mutation.error} loading={!result} />
+    {cashier && result?.data && <section className="panel editor"><h2>{open ? "Close your shift" : "Open your shift"}</h2>
+      {open && <p>{open.cashier} · Opened {timestamp(open.openedAt)}</p>}
+      {open && pending ? <p className="notice">Sync or resolve this branch’s pending sales before closing.</p> :
+        <form key={open?.id || "open"} onChange={() => props.setDirty(true)} onSubmit={(event) => {
+          event.preventDefault();
+          const value = centavos(new FormData(event.currentTarget).get("cash"));
+          if (open) void mutation.post(operation + "/" + open.id + "/close", { count: value }, "Shift closed.", () => setSelected(open.id));
+          else void mutation.post(operation, { openingCash: value }, "Shift opened.");
+        }}>
+          <label>{open ? "Counted cash (PHP)" : "Opening cash (PHP)"}<input name="cash" {...pesosInput} defaultValue={open ? "" : "0"} required /></label>
+          <div className="actions"><button disabled={mutation.busy}>{open ? "Submit blind count" : "Open shift"}</button></div>
+        </form>}
+    </section>}
+    {manager && result?.data && <div className="counter-metrics"><div className="counter-metric">
+      <span>Unreviewed variances · Recent shifts</span><strong>{variance.length}</strong>
+    </div></div>}
+    {detail?.closedAt && <section className="panel counter-detail"><h2>{detail.cashier} · Closed {timestamp(detail.closedAt)}</h2>
+      <dl className="counter-totals">
+        {detail.summary && <div><dt>Opening cash</dt><dd>{money(detail.summary.openingCash)}</dd></div>}
+        <div><dt>Expected cash</dt><dd>{money(detail.expected ?? 0)}</dd></div>
+        <div><dt>Counted cash</dt><dd>{money(detail.count ?? 0)}</dd></div>
+        <div><dt>Variance</dt><dd>{money(detail.variance ?? 0)}</dd></div>
+        {detail.summary && <div><dt>Sales posted in shift</dt><dd>{detail.summary.saleCount}</dd></div>}
+      </dl>
+      {detail.summary && <ul>{detail.summary.tenders.map((tender) => <li key={tender.tender}>
+        {tenderNames[tender.tender]} · {money(tender.received)} received · {money(tender.refunded)} refunded
+      </li>)}</ul>}
+      <RequestMessage error={movements?.error} loading={!movements} />
+      {movements?.data && <PaymentTable props={props} rows={movements.data} link />}
+      {detail.reviewReason && <p>Reviewed by {detail.reviewer} · {detail.reviewReason}</p>}
+      {manager && Boolean(detail.variance) && !detail.reviewReason && <form onChange={() => props.setDirty(true)} onSubmit={(event) => {
+        event.preventDefault();
+        void mutation.post(path + "/" + detail.id + "/review", { reason: new FormData(event.currentTarget).get("reason") }, "Variance reviewed.");
+      }}><label>Manager review note<textarea name="reason" required maxLength={240} /></label>
+        <div className="actions"><button disabled={mutation.busy}>Resolve variance</button></div>
+      </form>}
+    </section>}
+    <div className="job-rows">{rows.filter((row) => Boolean(row.closedAt)).map((row) => <button className="counter-row" key={row.id}
+      aria-current={selected === row.id ? "true" : undefined} onClick={() => setSelected(row.id)}>
+      <span><strong>{row.cashier}</strong><small>{timestamp(row.closedAt!)}</small></span>
+      <span className={row.variance && !row.reviewReason ? "badge low" : "badge neutral"}>
+        {row.variance ? money(row.variance) + (row.reviewReason ? " · Reviewed" : " · Needs review") : "Balanced"}
+      </span></button>)}</div>
+  </>;
+}
+
+export function CounterSettingsView(props: ViewProps) {
+  const path = counterPath(props.branchId);
+  const settings = useData<CounterSettings>(props.branchId ? path + "/settings" : null, props.token, props.revision);
+  const mutation = useSave(props);
+  if (!props.branchId) return <p className="notice">Select a branch to manage its checkout setup.</p>;
+  if (!settings?.data) return <RequestMessage error={settings?.error} loading={!settings} />;
+  const data = settings.data;
+  return <>
+    <RequestMessage error={mutation.error} />
+    {props.session.actor.owner && <section className="panel editor"><h2>Discount policy</h2>
+      <form key={props.revision} onChange={() => props.setDirty(true)} onSubmit={(event) => {
+        event.preventDefault(); const form = new FormData(event.currentTarget);
+        void mutation.save(path + "/policy", "PUT", { statutoryBasisPoints: centavos(form.get("percent")),
+          eligibleCategories: form.getAll("category"), referralCentavos: centavos(form.get("referral")) }, "Policy saved.");
+      }}>
+        <label>Approved senior/PWD rate (%)<input name="percent" {...pesosInput} max="100" required defaultValue={data.policy.statutoryBasisPoints / 100} /></label>
+        <fieldset className="document-line"><legend>Eligible item categories</legend>{categoryNames.map((category) => <label key={category} className="check">
+          <input type="checkbox" name="category" value={category} defaultChecked={data.policy.eligibleCategories.includes(category)} />{category}
+        </label>)}</fieldset>
+        <label>Referral discount (PHP)<input name="referral" {...pesosInput} defaultValue={data.policy.referralCentavos / 100} required /></label>
+        <div className="actions"><button disabled={mutation.busy}>Save policy</button></div>
+      </form>
+    </section>}
+    <section className="panel editor"><h2>Company and HMO accounts</h2>
+      {data.accounts.length ? <ul>{data.accounts.map((account) => <li key={account.id}>{account.name} · {account.kind.toUpperCase()}</li>)}</ul> : <p>No billing accounts at this branch.</p>}
+      <form key={props.revision} className="toolbar" onChange={() => props.setDirty(true)} onSubmit={(event) => {
+        event.preventDefault(); const form = new FormData(event.currentTarget);
+        void mutation.post(path + "/accounts", { name: form.get("name"), kind: form.get("kind") }, "Billing account added.");
+      }}><label>Account name<input name="name" required maxLength={120} /></label>
+        <label>Account kind<select name="kind"><option value="company">Company</option><option value="hmo">HMO</option></select></label>
+        <button disabled={mutation.busy}>Add billing account</button>
+      </form>
+    </section>
+  </>;
+}

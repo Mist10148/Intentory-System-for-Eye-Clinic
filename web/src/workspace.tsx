@@ -8,6 +8,8 @@ import { ClinicalAdmin, Handoffs, Patients } from "./clinical";
 import { Appointments } from "./clinical-appointments";
 import { Checkout, PriceSettings, StockCounts, SyncQueue } from "./operations";
 import { useOfflineSync } from "./offline-sync";
+import { OpticalJobs } from "./optical-jobs";
+import { CounterSales, CounterSettingsView, CounterShifts } from "./counter-records";
 
 export type ViewProps = {
   token: string; session: Session; branchId: string; revision: number;
@@ -81,8 +83,12 @@ export function Workspace({ token, seedSession, signOut }: {
   const landedBranch = session.branches.find((item) => item.active && item.roles.some((role) => stockRoles.includes(role)));
   const clinicianBranch = session.branches.find((item) => item.active && item.roles.includes("optometrist"));
   const counterBranch = session.branches.find((item) => item.active && item.roles.includes("counter"));
+  const dispensingBranch = session.branches.find((item) => item.active && item.roles.includes("dispensing"));
+  const managerBranch = session.branches.find((item) => item.active && item.roles.includes("manager"));
   const landing = clinicianBranch ? `/patients?branch=${clinicianBranch.id}`
-    : owner ? "/branches" : counterBranch ? `/checkout?branch=${counterBranch.id}` : landedBranch ? `/inventory?branch=${landedBranch.id}` : "/branches";
+    : owner ? "/branches" : counterBranch ? `/checkout?branch=${counterBranch.id}`
+      : dispensingBranch ? `/jobs?branch=${dispensingBranch.id}` : managerBranch ? `/shifts?branch=${managerBranch.id}`
+      : landedBranch ? `/inventory?branch=${landedBranch.id}` : "/branches";
   const route = url.pathname === "/" ? new URL(landing, window.location.origin) : url;
   const effectiveBranch = route.searchParams.get("branch") || "";
   const selected = session.branches.find((item) => item.id === effectiveBranch);
@@ -97,8 +103,12 @@ export function Workspace({ token, seedSession, signOut }: {
   const canFindPatients = hasRole(["optometrist", "counter", "dispensing"]);
   const canSchedule = hasRole(["optometrist", "counter"]);
   const canCheckout = hasRole(["counter"]);
+  const canManageCounter = owner || hasRole(["manager"]);
+  const canUseJobs = canManageCounter || hasRole(["counter", "dispensing"]);
+  const canReviewSales = canManageCounter || canCheckout;
   const notInScope = Boolean(effectiveBranch && !selected);
-  const labels = [...new Set(owner ? ["Owner"] : (selected ? selected.roles : session.branches.flatMap((item) => item.roles)).map((role) => roleNames[role]))];
+  const labels = [...new Set([...(owner ? ["Owner"] : []),
+    ...(selected ? selected.roles : session.branches.flatMap((item) => item.roles)).map((role) => roleNames[role])])];
   const section = route.pathname;
 
   function allowLeave() {
@@ -150,6 +160,7 @@ export function Workspace({ token, seedSession, signOut }: {
     "/purchasing": "Purchasing", "/transfers": "Transfers",
     "/patients": "Patients", "/handoffs": "Prescription handoffs", "/appointments": "Appointments", "/clinical-admin": "Clinical settings",
     "/checkout": "Checkout", "/stock-counts": "Physical stock counts", "/sync": "Sync queue", "/prices": "Checkout prices",
+    "/jobs": "Optical jobs", "/sales": "Sales and balances", "/shifts": "Cashier shifts", "/counter-settings": "Counter setup",
   };
   const localRoute = section === "/checkout" || section === "/stock-counts" || section === "/sync";
   const pending = sync.entries.filter((entry) => entry.status === "pending" || entry.status === "review").length;
@@ -158,10 +169,12 @@ export function Workspace({ token, seedSession, signOut }: {
     [canReadLedger,"/transfers","Transfers"], [canReadLedger,"/ledger","Stock ledger"], [canFindPatients,"/patients","Patients"],
     [canFindPatients,"/handoffs","Prescription handoffs"], [canSchedule,"/appointments","Appointments"],
     [owner,"/clinical-admin","Clinical settings"], [canCheckout,"/checkout","Checkout"],
+    [canUseJobs,"/jobs","Optical jobs"], [canReviewSales,"/sales","Sales and balances"],
+    [canReviewSales,"/shifts","Cashier shifts"], [canManageCounter,"/counter-settings","Counter setup"],
     [canReadLedger,"/stock-counts","Stock counts"], [owner,"/prices","Checkout prices"], [true,"/sync","Sync queue"],
   ] as const;
-  const priority = [canCheckout ? "/checkout" : canFindPatients ? "/patients" : "/inventory",
-    canCheckout ? "/inventory" : canSchedule ? "/appointments" : "/stock-counts", "/sync"];
+  const priority = [canCheckout ? "/checkout" : canFindPatients && !hasRole(["dispensing"]) ? "/patients" : canUseJobs ? "/jobs" : "/inventory",
+    canCheckout ? "/jobs" : canManageCounter ? "/shifts" : canSchedule ? "/appointments" : hasRole(["dispensing"]) ? "/patients" : "/stock-counts", "/sync"];
   const phonePrimary = priority.flatMap((path) => secondary.filter((entry) => entry[0] && entry[1] === path));
   function nav(path: string, label: string) {
     const href = path + (scope ? "?" + scope : "");
@@ -209,7 +222,11 @@ export function Workspace({ token, seedSession, signOut }: {
           : section === "/handoffs" && canFindPatients ? <Handoffs key={route.href} {...props} params={route.searchParams} />
           : section === "/appointments" && canSchedule ? <Appointments key={route.href} {...props} />
           : section === "/clinical-admin" && owner ? <ClinicalAdmin key={route.href} {...props} />
-          : section === "/checkout" && canCheckout ? <Checkout key={effectiveBranch} {...props} sync={sync} />
+          : section === "/checkout" && canCheckout ? <Checkout key={route.href} {...props} sync={sync} handoffId={route.searchParams.get("handoff") ?? undefined} />
+          : section === "/jobs" && canUseJobs ? <OpticalJobs key={route.href} {...props} params={route.searchParams} />
+          : section === "/sales" && canReviewSales ? <CounterSales key={route.href} {...props} params={route.searchParams} />
+          : section === "/shifts" && canReviewSales ? <CounterShifts key={effectiveBranch} {...props} sync={sync} />
+          : section === "/counter-settings" && canManageCounter ? <CounterSettingsView key={effectiveBranch} {...props} />
           : section === "/stock-counts" && canReadLedger ? <StockCounts key={effectiveBranch} {...props} sync={sync} />
           : section === "/prices" && owner ? <PriceSettings key={effectiveBranch} {...props} />
           : section === "/sync" ? <SyncQueue {...props} sync={sync} />

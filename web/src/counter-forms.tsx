@@ -1,0 +1,88 @@
+import { useState } from "react";
+import { api, query, write } from "./api";
+import { RequestMessage, type ViewProps } from "./workspace";
+
+export const pesosInput = { type: "number", min: "0", max: "9999999999.99", step: ".01", inputMode: "decimal" as const };
+export const centavos = (value: FormDataEntryValue | string | null) => Math.round(Number(value) * 100);
+export const counterPath = (branch: string) => "/counter/" + branch;
+export const counterRoute = (route: string, branch: string, params: Record<string, string> = {}) => route + "?" + query({ branch, ...params });
+export const manilaToday = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+export const shortRef = (id: string) => id.slice(0, 8).toUpperCase();
+
+export type PatientChoice = { id: string; patientNumber: string; firstName: string; lastName: string; discountEligibility?: string };
+export type HandoffChoice = { id: string; patientId: string; patientName: string; patientNumber: string; version: number; valid: boolean };
+export type Tender = "cash" | "card" | "ewallet" | "company" | "hmo";
+export const tenderNames: Record<Tender, string> = { cash: "Cash", card: "Card", ewallet: "E-wallet", company: "Company", hmo: "HMO" };
+
+export function PatientPicker({ props, label, selected, onSelect }: {
+  props: ViewProps; label: string; selected: PatientChoice | null; onSelect: (value: PatientChoice | null) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const [results, setResults] = useState<PatientChoice[]>();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function find() {
+    if (!search.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      setResults(await api<PatientChoice[]>("/clinical/" + props.branchId + "/patients/search", props.token, write("POST", { search })));
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "Could not find patients.");
+    } finally { setBusy(false); }
+  }
+  if (selected) return <div className="counter-selection">
+    <strong>{selected.firstName} {selected.lastName}</strong><span>{selected.patientNumber}</span>
+    <button className="link" type="button" onClick={() => { setResults(undefined); onSelect(null); }}>Change {label.toLowerCase()}</button>
+  </div>;
+  return <div className="counter-selection">
+    <form className="toolbar counter-search" onSubmit={(event) => { event.preventDefault(); void find(); }}>
+      <label>{label}<input type="search" placeholder="Name or patient number" value={search}
+        onChange={(event) => { setSearch(event.target.value); setResults(undefined); }} required /></label>
+      <button className="secondary" disabled={busy}>Find</button>
+    </form>
+    <RequestMessage error={error} loading={busy} />
+    {results?.length === 0 && <p role="status">No matching patients at this branch.</p>}
+    {results && results.length > 0 && <ul className="patient-options">
+      {results.map((patient) => <li key={patient.id}><button className="link" type="button" onClick={() => onSelect(patient)}>
+        {patient.firstName} {patient.lastName} · {patient.patientNumber}
+      </button></li>)}
+    </ul>}
+  </div>;
+}
+
+export function JobFields() {
+  return <div className="counter-fields">
+    <label>Lab<input name="lab" required maxLength={120} /></label>
+    <label>Supplier<input name="supplier" maxLength={120} /></label>
+    <label>Promised date<input name="promisedOn" type="date" defaultValue={manilaToday()} required /></label>
+    <label>Production instructions<textarea name="instructions" rows={2} maxLength={500} /></label>
+  </div>;
+}
+
+export function jobFrom(form: FormData) {
+  return { lab: String(form.get("lab")), supplier: String(form.get("supplier") ?? ""),
+    instructions: String(form.get("instructions") ?? ""), promisedOn: String(form.get("promisedOn")) };
+}
+
+export function TenderFields({ tender, onTender, amount, showAmount = false, accountKind }: {
+  tender: Tender; onTender: (value: Tender) => void; amount: number; showAmount?: boolean; accountKind?: "company" | "hmo";
+}) {
+  const choices: Tender[] = ["cash", "card", "ewallet"];
+  if (accountKind) choices.push(accountKind);
+  return <div className="counter-fields">
+    <label>Tender<select name="tender" value={tender} onChange={(event) => onTender(event.target.value as Tender)}>
+      {choices.map((key) => <option key={key} value={key}>{tenderNames[key]}</option>)}
+    </select></label>
+    {showAmount && <label>Payment amount (PHP)<input name="amount" {...pesosInput} min=".01" max={(amount / 100).toFixed(2)} required /></label>}
+    {tender === "cash"
+      ? <label>Cash received (PHP)<input name="received" {...pesosInput} required /></label>
+      : <label>Confirmed payment reference<input name="paymentReference" required maxLength={80} autoComplete="off"
+        aria-describedby="payment-reference-help" /><small id="payment-reference-help">Enter the confirmation reference from the external payment.</small></label>}
+  </div>;
+}
+
+export function paymentFrom(form: FormData, tender: Tender, amount: number) {
+  return { tender, amount, received: tender === "cash" ? centavos(form.get("received")) : 0,
+    reference: tender === "cash" ? "" : String(form.get("paymentReference") ?? "").trim() };
+}

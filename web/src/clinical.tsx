@@ -4,6 +4,7 @@ import { manilaTime } from "./clinical-appointments";
 import { Checkups, PrescriptionList, RxValues } from "./clinical-exams";
 import { downloadClinical, patientName, patientRoute, PatientOverview, PatientSearch, type Patient, type PatientProps } from "./clinical-patients";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
+import { money } from "./procurement";
 import type { ExamValues } from "../../src/api/ops/exam-fields";
 
 type RouteProps = ViewProps & { params: URLSearchParams };
@@ -116,6 +117,29 @@ function Recalls({ props, patient, base }: PatientProps) {
   </>;
 }
 
+function PatientOrders({ props, patient }: { props: RouteProps; patient: Patient }) {
+  const result = useData<{ id: string; jobId?: string; status?: string; promisedOn?: string; createdAt: string;
+    total: number; paid: number; balance: number; payer?: string; discountKind?: string }[]>(
+    `/counter/${props.branchId}/patients/${patient.id}/orders`, props.token, props.revision);
+  const roles = props.session.branches.find((branch) => branch.id === props.branchId)?.roles ?? [];
+  return <section className="panel"><h2>Orders and payments</h2>
+    <RequestMessage loading={!result} error={result?.error} />
+    {result?.data?.length === 0 && <p className="muted">No customer orders or payments recorded.</p>}
+    <div className="document-lines">{result?.data?.map((sale) => <article className="document-line" key={sale.id}>
+      <strong>{manilaTime.format(new Date(sale.createdAt))}</strong>
+      <p>{money(sale.total)} total · {money(sale.paid)} paid · {money(Math.abs(sale.balance))} {sale.balance < 0 ? "credit" : "due"}</p>
+      {sale.payer && <p>Billed to {sale.payer}</p>}
+      {sale.discountKind && <p>Discount · {sale.discountKind.toUpperCase()}</p>}
+      {sale.status && <p>Job · {sale.status.replaceAll("_", " ")} · Promised {sale.promisedOn}</p>}
+      <div className="actions">
+        {roles.includes("counter") && <button className="link" onClick={() => props.navigate("/sales?" + query({ branch: props.branchId, sale: sale.id }))}>Open sale</button>}
+        {sale.jobId && roles.some((role) => role === "counter" || role === "dispensing") && <button className="link"
+          onClick={() => props.navigate("/jobs?" + query({ branch: props.branchId, job: sale.jobId! }))}>Open job</button>}
+      </div>
+    </article>)}</div>
+  </section>;
+}
+
 export function Patients(props: RouteProps) {
   const branch = props.session.branches.find((item) => item.id === props.branchId);
   const clinical = branch?.roles.includes("optometrist") ?? false;
@@ -144,7 +168,7 @@ export function Patients(props: RouteProps) {
         <button key={key} aria-pressed={key === tab} className={key === tab ? "" : "secondary"}
           onClick={() => props.navigate(patientRoute(props.branchId, { patient: patient.id, tab: key }))}>{label}</button>)}</div>
       {tab === "overview" && <PatientOverview props={props} patient={patient} base={base} editable={editable} />}
-      {tab === "orders" && <section className="panel"><h2>Orders and payments</h2><p className="muted">No customer orders or payments recorded.</p></section>}
+      {tab === "orders" && <PatientOrders props={props} patient={patient} />}
       {clinical && tab === "checkups" && <Checkups args={{ props, patient, base }} visitId={visit} />}
       {clinical && tab === "prescriptions" && <PrescriptionList props={props} patient={patient} base={base} />}
       {clinical && tab === "documents" && <Documents args={{ props, patient, base }} visit={visit} />}
@@ -159,6 +183,7 @@ export function Handoffs(props: RouteProps) {
   const base = `/clinical/${props.branchId}/handoffs`;
   const list = useData<Handoff[]>(props.branchId && !id ? base : null, props.token, props.revision);
   const detail = useData<Handoff>(props.branchId && id ? base + "/" + id : null, props.token, props.revision);
+  const roles = props.session.branches.find((branch) => branch.id === props.branchId)?.roles ?? [];
   if (!props.branchId) return <p className="notice">Select an assigned branch to open dispensing handoffs.</p>;
   if (id) return <>
     <div className="toolbar"><button className="secondary" onClick={() => props.navigate("/handoffs?" + query({ branch: props.branchId }))}>Back to handoffs</button></div>
@@ -167,6 +192,11 @@ export function Handoffs(props: RouteProps) {
       <p>{detail.data.patientNumber} · Prescription v{detail.data.version} · {detail.data.valid ? "Valid" : "Expired"}</p>
       <p className="muted">Handoff {detail.data.id}</p>
       {detail.data.snapshot && <RxValues snapshot={detail.data.snapshot} />}
+      {detail.data.valid && <div className="actions">
+        {roles.includes("counter") && <button onClick={() => props.navigate("/checkout?" + query({ branch: props.branchId, handoff: id }))}>Start sale with this Rx</button>}
+        {roles.some((role) => role === "counter" || role === "dispensing") && <button className="secondary"
+          onClick={() => props.navigate("/jobs?" + query({ branch: props.branchId, new: "1", handoff: id }))}>Reserve standalone job</button>}
+      </div>}
     </section>}
   </>;
   return <>

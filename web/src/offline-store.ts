@@ -2,7 +2,7 @@ import type { Session } from "./api";
 
 export type Mode = "sale" | "count";
 export type CatalogItem = { id: string; sku: string; barcode: string | null; name: string; unitPrice: number | null;
-  onHand: number; reserved: number; revision: string };
+  onHand: number; reserved: number; revision: string; category?: string };
 export type Shift = { id: string; openedAt: string };
 export type CaptureScope = { key: string; id: string; expiresAt: string; capturedAt: string; products: CatalogItem[];
   actorId: string; branchId: string; mode: Mode; deviceId: string; shift: Shift | null; session: Session };

@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { api, query, useData, write } from "./api";
+import { api, categoryNames, query, useData, write } from "./api";
 import { enrolledDevice, readScope, saveIntent, saveScope, scopeKey, updateIntent,
   type CaptureScope, type CatalogItem, type Intent, type Mode, type Shift } from "./offline-store";
 import { money, timestamp } from "./procurement";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 import type { useOfflineSync } from "./offline-sync";
+import { CheckoutPayment, type CheckoutLine, type CounterSettings } from "./checkout-payment";
+import { counterPath, counterRoute } from "./counter-forms";
 
 export type Sync = ReturnType<typeof useOfflineSync>;
 type OperationView = ViewProps & { sync: Sync };
@@ -92,40 +94,56 @@ export function PriceSettings(props: ViewProps) {
   </>;
 }
 
-export function Checkout(props: OperationView) {
+export function Checkout(props: OperationView & { handoffId?: string }) {
   const online = props.sync.connection === "online";
   const data = useData<CheckoutView>(props.branchId && online ? base(props) + "/checkout" : null, props.token, props.revision);
   const enrolled = useEnrollment(props, "sale");
   const mutation = useSave(props);
-  const [cart, setCart] = useState<Record<string, { product: CatalogItem; quantity: number }>>({});
+  const [cart, setCart] = useState<Record<string, CheckoutLine>>({});
   const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("");
+  const [removed, setRemoved] = useState<CheckoutLine>();
+  const [scanStatus, setScanStatus] = useState("");
+  const [advanced, setAdvanced] = useState(Boolean(props.handoffId));
+  const scan = useRef<HTMLInputElement>(null);
+  const cartHeading = useRef<HTMLHeadingElement>(null);
   const [cash, setCash] = useState("");
   const [review, setReview] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [last, setLast] = useState<{ id: string; expected: number; count: number; variance: number }>();
   const [error, setError] = useState("");
   const [printId, setPrintId] = useState("");
   const submitting = useRef(false);
   const printable = useData<SaleSummary>(online && printId ? base(props) + "/sales/" + printId : null, props.token);
   const checkout = data?.data;
+  const settings = useData<CounterSettings>(online && props.branchId ? counterPath(props.branchId) + "/settings" : null, props.token, props.revision);
   const products = checkout?.products ?? enrolled.scope?.products ?? [];
   const shift = checkout ? checkout.shift : enrolled.scope?.shift;
   const items = Object.values(cart);
   const total = items.reduce((sum, item) => sum + (item.product.unitPrice ?? 0) * item.quantity, 0);
-  const pending = props.sync.entries.some((item) => item.branchId === props.branchId && item.mode === "sale" && ["pending","review"].includes(item.status));
-  const matches = products.filter((item) => `${item.name} ${item.sku} ${item.barcode ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const matches = products.filter((item) => (!category || item.category === category) &&
+    `${item.name} ${item.sku} ${item.barcode ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()));
   if (!props.branchId) return <p className="notice">Select your assigned branch to open checkout.</p>;
 
-  function setQuantity(product: CatalogItem, amount: number) {
+  function setQuantity(product: CatalogItem, amount: number, reserved = cart[product.id]?.reserved ?? false) {
+    const current = products.find((item) => item.id === product.id);
+    if (amount && (!current || amount > current.onHand - current.reserved)) {
+      setError(`${product.sku} has only ${current ? current.onHand - current.reserved : 0} available at this branch.`);
+      return false;
+    }
+    setError("");
     setCart((before) => {
       const next = { ...before };
-      if (amount > 0) next[product.id] = { product, quantity: amount };
+      if (amount > 0) next[product.id] = { product: current ?? product, quantity: amount, reserved };
       else delete next[product.id];
       return next;
     });
     props.setDirty(true);
+    return true;
   }
-  function clear() { setCart({}); setCash(""); setReview(false); props.setDirty(false); }
+  function clear() {
+    setCart({}); setRemoved(undefined); setCash(""); setReview(false); setScanStatus(""); props.setDirty(false);
+    scan.current?.focus();
+  }
   async function pay() {
     if (submitting.current || !shift || !items.length) return;
     const payload = { shiftId: shift.id, cash: inCentavos(cash), leaseId: enrolled.scope?.id ?? null, deviceId: enrolled.scope?.deviceId ?? null,
@@ -156,56 +174,76 @@ export function Checkout(props: OperationView) {
       onClick={() => void mutation.save(base(props) + "/shifts","POST",undefined,"Cash shift opened.")}>Open cash shift</button></div>}
     {shift && (checkout?.checkoutEnabled || !online) && <div className="checkout-layout">
       <section className="panel">
-        <h2>Walk-in cash sale</h2>
-        <form className="toolbar" onSubmit={(event) => {
+        <div className="record-header"><h2>{advanced ? "New order" : "Walk-in cash sale"}</h2>
+          {online && settings?.data?.enabled && !props.handoffId && <button type="button" className="secondary" onClick={() => {
+            if (advanced && items.some((item) => item.reserved)) { setError("Remove reserved items before switching to walk-in cash."); return; }
+            setAdvanced(!advanced);
+          }}>{advanced ? "Walk-in cash" : "Patient, job or other tender"}</button>}
+        </div>
+        <form className="toolbar scan-form" onSubmit={(event) => {
           event.preventDefault();
           const code = search.trim().toUpperCase();
-          const item = products.find((product) => code === product.sku.toUpperCase() || code === product.barcode?.toUpperCase());
-          if (!item) { setError("Choose a matching SKU or scan its barcode."); return; }
-          setError(""); setQuantity(item,(cart[item.id]?.quantity ?? 0)+1); setSearch("");
+          const candidates = code ? products.filter((product) => code === product.sku.toUpperCase() || code === product.barcode?.toUpperCase()) : [];
+          if (candidates.length !== 1) {
+            setScanStatus(""); setCategory("");
+            setError(candidates.length > 1 ? "More than one item matches this code. Choose the exact product below." : "Unknown code. Check the label or search by product name.");
+            scan.current?.focus(); scan.current?.select(); return;
+          }
+          const item = candidates[0]!;
+          if (setQuantity(item, (cart[item.id]?.quantity ?? 0) + 1)) { setSearch(""); setScanStatus(`Added ${item.sku}.`); }
+          scan.current?.focus(); scan.current?.select();
         }}>
-          <label>Scan barcode or search<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+          <label>Scan barcode or search<input ref={scan} type="search" value={search} autoComplete="off"
+            onChange={(event) => { setSearch(event.target.value); setScanStatus(""); setError(""); }} /></label>
           <button className="secondary">Add exact code</button>
         </form>
+        <div className="toolbar"><label>Category<select value={category} onChange={(event) => setCategory(event.target.value)}>
+          <option value="">All categories</option>{categoryNames.map((name) => <option key={name}>{name}</option>)}
+        </select></label><p className="muted" role="status">{scanStatus}</p></div>
         {matches.length === 0 && <p className="notice">No priced products match this branch search.</p>}
+        {matches.length > 80 && <p className="muted">Showing 80 of {matches.length} matches. Search or filter to find another item.</p>}
         <div className="document-lines">{matches.slice(0, 80).map((item) => <article className="document-line record-header" key={item.id}>
-          <div><strong>{item.name}</strong><p>{item.sku} · {money(item.unitPrice ?? 0)} · {item.onHand-item.reserved} available in snapshot</p></div>
-          <button className="secondary" onClick={() => setQuantity(item,(cart[item.id]?.quantity ?? 0)+1)}>Add {item.sku}</button>
+          <div><strong>{item.name}</strong><p>{item.sku} · {money(item.unitPrice ?? 0)} · {item.onHand-item.reserved} available{online ? "" : " in snapshot"}</p></div>
+          <button className="secondary" disabled={item.onHand-item.reserved <= (cart[item.id]?.quantity ?? 0)}
+            onClick={() => { if (setQuantity(item,(cart[item.id]?.quantity ?? 0)+1)) setScanStatus(`Added ${item.sku}.`); }}>Add {item.sku}</button>
         </article>)}</div>
       </section>
       <section className="panel cart-pane" aria-label="Cart">
-        <h2>Order review</h2>
+        <h2 tabIndex={-1} ref={cartHeading}>Order review</h2>
         {items.length === 0 && <p className="muted">The cart is empty.</p>}
-        {items.map(({product,quantity}) => <div className="document-line" key={product.id}><strong>{product.name}</strong>
-          <div className="actions"><label>Units · {product.sku}<input type="number" min={1} max={999999} value={quantity}
+        {items.map(({product,quantity,reserved}) => <div className="document-line" key={product.id}><strong>{product.name}</strong>
+          <div className="actions"><label>Units · {product.sku}<input type="number" min={1} max={products.find((item) => item.id === product.id)?.onHand ?? 999999} value={quantity}
             onChange={(event) => { const next = Number(event.target.value); if (Number.isInteger(next) && next > 0 && next <= 999999) setQuantity(product,next); }} />
-          </label><button className="secondary" onClick={() => setQuantity(product,0)}>Remove</button></div>
+          </label>{advanced && <label>Fulfillment<select value={reserved ? "job" : "retail"}
+            onChange={(event) => setQuantity(product, quantity, event.target.value === "job")}>
+            <option value="retail">Issue at sale</option><option value="job">Reserve for pickup</option>
+          </select></label>}
+          <button className="secondary" aria-label={`Remove ${product.sku}`} onClick={() => {
+            setRemoved({ product, quantity, reserved }); setQuantity(product,0);
+          }}>Remove</button></div>
         </div>)}
-        <p><strong>Total {money(total)}</strong></p>
-        {items.length > 0 && <form onSubmit={(event) => { event.preventDefault(); void pay(); }}>
+        {removed && <p role="status">Removed {removed.product.sku}. <button className="link" onClick={() => {
+          if (setQuantity(removed.product, removed.quantity + (cart[removed.product.id]?.quantity ?? 0), removed.reserved)) setRemoved(undefined);
+        }}>Undo remove</button></p>}
+        <p><strong>{advanced ? "Cart subtotal" : "Total"} {money(total)}</strong></p>
+        {advanced ? <CheckoutPayment props={props} settings={settings?.data} items={items} shift={shift}
+          handoffId={props.handoffId ?? ""} online={online} clear={clear} /> :
+          items.length > 0 && <form onSubmit={(event) => { event.preventDefault(); void pay(); }}>
           <label>Cash received (PHP)<input {...moneyInput} value={cash} onChange={(event) => { setCash(event.target.value); props.setDirty(true); }} /></label>
           <p>Change {money(Math.max(0,inCentavos(cash)-total))}</p>
           <RequestMessage error={error || mutation.error} />
           <div className="actions"><button disabled={busy || mutation.busy}>Confirm cash sale</button></div>
         </form>}
-        {review && <button className="link" onClick={() => setReview(false)}>Close review</button>}
+        {review && <button className="link" onClick={() => { setReview(false); scan.current?.focus(); }}>Back to scanning</button>}
       </section>
-      {items.length > 0 && <div className="phone-cart"><span>{items.reduce((n,item) => n+item.quantity,0)} units · {money(total)}</span>
+      {items.length > 0 && !review && <div className="phone-cart"><span>{items.reduce((n,item) => n+item.quantity,0)} units · {money(total)}</span>
         <button onClick={() => {
           setReview(true);
-          document.querySelector(".cart-pane")?.scrollIntoView({ block:"start" });
-          document.querySelector<HTMLInputElement>(".cart-pane form input")?.focus({ preventScroll:true });
+          cartHeading.current?.scrollIntoView({ block:"start" });
+          cartHeading.current?.focus({ preventScroll:true });
         }}>Review order</button></div>}
     </div>}
-    {online && shift && <section className="panel editor"><h2>Close cash shift</h2>
-      {pending ? <p className="notice">Resolve this branch's pending sales before closing.</p> : <form onSubmit={(event) => {
-        event.preventDefault();
-        void mutation.post<{ id: string; expected: number; count: number; variance: number }>(base(props) + `/shifts/${shift.id}/close`,
-          { count: inCentavos(new FormData(event.currentTarget).get("cashCount")) },"Shift closed.",setLast);
-      }}><label>Counted cash (PHP)<input {...moneyInput} name="cashCount" /></label>
-        <div className="actions"><button disabled={mutation.busy}>Submit cash count</button></div></form>}
-    </section>}
-    {last && <p className="notice">Expected {money(last.expected)} · Counted {money(last.count)} · Variance {money(last.variance)}</p>}
+    {online && <div className="toolbar"><button className="secondary" onClick={() => props.navigate(counterRoute("/shifts", props.branchId))}>Open shift workspace</button></div>}
     {checkout?.sales.length ? <section className="panel"><h2>Recent posted sales</h2><ul>{checkout.sales.map((sale) =>
       <li key={sale.id}>{timestamp(sale.createdAt)} · {money(sale.total)} · <button className="link" onClick={() => setPrintId(sale.id)}>Open sale summary</button></li>)}</ul></section> : null}
     {printId && <section className="panel item-detail">
