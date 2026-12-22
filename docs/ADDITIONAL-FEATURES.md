@@ -2,6 +2,8 @@
 
 See the [Phase 5 walkthrough](PHASE-5.md) for the implementation and local verification of staff records, targets, commissions and owner alerts.
 
+Use the [Phase 7 coverage record](PHASE-7-COVERAGE.md) to connect these source requirements to automated checks and remaining clinic acceptance.
+
 This index maps the four-page **Additional Features.pdf** supplied for the project to its requirements and verification. Use the source PDF for named fields, limits and release placement. Use the [HTML prototype matrix](TRACEABILITY.md) for compatible designs and existing interactions.
 
 ## Page 1 · Patient and checkup
