@@ -22,7 +22,8 @@
     "check:phase3": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3",
     "check:offline": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline",
     "check:phase4": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4",
-    "check:phase5": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5"
+    "check:phase5": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5",
+    "check:phase6": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5 --offline-browser"
   },
   "dependencies": {
     "aws-jwt-verify": "5.2.1",
@@ -39,6 +40,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
     "oidc-client-ts": "3.5.0",
+    "playwright": "1.66.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "typescript": "5.9.3",

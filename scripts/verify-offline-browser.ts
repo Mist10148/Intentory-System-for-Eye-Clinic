@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, resolve, sep } from "node:path";
+import { chromium, type Page } from "playwright";
+import pg from "pg";
+import { buildApp } from "../src/api/app.ts";
+
+const mime: Record<string, string> = {
+  ".html": "text/html", ".js": "application/javascript", ".css": "text/css",
+  ".png": "image/png", ".webmanifest": "application/manifest+json",
+};
+const assets = resolve("dist/web");
+
+async function signIn(page: Page, name: string) {
+  await page.getByRole("button", { name, exact: true }).click();
+  await page.getByRole("button", { name: "Sign out" }).waitFor();
+}
+
+export async function verifyOfflineBrowser(connectionString: string) {
+  const db = new pg.Pool({ connectionString });
+  const app = buildApp(db, undefined, { mode: "demo" });
+  await readFile(resolve(assets, "index.html"));
+  const server = createServer(async (request, response) => {
+    try {
+      const url = new URL(request.url ?? "/", "http://127.0.0.1");
+      if (url.pathname.startsWith("/api/")) {
+        const chunks: Buffer[] = [];
+        for await (const chunk of request) chunks.push(chunk);
+        const content = Buffer.concat(chunks);
+        const method = (request.method ?? "GET") as "GET" | "POST" | "PUT" | "DELETE";
+        const result = await app.inject({ url: url.pathname + url.search, method,
+          headers: request.headers, payload: content.length ? content : undefined });
+        response.writeHead(result.statusCode, result.headers).end(result.rawPayload);
+        return;
+      }
+      const path = extname(url.pathname) ? url.pathname : "/index.html";
+      const filename = resolve(assets, "." + path);
+      if (!filename.startsWith(assets + sep)) {
+        response.writeHead(404).end();
+        return;
+      }
+      const body = await readFile(filename);
+      response.writeHead(200, { "content-type": mime[extname(path)] ?? "application/octet-stream", "cache-control": "no-store" }).end(body);
+    } catch {
+      response.writeHead(404).end();
+    }
+  });
+  try {
+    await new Promise<void>((accept, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", accept);
+    });
+    const address = server.address();
+    assert(address && typeof address !== "string");
+    const origin = "http://127.0.0.1:" + address.port;
+    const executablePath = process.env.OFFLINE_BROWSER_EXECUTABLE;
+    const browser = await chromium.launch({ executablePath });
+    try {
+      const { rows: [branch] } = await db.query("SELECT id FROM ops.branches WHERE code='ILOILO-CITY-DEMO'");
+      const { rows: [clerk] } = await db.query("SELECT id FROM ops.staff WHERE name='Demo Stock Clerk'");
+      const sku = "PHASE6-BROWSER-" + randomUUID().slice(0, 8).toUpperCase();
+      const { rows: [product] } = await db.query(`INSERT INTO ops.products(sku,name,category,reorder_point)
+        VALUES ($1,'Synthetic offline frame','Frames',0) RETURNING id`, [sku]);
+      await db.query("INSERT INTO ops.stock_positions(branch_id,product_id) VALUES ($1,$2)", [branch.id, product.id]);
+      await db.query(`INSERT INTO ops.movements(branch_id,product_id,actor_id,kind,quantity_delta,reason,reference)
+        VALUES ($1,$2,$3,'receipt',10,'Synthetic browser fixture','PHASE6')`, [branch.id, product.id, clerk.id]);
+      await db.query("INSERT INTO ops.checkout_prices(branch_id,product_id,unit_price) VALUES ($1,$2,12345)", [branch.id, product.id]);
+      const scope = "?branch=" + branch.id;
+      for (const width of [390, 768, 1280]) {
+        const context = await browser.newContext({ viewport: { width, height: 900 }, hasTouch: width < 1000 });
+        try {
+          const page = await context.newPage();
+          await page.goto(origin + "/checkout" + scope);
+          await signIn(page, "Demo Cashier");
+          const open = page.getByRole("button", { name: "Open cash shift", exact: true });
+          const prepare = page.getByRole("button", { name: "Prepare device", exact: true });
+          await open.or(prepare).waitFor();
+          if (await open.isVisible()) await open.click();
+          await prepare.click();
+          await page.getByText(/Device access until/).waitFor();
+          await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+          await context.setOffline(true);
+          await page.reload({ waitUntil: "domcontentloaded" });
+          await page.getByText(/Using branch snapshot from/).waitFor();
+          await page.getByRole("button", { name: "Add " + sku, exact: true }).click();
+          await page.getByLabel("Cash received (PHP)").fill("200");
+          await page.getByRole("button", { name: "Confirm cash sale" }).click();
+          await page.getByText("Saved on this device · Pending sync.", { exact: true }).waitFor();
+          await page.goto(origin + "/sync" + scope);
+          const card = page.locator("article").filter({ hasText: "Pending sync" });
+          await card.getByText("Pending sync", { exact: true }).waitFor();
+          const key = (await card.getByText(/Local reference/).innerText()).split(" ").at(-1);
+          assert(key);
+          await context.setOffline(false);
+          const finished = page.locator("article").filter({ hasText: key });
+          await finished.getByText("Synced", { exact: true }).waitFor();
+          await finished.getByRole("button", { name: "Open posted sale" }).click();
+          await page.getByRole("heading", { name: "Sales and balances" }).waitFor();
+          const { rows: [posted] } = await db.query(`SELECT s.total::int,p.amount::int,m.quantity_delta::int
+            FROM ops.offline_commands c JOIN ops.retail_sales s ON s.id=(c.result->>'id')::uuid
+             JOIN ops.retail_cash_payments p ON p.sale_id=s.id JOIN ops.retail_sale_lines l ON l.sale_id=s.id
+             JOIN ops.movements m ON m.id=l.movement_id WHERE c.request_key=$1 AND s.branch_id=$2`, [key, branch.id]);
+          assert.deepEqual(posted, { total: 12345, amount: 12345, quantity_delta: -1 });
+          assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
+          console.log("Offline production browser checkout passed at " + width + " CSS px.");
+        } finally { await context.close(); }
+      }
+    } finally { await browser.close(); }
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((accept) => server.close(() => accept()));
+    await app.close();
+  }
+}

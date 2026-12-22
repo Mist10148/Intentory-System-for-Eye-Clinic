@@ -154,6 +154,10 @@ try {
     }
   }
   if (process.argv.includes("--phase5")) await verifyPhase5(restoredUrl.href);
+  if (process.argv.includes("--offline-browser")) {
+    const { verifyOfflineBrowser } = await import("./verify-offline-browser.ts");
+    await verifyOfflineBrowser(restoredUrl.href);
+  }
   console.log("Phase 0 HTTP, branch fixture and PostgreSQL backup/restore checks passed.");
 } finally {
   try {
