@@ -226,8 +226,8 @@ export function Workspace({ token, seedSession, signOut }: {
           : section === "/appointments" && canSchedule ? <Appointments key={route.href} {...props} />
           : section === "/clinical-admin" && owner ? <ClinicalAdmin key={route.href} {...props} />
           : section === "/checkout" && canCheckout ? <Checkout key={route.href} {...props} sync={sync} handoffId={route.searchParams.get("handoff") ?? undefined} />
-          : section === "/jobs" && canUseJobs ? <OpticalJobs key={route.href} {...props} params={route.searchParams} />
-          : section === "/sales" && canReviewSales ? <CounterSales key={route.href} {...props} params={route.searchParams} />
+          : section === "/jobs" && canUseJobs ? <OpticalJobs key={effectiveBranch} {...props} params={route.searchParams} />
+          : section === "/sales" && canReviewSales ? <CounterSales key={effectiveBranch} {...props} params={route.searchParams} />
           : section === "/shifts" && canReviewSales ? <CounterShifts key={effectiveBranch} {...props} sync={sync} />
           : section === "/counter-settings" && canManageCounter ? <CounterSettingsView key={effectiveBranch} {...props} />
           : section === "/stock-counts" && canReadLedger ? <StockCounts key={effectiveBranch} {...props} sync={sync} />

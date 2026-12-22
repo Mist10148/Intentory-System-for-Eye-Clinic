@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, useData, write } from "./api";
 import { centavos, counterPath, counterRoute, JobFields, jobFrom, PatientPicker, paymentFrom, pesosInput, TenderFields,
   type HandoffChoice, type PatientChoice, type Tender } from "./counter-forms";
@@ -15,8 +15,9 @@ export type CounterSettings = {
   accounts: { id: string; kind: "company" | "hmo"; name: string }[];
 };
 
-export function CheckoutPayment({ props, settings, items, shift, handoffId, online, clear }: {
+export function CheckoutPayment({ props, settings, items, shift, handoffId, online, clear, setAwaitingCheckout }: {
   props: ViewProps; settings?: CounterSettings; items: CheckoutLine[]; shift: Shift; handoffId: string; online: boolean; clear: () => void;
+  setAwaitingCheckout: (value: boolean) => void;
 }) {
   const [patient, setPatient] = useState<PatientChoice | null>(null);
   const [referral, setReferral] = useState<PatientChoice | null>(null);
@@ -30,6 +31,9 @@ export function CheckoutPayment({ props, settings, items, shift, handoffId, onli
   const [error, setError] = useState("");
   const mutation = useSave(props);
   const pending = useRef<object | undefined>(undefined);
+  useEffect(() => {
+    setAwaitingCheckout(mutation.busy || mutation.uncertain);
+  }, [mutation.busy, mutation.uncertain, setAwaitingCheckout]);
   const path = counterPath(props.branchId);
   const handoff = useData<HandoffChoice>(handoffId ? "/clinical/" + props.branchId + "/handoffs/" + handoffId : null, props.token, props.revision);
   const identity = handoff?.data?.patientId ?? patient?.id ?? null;
@@ -48,6 +52,7 @@ export function CheckoutPayment({ props, settings, items, shift, handoffId, onli
     ? false : Boolean(quote && due >= minimum && due <= quote.total && (kind !== "custom" || due > 0));
   function submit(payload: object) {
     pending.current = payload;
+    props.setDirty(true);
     void mutation.post<{ id: string }>(path + "/sales", payload, "Sale posted.", ({ id }) => {
       clear(); props.navigate(counterRoute("/sales", props.branchId, { sale: id }));
     });
@@ -67,6 +72,8 @@ export function CheckoutPayment({ props, settings, items, shift, handoffId, onli
       <p>Checkout could not confirm the result. Retry the original submission before making another payment.</p>
       <button type="button" disabled={!online || mutation.busy} onClick={() => { if (pending.current) submit(pending.current); }}>Retry original checkout</button>
     </div>}
+    <fieldset disabled={mutation.busy || mutation.uncertain}>
+    <legend className="sr-only">Checkout review and payment</legend>
     {handoffId ? <>
       <RequestMessage error={handoff?.error} loading={!handoff} />
       {handoff?.data && <div className="counter-selection"><strong>{handoff.data.patientName}</strong>
@@ -129,5 +136,6 @@ export function CheckoutPayment({ props, settings, items, shift, handoffId, onli
         {mutation.busy ? "Confirming…" : due ? "Confirm sale and payment" : "Confirm sale"}
       </button></div>
     </form>}
+    </fieldset>
   </div>;
 }

@@ -297,7 +297,11 @@ export function PrescriptionList(args: PatientProps) {
         <button className="secondary" onClick={() => setPrinting(record.id)}>Open printable slip</button>
         {index === 0 && record.valid && <button disabled={mutation.busy} onClick={() =>
           void mutation.save<{ id: string }>(base + `/prescriptions/${record.id}/handoff`, "POST", undefined, "Handoff ready.",
-            ({ id }) => props.navigate("/handoffs?" + query({ branch: props.branchId, handoff: id })))}>
+            ({ id }) => {
+              const assigned = props.session.branches.find((branch) => branch.id === props.branchId);
+              const route = assigned?.roles.includes("counter") ? "/checkout" : "/handoffs";
+              props.navigate(route + "?" + query({ branch: props.branchId, handoff: id }));
+            })}>
           Start sale handoff
         </button>}
       </div>

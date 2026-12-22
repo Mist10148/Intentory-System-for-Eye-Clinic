@@ -139,6 +139,7 @@ function JobDetail({ props, id, canWork, canReview, canCounter }: { props: ViewP
 export function OpticalJobs(props: ViewProps & { params: URLSearchParams }) {
   const [filter, setFilter] = useState("open");
   const [board, setBoard] = useState(false);
+  const [oldestFirst, setOldestFirst] = useState(false);
   const [search, setSearch] = useState("");
   const [searched, setSearched] = useState<{ query: string; rows: Row[] }>();
   const [error, setError] = useState("");
@@ -156,9 +157,11 @@ export function OpticalJobs(props: ViewProps & { params: URLSearchParams }) {
   const scanned = searched?.query === local ? searched.rows : list.filter((job) => !local || [job.reference, job.lab, job.supplier].some((field) => field.toLowerCase().includes(local)));
   const filtered = scanned.filter((job) => filter === "all" || (filter === "open" && !["collected", "cancelled"].includes(job.status))
     || (filter === "overdue" && job.overdue) || filter === job.status);
+  if (oldestFirst) filtered.sort((left, right) => right.age - left.age || left.promisedOn.localeCompare(right.promisedOn));
   const renderJob = (job: Row) => <button key={job.id} className="counter-row"
     aria-current={job.id === id ? "true" : undefined} onClick={() => props.navigate(counterRoute("/jobs", props.branchId, { job: job.id }))}>
-    <span><strong>{job.reference}</strong>{job.patientName && <small>{job.patientName}</small>}<small>{job.lab} · Due {job.promisedOn}</small></span>
+    <span><strong>{job.reference}</strong>{job.patientName && <small>{job.patientName}</small>}
+      <small>{job.lab} · Due {job.promisedOn}</small><small>{job.daysAtLab === null ? `${job.age} days since order` : `${job.daysAtLab} days at lab`}</small></span>
     <span className={job.overdue ? "badge low" : "badge neutral"}>{job.overdue ? "Overdue · " : ""}{labels[job.status]}</span>
   </button>;
   return <>
@@ -189,6 +192,7 @@ export function OpticalJobs(props: ViewProps & { params: URLSearchParams }) {
               {Object.entries(labels).slice(0, 5).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select></label>
           </form>
+          <label className="check"><input type="checkbox" checked={oldestFirst} onChange={(event) => setOldestFirst(event.target.checked)} />Oldest jobs first</label>
           <RequestMessage loading={!data} error={error || data?.error} />
           {data && !filtered.length && <p className="notice">No jobs match this view.</p>}
           {!id && <div className="toolbar job-view-toggle" role="group" aria-label="Job layout">

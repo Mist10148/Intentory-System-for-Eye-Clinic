@@ -9,7 +9,9 @@ import { RequestMessage, useSave, type ViewProps } from "./workspace";
 
 type PaymentRow = { id: string; saleId: string; tender: Tender; amount: number; postedAt: string };
 type SaleRow = { id: string; balance: number; payer?: string; total: number; createdAt: string; corrected?: boolean; age?: number };
-type SaleSummary = { rows: SaleRow[]; totals: { net: number; count: number }; collections: { tender: Tender; net: number }[]; paymentRows: PaymentRow[] };
+type SaleSummary = { rows: SaleRow[]; totals: { net: number; count: number };
+  adjustments?: { id: string; saleId: string; kind: string; amount: number; postedAt: string }[];
+  collections: { tender: Tender; net: number }[]; paymentRows: PaymentRow[] };
 type SaleDetail = SaleRow & { subtotal: number; discount: number; discountKind?: string; paid: number; accountKind?: "hmo" | "company";
   branch: string; cashier: string; guaranteeReference?: string; externalReference?: string; jobId?: string; jobStatus?: string;
   correctionReason?: string; legacy?: boolean;
@@ -169,6 +171,18 @@ export function CounterSales(props: ViewProps & { params: URLSearchParams }) {
             <td className="number">{money(row.balance)}</td></tr>)}</tbody></table>
       </div>}
     </>}
+    {mode === "sales" && Boolean(sales?.data?.adjustments?.length) && <section className="counter-detail">
+      <h2>Corrections posted in this period</h2>
+      <div className="table-region" role="region" tabIndex={0} aria-label="Posted sale corrections">
+        <table><thead><tr><th>Original sale</th><th>Time</th><th>Adjustment</th><th>Amount</th></tr></thead>
+          <tbody>{sales?.data?.adjustments?.map((event) => <tr key={event.id}><td><button className="link"
+            onClick={() => props.navigate(counterRoute("/sales", props.branchId, { sale: event.saleId }))}>{shortRef(event.saleId)}</button></td>
+            <td>{timestamp(event.postedAt)}</td><td>{event.kind === "job" ? "Job cancellation" : "Sale correction"}</td>
+            <td className="number">{money(event.amount)}</td></tr>)}</tbody></table>
+      </div>
+    </section>}
+    {(rows?.length === 150 || sales?.data?.paymentRows.length === 150 || sales?.data?.adjustments?.length === 150) &&
+      <p className="muted">Lists show up to 150 records. Summary totals include all matching records.</p>}
   </>;
 }
 

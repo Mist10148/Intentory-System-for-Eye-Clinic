@@ -120,6 +120,7 @@ td small, th small { display: block; font-weight: 400; margin-top: .2rem; overfl
 .counter-payment { margin-top: 1rem; border-top: 1px solid var(--border); padding-top: .85rem; }
 .counter-payment form > label, .counter-detail form > label, .counter-detail form > fieldset { margin-block: .75rem; }
 .counter-payment fieldset { min-width: 0; border: 1px solid var(--border); border-radius: .65rem; }
+.counter-payment > fieldset { border: 0; padding: 0; margin: 0; }
 .counter-payment legend { font-weight: 700; }
 .counter-selection, .patient-options { display: grid; gap: .25rem; margin-bottom: .75rem; min-width: 0; }
 .counter-selection > span { color: var(--muted); }

@@ -189,7 +189,7 @@ export function Handoffs(props: RouteProps) {
     <div className="toolbar"><button className="secondary" onClick={() => props.navigate("/handoffs?" + query({ branch: props.branchId }))}>Back to handoffs</button></div>
     <RequestMessage loading={!detail} error={detail?.error} />
     {detail?.data && <section className="panel"><h2>{detail.data.patientName}</h2>
-      <p>{detail.data.patientNumber} · Prescription v{detail.data.version} · {detail.data.valid ? "Valid" : "Expired"}</p>
+      <p>{detail.data.patientNumber} · Prescription v{detail.data.version} · {detail.data.valid ? "Valid" : "Needs a current prescription"}</p>
       <p className="muted">Handoff {detail.data.id}</p>
       {detail.data.snapshot && <RxValues snapshot={detail.data.snapshot} />}
       {detail.data.valid && <div className="actions">

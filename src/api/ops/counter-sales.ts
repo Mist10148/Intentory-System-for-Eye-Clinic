@@ -239,52 +239,62 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
   }, async (request) => {
     const actor = await currentActor(request);
     const { branchId } = request.params;
-    await counterAccess(pool, actor, branchId, readRoles, false, true);
-    const manager = await canManage(pool, actor, branchId);
-    const { from, to } = request.query;
-    const args = [branchId, manager ? null : actor.id, from ? validDate(from) : null, to ? validDate(to) : null];
-    if (from && to && from > to) throw new OperationError(400, "The start date must be before or equal to the end date.");
-    const { rows } = await pool.query(
-      `WITH sales AS (
-         SELECT s.id,s.cashier_id,s.created_at,s.total,a.name AS payer,false AS legacy,
-           (s.total+coalesce(c.amount,0)-coalesce(p.paid,0))::float8 AS balance,
-           c.corrected
-         FROM ops.counter_sales s LEFT JOIN ops.billing_accounts a ON a.id=s.account_id
-         LEFT JOIN LATERAL (SELECT sum(amount) AS amount,count(*)>0 AS corrected FROM ops.counter_sale_corrections WHERE sale_id=s.id) c ON true
-         LEFT JOIN LATERAL (SELECT sum(amount) AS paid FROM ops.counter_payment_events WHERE sale_id=s.id) p ON true
-         WHERE s.branch_id=$1
-         UNION ALL SELECT s.id,s.cashier_id,s.created_at,s.total,NULL,true,
-           CASE WHEN c.id IS NOT NULL AND r.id IS NULL THEN -s.total ELSE 0 END::float8,c.id IS NOT NULL
-           FROM ops.retail_sales s LEFT JOIN ops.counter_sale_corrections c ON c.legacy_sale_id=s.id
-           LEFT JOIN ops.legacy_cash_refunds r ON r.sale_id=s.id WHERE s.branch_id=$1
-       ) SELECT id,created_at AS "createdAt",total::float8 AS total,payer,balance,legacy,corrected
-       FROM sales WHERE ($2::uuid IS NULL OR cashier_id=$2)
-         AND ($3::date IS NULL OR (created_at AT TIME ZONE 'Asia/Manila')::date >= $3)
-         AND ($4::date IS NULL OR (created_at AT TIME ZONE 'Asia/Manila')::date <= $4)
-       ORDER BY created_at DESC,id LIMIT 150`, args);
-    const { rows: [totals] } = await pool.query(
-      `WITH sale_events AS (
-         SELECT cashier_id,created_at,total AS amount,true AS original FROM ops.counter_sales WHERE branch_id=$1
-         UNION ALL SELECT cashier_id,created_at,total,true FROM ops.retail_sales WHERE branch_id=$1
-         UNION ALL SELECT s.cashier_id,c.created_at,c.amount,false FROM ops.counter_sale_corrections c
-           JOIN ops.counter_sales s ON s.id=c.sale_id WHERE s.branch_id=$1
-         UNION ALL SELECT s.cashier_id,c.created_at,c.amount,false FROM ops.counter_sale_corrections c
-           JOIN ops.retail_sales s ON s.id=c.legacy_sale_id WHERE s.branch_id=$1
-       ) SELECT coalesce(sum(amount),0)::float8 AS net,count(*) FILTER (WHERE original)::int AS count FROM sale_events
-       WHERE ($2::uuid IS NULL OR cashier_id=$2) AND (created_at AT TIME ZONE 'Asia/Manila')::date
-         BETWEEN coalesce($3::date,'-infinity') AND coalesce($4::date,'infinity')`, args);
-    const { rows: collections } = await pool.query(
-      `SELECT p.tender,sum(p.amount)::float8 AS net FROM ops.counter_posted_payments p
-       JOIN ops.counter_shifts sh ON sh.id=p.shift_id WHERE p.branch_id=$1 AND ($2::uuid IS NULL OR sh.cashier_id=$2)
-       AND (p.posted_at AT TIME ZONE 'Asia/Manila')::date BETWEEN coalesce($3::date,'-infinity') AND coalesce($4::date,'infinity')
-       GROUP BY p.tender ORDER BY p.tender`, args);
-    const { rows: paymentRows } = await pool.query(
-      `SELECT p.id,p.sale_id AS "saleId",p.tender,p.amount::float8 AS amount,p.posted_at AS "postedAt"
-       FROM ops.counter_posted_payments p JOIN ops.counter_shifts sh ON sh.id=p.shift_id
-       WHERE p.branch_id=$1 AND ($2::uuid IS NULL OR sh.cashier_id=$2)
-       AND (p.posted_at AT TIME ZONE 'Asia/Manila')::date BETWEEN coalesce($3::date,'-infinity') AND coalesce($4::date,'infinity')
-       ORDER BY p.posted_at DESC,p.id LIMIT 150`, args);
-    return { rows, totals, collections, paymentRows };
+    return inTransaction(pool, async (db) => {
+      await db.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
+      await counterAccess(db, actor, branchId, readRoles, false, true);
+      const manager = await canManage(db, actor, branchId);
+      const { from, to } = request.query;
+      const args = [branchId, manager ? null : actor.id, from ? validDate(from) : null, to ? validDate(to) : null];
+      if (from && to && from > to) throw new OperationError(400, "The start date must be before or equal to the end date.");
+      const { rows } = await db.query(
+        `WITH sales AS (
+           SELECT s.id,s.cashier_id,s.created_at,s.total,a.name AS payer,false AS legacy,
+             (s.total+coalesce(c.amount,0)-coalesce(p.paid,0))::float8 AS balance,
+             c.corrected
+           FROM ops.counter_sales s LEFT JOIN ops.billing_accounts a ON a.id=s.account_id
+           LEFT JOIN LATERAL (SELECT sum(amount) AS amount,count(*)>0 AS corrected FROM ops.counter_sale_corrections WHERE sale_id=s.id) c ON true
+           LEFT JOIN LATERAL (SELECT sum(amount) AS paid FROM ops.counter_payment_events WHERE sale_id=s.id) p ON true
+           WHERE s.branch_id=$1
+           UNION ALL SELECT s.id,s.cashier_id,s.created_at,s.total,NULL,true,
+             CASE WHEN c.id IS NOT NULL AND r.id IS NULL THEN -s.total ELSE 0 END::float8,c.id IS NOT NULL
+             FROM ops.retail_sales s LEFT JOIN ops.counter_sale_corrections c ON c.legacy_sale_id=s.id
+             LEFT JOIN ops.legacy_cash_refunds r ON r.sale_id=s.id WHERE s.branch_id=$1
+         ) SELECT id,created_at AS "createdAt",total::float8 AS total,payer,balance,legacy,corrected
+         FROM sales WHERE ($2::uuid IS NULL OR cashier_id=$2)
+           AND ($3::date IS NULL OR (created_at AT TIME ZONE 'Asia/Manila')::date >= $3)
+           AND ($4::date IS NULL OR (created_at AT TIME ZONE 'Asia/Manila')::date <= $4)
+         ORDER BY created_at DESC,id LIMIT 150`, args);
+      const { rows: [totals] } = await db.query(
+        `WITH sale_events AS (
+           SELECT cashier_id,created_at,total AS amount,true AS original FROM ops.counter_sales WHERE branch_id=$1
+           UNION ALL SELECT cashier_id,created_at,total,true FROM ops.retail_sales WHERE branch_id=$1
+           UNION ALL SELECT s.cashier_id,c.created_at,c.amount,false FROM ops.counter_sale_corrections c
+             JOIN ops.counter_sales s ON s.id=c.sale_id WHERE s.branch_id=$1
+           UNION ALL SELECT s.cashier_id,c.created_at,c.amount,false FROM ops.counter_sale_corrections c
+             JOIN ops.retail_sales s ON s.id=c.legacy_sale_id WHERE s.branch_id=$1
+         ) SELECT coalesce(sum(amount),0)::float8 AS net,count(*) FILTER (WHERE original)::int AS count FROM sale_events
+         WHERE ($2::uuid IS NULL OR cashier_id=$2) AND (created_at AT TIME ZONE 'Asia/Manila')::date
+           BETWEEN coalesce($3::date,'-infinity') AND coalesce($4::date,'infinity')`, args);
+      const { rows: adjustments } = await db.query(
+        `SELECT c.id,coalesce(s.id,legacy.id) AS "saleId",c.kind,c.amount::float8 AS amount,c.created_at AS "postedAt"
+         FROM ops.counter_sale_corrections c LEFT JOIN ops.counter_sales s ON s.id=c.sale_id
+         LEFT JOIN ops.retail_sales legacy ON legacy.id=c.legacy_sale_id WHERE coalesce(s.branch_id,legacy.branch_id)=$1
+         AND ($2::uuid IS NULL OR coalesce(s.cashier_id,legacy.cashier_id)=$2)
+         AND (c.created_at AT TIME ZONE 'Asia/Manila')::date BETWEEN coalesce($3::date,'-infinity') AND coalesce($4::date,'infinity')
+         ORDER BY c.created_at DESC,c.id LIMIT 150`, args);
+      const { rows: collections } = await db.query(
+        `SELECT p.tender,sum(p.amount)::float8 AS net FROM ops.counter_posted_payments p
+         JOIN ops.counter_shifts sh ON sh.id=p.shift_id WHERE p.branch_id=$1 AND ($2::uuid IS NULL OR sh.cashier_id=$2)
+         AND (p.posted_at AT TIME ZONE 'Asia/Manila')::date BETWEEN coalesce($3::date,'-infinity') AND coalesce($4::date,'infinity')
+         GROUP BY p.tender ORDER BY p.tender`, args);
+      const { rows: paymentRows } = await db.query(
+        `SELECT p.id,p.sale_id AS "saleId",p.tender,p.amount::float8 AS amount,p.posted_at AS "postedAt"
+         FROM ops.counter_posted_payments p JOIN ops.counter_shifts sh ON sh.id=p.shift_id
+         WHERE p.branch_id=$1 AND ($2::uuid IS NULL OR sh.cashier_id=$2)
+         AND (p.posted_at AT TIME ZONE 'Asia/Manila')::date BETWEEN coalesce($3::date,'-infinity') AND coalesce($4::date,'infinity')
+         ORDER BY p.posted_at DESC,p.id LIMIT 150`, args);
+      return { rows, totals, adjustments, collections, paymentRows };
+    });
   });
 
   app.get<{ Params: ClinicalParams }>(base + "/sales/:id", { schema: clinicalParams }, async (request) => {

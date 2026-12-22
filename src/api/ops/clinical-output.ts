@@ -19,6 +19,16 @@ async function prescription(db: Db, id: string) {
   return rows[0];
 }
 
+async function currentPrescription(db: Db, rx: Rx) {
+  if (!rx.valid) return false;
+  const fresh = await db.query(
+    `SELECT 1 FROM ops.encounters e WHERE id=$1 AND version=$2 AND NOT EXISTS (
+       SELECT 1 FROM ops.prescriptions WHERE encounter_id=$1 AND version>$3
+     )`, [rx.encounterId, rx.encounterVersion, rx.version],
+  );
+  return Boolean(fresh.rowCount);
+}
+
 const documentFields = `d.id,d.name,d.category,d.media_type AS "mediaType",d.created_at AS "createdAt",d.encounter_id AS "encounterId"`;
 type Upload = { name: string; category: string; encounterId: string | null; content: string };
 function documentBytes(encoded: string) {
@@ -71,12 +81,7 @@ export function registerClinicalOutput(app: FastifyInstance, pool: Pool, current
       await branchRole(db, actor, branchId, clinicalRoles, true);
       const rx = await prescription(db, id);
       const patient = await patientFor(db, rx.patientId, branchId, true, "Prescription not found in this branch.");
-      const fresh = await db.query(
-        `SELECT 1 FROM ops.encounters e WHERE id=$1 AND version=$2 AND NOT EXISTS (
-           SELECT 1 FROM ops.prescriptions WHERE encounter_id=$1 AND version>$3
-         )`, [rx.encounterId, rx.encounterVersion, rx.version],
-      );
-      if (!rx.valid || !fresh.rowCount) throw new OperationError(409, "Use a current, valid prescription for a new handoff.");
+      if (!await currentPrescription(db, rx)) throw new OperationError(409, "Use a current, valid prescription for a new handoff.");
       const saved = await db.query<{ id: string }>(
         `INSERT INTO ops.dispensing_handoffs (patient_id,prescription_id,branch_id,actor_id) VALUES ($1,$2,$3,$4)
          ON CONFLICT (prescription_id,branch_id) DO NOTHING RETURNING id`, [patient.id, id, branchId, actor.id],
@@ -124,7 +129,7 @@ export function registerClinicalOutput(app: FastifyInstance, pool: Pool, current
          FROM ops.patients WHERE id=$1`, [patient.id],
       );
       await auditPatient(db, patient.id, branchId, actor, "handoff_view", { prescriptionId: rx.id });
-      return { id, patientId: patient.id, prescriptionId: rx.id, version: rx.version, valid: rx.valid, ...details.rows[0],
+      return { id, patientId: patient.id, prescriptionId: rx.id, version: rx.version, valid: await currentPrescription(db, rx), ...details.rows[0],
         ...(roles.includes("dispensing") || roles.includes("optometrist") ? { snapshot: rx.snapshot } : {}) };
     });
   });
