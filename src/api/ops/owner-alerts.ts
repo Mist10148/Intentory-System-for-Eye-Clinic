@@ -59,7 +59,10 @@ export async function sweepOwnerAlerts(pool: Pool, delivery?: "send" | "fail") {
         concat('Manila business date ',c.day,' · Sales PHP ',
           to_char(coalesce((SELECT sum(amount) FROM ops.report_sale_events WHERE ${manila("posted_at")}=c.day),0)/100.0,'FM999999999999990.00'),
           ' · Collections PHP ',
-          to_char(coalesce((SELECT sum(amount) FROM ops.counter_posted_payments WHERE ${manila("posted_at")}=c.day),0)/100.0,'FM999999999999990.00')),
+          to_char(coalesce((SELECT sum(amount) FROM ops.counter_posted_payments WHERE ${manila("posted_at")}=c.day),0)/100.0,'FM999999999999990.00'),
+          ' · Original sales ',(SELECT count(*) FROM ops.report_sale_events WHERE kind='original' AND ${manila("posted_at")}=c.day),
+          ' · Current late jobs ',(SELECT count(*) FROM ops.owner_alert_incidents WHERE kind='late_job' AND active),
+          ' · Current low stock ',(SELECT count(*) FROM ops.owner_alert_incidents WHERE kind='low_stock' AND active)),
         concat('/dashboard?from=',c.day,'&to=',c.day)
       FROM ops.staff s CROSS JOIN clock c WHERE s.active AND s.owner AND (now() AT TIME ZONE 'Asia/Manila')::time>='08:00'
       ON CONFLICT(owner_id,kind,event_key) DO NOTHING`);
