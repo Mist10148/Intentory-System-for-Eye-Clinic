@@ -393,20 +393,24 @@ function outcome(item: Intent) {
   if (item.status === "resolved") return "Resolved";
   return "Pending sync";
 }
-export function SyncQueue(props: OperationView) {
-  const list = props.sync.entries.filter((item) => !props.branchId || props.branchId === item.branchId);
+export function SyncQueue(props: OperationView & { shiftId?: string }) {
+  const list = props.sync.entries.filter((item) => (!props.branchId || props.branchId === item.branchId) &&
+    (!props.shiftId || (item.mode === "sale" && item.payload.shiftId === props.shiftId)));
   const [error, setError] = useState("");
   const unresolved = list.filter((item) => ["pending", "review", "staged"].includes(item.status));
   const oldest = unresolved[0];
   const oldestMinutes = oldest ? Math.max(0, Math.floor((Date.now() - Date.parse(oldest.createdAt)) / 60000)) : 0;
   return <>
     <div className="toolbar"><button className="secondary" onClick={props.sync.retry}>Check connection and retry pending</button></div>
+    {props.shiftId && <p className="notice">Showing sales for shift {props.shiftId.slice(0, 8)}.{" "}
+      <button type="button" className="link" onClick={() => props.navigate(counterRoute("/sync", props.branchId))}>Show branch queue</button></p>}
     <RequestMessage error={error || props.sync.error} />
     {!list.length && <p className="notice">No saved operations for this account and branch scope.</p>}
     {oldest && <p className="notice">This device · {unresolved.length} unresolved · Oldest saved {oldestMinutes} minutes ago</p>}
     <div className="cards">{list.map((item) => <article className="panel record-card" key={item.key}>
       <h2>{item.label}</h2><p>{props.session.branches.find((branch) => branch.id === item.branchId)?.name ?? "Original branch access unavailable"} · {timestamp(item.createdAt)}</p>
       <p><strong>{outcome(item)}</strong></p><p className="muted">Local reference {item.key}</p>
+      {item.mode === "sale" && item.payload.shiftId && <p className="muted">Original shift {item.payload.shiftId.slice(0, 8)}</p>}
       {item.details?.length ? <details><summary>Original details</summary><ul>
         {item.details.map((detail,index) => <li key={index}>{detail}</li>)}
       </ul></details> : null}

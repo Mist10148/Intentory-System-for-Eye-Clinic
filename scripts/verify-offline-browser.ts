@@ -26,6 +26,7 @@ export async function verifyOfflineBrowser(connectionString: string) {
   let unavailableAsset = false;
   let unavailableApi = false;
   let dropSale = false;
+  let holdSales = false;
   let droppedKey = "";
   const server = createServer(async (request, response) => {
     try {
@@ -40,7 +41,7 @@ export async function verifyOfflineBrowser(connectionString: string) {
         const content = Buffer.concat(chunks);
         const method = (request.method ?? "GET") as "GET" | "POST" | "PUT" | "DELETE";
         const sale = method === "POST" && /^\/api\/operations\/[^/]+\/sales$/.test(url.pathname);
-        if (sale && dropSale && droppedKey) {
+        if (sale && (holdSales || (dropSale && droppedKey))) {
           response.writeHead(503).end();
           return;
         }
@@ -143,6 +144,7 @@ export async function verifyOfflineBrowser(connectionString: string) {
           if (secondTab) {
             await page.getByRole("button", { name: "Sign out" }).click();
             await secondTab.getByText("This account signed out in another tab.", { exact: true }).waitFor();
+            holdSales = true;
             await context.setOffline(false);
             await signIn(page, "Demo Stock Clerk");
             await page.goto(origin + "/sync" + scope);
@@ -153,6 +155,14 @@ export async function verifyOfflineBrowser(connectionString: string) {
             await page.goto(origin + "/sync" + scope);
             await signIn(page, "Demo Cashier");
             console.log("Shared-device sign-out cleared both tabs and preserved the original cashier's queue.");
+            await page.goto(origin + "/shifts" + scope);
+            await page.getByText(/1 pending or under review for this shift/).waitFor();
+            assert.equal(await page.getByRole("button", { name: "Submit blind count" }).count(), 0);
+            await page.getByRole("button", { name: "Review shift queue" }).click();
+            assert(new URL(page.url()).searchParams.get("shift"));
+            await card.getByText("Pending sync", { exact: true }).waitFor();
+            holdSales = false;
+            await page.getByRole("button", { name: "Check connection and retry pending" }).click();
           }
           if (width === 768) {
             unavailableApi = true;
@@ -208,10 +218,41 @@ export async function verifyOfflineBrowser(connectionString: string) {
              JOIN ops.movements m ON m.id=l.movement_id WHERE c.request_key=$1 AND s.branch_id=$2`, [key, branch.id]);
           assert.deepEqual(posted, { total: 12345, amount: 12345, quantity_delta: -1 });
           assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
+          if (width === 1280) {
+            await page.evaluate(() => { window.print = () => { document.body.dataset.printed = "true"; }; });
+            await page.getByRole("button", { name: "Print internal summary" }).click();
+            assert(await page.locator("body[data-printed=true]").count());
+            const { rows: [shift] } = await db.query(`SELECT sh.id,(sh.opening_cash+coalesce(sum(p.amount),0))::int AS cash
+              FROM ops.counter_shifts sh LEFT JOIN ops.counter_posted_payments p ON p.shift_id=sh.id AND p.tender='cash'
+              JOIN ops.staff s ON s.id=sh.cashier_id WHERE sh.branch_id=$1 AND s.name='Demo Cashier'
+              AND sh.closed_at IS NULL GROUP BY sh.id`, [branch.id]);
+            await page.goto(origin + "/shifts" + scope);
+            await page.getByLabel("Counted cash (PHP)").fill(String(shift.cash / 100));
+            assert.equal(await page.getByText("Expected cash", { exact: true }).count(), 0);
+            await page.getByRole("button", { name: "Submit blind count" }).click();
+            await page.getByText("Expected cash", { exact: true }).waitFor();
+            assert.equal((await db.query("SELECT expected_cash::int AS cash FROM ops.counter_shifts WHERE id=$1",
+              [shift.id])).rows[0].cash, shift.cash);
+            await page.waitForFunction(() => new Promise<boolean>((done) => {
+              const open = indexedDB.open("optical-operations");
+              open.onsuccess = () => {
+                const db = open.result;
+                const request = db.transaction("scopes").objectStore("scopes").getAll();
+                request.onsuccess = () => {
+                  done(request.result.every((scope) => !scope.shift));
+                  db.close();
+                };
+              };
+            }));
+            await context.setOffline(true);
+            await page.goto(origin + "/checkout" + scope);
+            await page.getByText("Reconnect and prepare this device with an open cash shift before accepting cash.").waitFor();
+            console.log("Pending cash blocked blind close, then the posted sale printed and the closed shift stopped offline checkout.");
+          }
           console.log("Offline production browser checkout passed at " + width + " CSS px.");
         } finally {
           release = unavailableAsset = unavailableApi = false;
-          dropSale = false;
+          dropSale = holdSales = false;
           droppedKey = "";
           await context.close();
         }

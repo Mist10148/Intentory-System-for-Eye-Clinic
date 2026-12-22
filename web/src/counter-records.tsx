@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { categoryNames, query, useData } from "./api";
 import { centavos, counterPath, counterRoute, manilaToday, paymentFrom, pesosInput, shortRef, TenderFields, tenderNames, type Tender } from "./counter-forms";
 import type { CounterSettings } from "./checkout-payment";
-import type { Shift } from "./offline-store";
+import { clearCapturedShift, currentDevice, pendingShiftSales, readIntents, type Shift } from "./offline-store";
 import type { Sync } from "./operations";
 import { money, timestamp } from "./procurement";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
@@ -192,6 +192,8 @@ type ShiftRow = { id: string; cashier: string; openedAt: string; closedAt: strin
 
 export function CounterShifts(props: ViewProps & { sync: Sync; focusedShift?: string }) {
   const [selected, setSelected] = useState(props.focusedShift ?? "");
+  const [closeError, setCloseError] = useState("");
+  const closing = useRef(false);
   const mutation = useSave(props);
   const roles = props.session.branches.find((branch) => branch.id === props.branchId)?.roles ?? [];
   const manager = props.session.actor.owner || roles.includes("manager");
@@ -201,24 +203,54 @@ export function CounterShifts(props: ViewProps & { sync: Sync; focusedShift?: st
   const list = path + (props.focusedShift ? "?" + query({ shift: props.focusedShift }) : "");
   const result = useData<ShiftRow[]>(props.branchId && online ? list : null, props.token, props.revision);
   const movements = useData<PaymentRow[]>(props.branchId && online && selected ? path + "/" + selected + "/payments" : null, props.token, props.revision);
-  const pending = props.sync.entries.some((entry) => entry.branchId === props.branchId && entry.mode === "sale" && ["pending", "review", "staged"].includes(entry.status));
   if (!props.branchId) return <p className="notice">Select a branch to open its shifts.</p>;
   if (!online) return <p className="notice">Reconnect to close or reconcile a shift.</p>;
   const rows = result?.data ?? [];
   const open = rows.find((row) => !row.closedAt);
+  const pending = pendingShiftSales(props.sync.entries, props.branchId, open?.id);
+  const pendingNet = pending.reduce((sum, entry) =>
+    sum + (entry.payload.lines ?? []).reduce((total, line) => total + line.unitPrice * line.quantity, 0), 0);
   const detail = rows.find((row) => row.id === selected);
   const variance = rows.filter((row) => Boolean(row.variance) && !row.reviewReason);
   const operation = "/operations/" + props.branchId + "/shifts";
+  async function closeShift(shift: string, count: number) {
+    if (closing.current) return;
+    closing.current = true;
+    setCloseError("");
+    const actor = props.session.actor.id;
+    try {
+      const entries = await readIntents(actor).catch((problem) => {
+        if (currentDevice()) throw problem;
+        return [];
+      });
+      if (pendingShiftSales(entries, props.branchId, shift).length) {
+        setCloseError("Resolve the pending sales for this shift before closing.");
+        props.sync.retry();
+        return;
+      }
+      await mutation.post(operation + "/" + shift + "/close", { count }, "Shift closed.", () => {
+        setSelected(shift);
+        if (currentDevice()) void clearCapturedShift(actor, props.branchId, shift)
+          .catch(() => setCloseError("The shift closed. Refresh the offline snapshot before using this device again."));
+      });
+    } catch {
+      setCloseError("Unable to check this device’s pending sales. Restore access to device storage before closing.");
+    } finally { closing.current = false; }
+  }
   return <>
-    <RequestMessage error={result?.error || mutation.error} loading={!result} />
+    <RequestMessage error={result?.error || mutation.error || closeError} loading={!result} />
     {props.focusedShift && result?.data?.length === 0 && <p className="notice">No accessible closed shift matches this link.</p>}
     {cashier && !props.focusedShift && result?.data && <section className="panel editor"><h2>{open ? "Close your shift" : "Open your shift"}</h2>
       {open && <p>{open.cashier} · Opened {timestamp(open.openedAt)}</p>}
-      {open && pending ? <p className="notice">Sync or resolve this branch’s pending sales before closing.</p> :
+      {open && <p className="muted">Check pending sales on all devices used for this shift before closing.</p>}
+      {open && pending.length > 0 ? <div className="notice">
+        <p>This device · {pending.length} pending or under review for this shift · {money(pendingNet)} in cash sales</p>
+        <button type="button" className="link" onClick={() => props.navigate(counterRoute("/sync", props.branchId, { shift: open.id }))}>Review shift queue</button>
+      </div> :
         <form key={open?.id || "open"} onChange={() => props.setDirty(true)} onSubmit={(event) => {
           event.preventDefault();
           const value = centavos(new FormData(event.currentTarget).get("cash"));
-          if (open) void mutation.post(operation + "/" + open.id + "/close", { count: value }, "Shift closed.", () => setSelected(open.id));
+          if (open) void closeShift(open.id, value);
           else void mutation.post(operation, { openingCash: value }, "Shift opened.");
         }}>
           <label>{open ? "Counted cash (PHP)" : "Opening cash (PHP)"}<input name="cash" {...pesosInput} defaultValue={open ? "" : "0"} required /></label>

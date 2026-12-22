@@ -254,7 +254,7 @@ export function Workspace({ token, seedSession, signOut }: {
           : section === "/counter-settings" && canManageCounter ? <CounterSettingsView key={effectiveBranch} {...props} />
           : section === "/stock-counts" && canReadLedger ? <StockCounts key={effectiveBranch} {...props} sync={sync} />
           : section === "/prices" && owner ? <PriceSettings key={effectiveBranch} {...props} />
-          : section === "/sync" ? <SyncQueue {...props} sync={sync} />
+          : section === "/sync" ? <SyncQueue {...props} sync={sync} shiftId={route.searchParams.get("shift") || undefined} />
           : <p className="notice error" role="alert">This view is unavailable for your account.</p>}
       </main>
     </div>

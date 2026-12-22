@@ -55,6 +55,26 @@ export const readIntents = (actorId: string) =>
   transaction<Intent[]>("intents", "readonly", (store) => store.index("actorId").getAll(actorId));
 export const saveIntent = (intent: Intent) => transaction("intents", "readwrite", (store) => store.add(intent));
 
+export async function clearCapturedShift(actorId: string, branchId: string, shiftId: string) {
+  const db = await database();
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("scopes", "readwrite");
+    const store = tx.objectStore("scopes");
+    const request = store.get(scopeKey(actorId, branchId, "sale"));
+    request.onsuccess = () => {
+      const scope: CaptureScope | undefined = request.result;
+      if (scope?.shift?.id === shiftId) store.put({ ...scope, shift: null });
+    };
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error || new Error("Could not update the offline shift snapshot."));
+  });
+}
+
+export function pendingShiftSales(entries: Intent[], branchId: string, shiftId?: string) {
+  return entries.filter((entry) => shiftId && entry.mode === "sale" && entry.branchId === branchId &&
+    entry.payload.shiftId === shiftId && (entry.status === "pending" || entry.status === "review"));
+}
+
 export async function updateIntent(key: string, next: Partial<Intent>, allowed: Intent["status"][]) {
   const db = await database();
   return new Promise<void>((resolve, reject) => {
