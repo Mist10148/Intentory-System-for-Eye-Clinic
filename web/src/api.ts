@@ -21,6 +21,22 @@ export async function api<T>(path: string, token = "", init: RequestInit = {}): 
   return body as T;
 }
 
+export async function download(path: string, token: string, filename: string, init: RequestInit = {}) {
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", `Bearer ${token}`);
+  const response = await fetch(origin + "/api" + path, { ...init, headers, cache: "no-store" });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new ApiError(response.status, body?.message || "Could not download the file.");
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function useData<T>(path: string | null, token = "", revision = 0) {
   const key = JSON.stringify([path, token, revision]);
   const [result, setResult] = useState<{ key: string; data?: T; error?: string }>();
