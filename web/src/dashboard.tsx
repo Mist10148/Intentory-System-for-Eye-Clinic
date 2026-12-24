@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, query } from "./api";
 import { TargetsTable, type TargetRow } from "./report-performance";
-import { pesos, ReportContextLine, reportFilters, ReportLink, ReportTable, type ReportContext } from "./reporting";
+import { change, gridFor, pesos, quantity, ReportContextLine, reportFilters, ReportLink, ReportTable, thousands, useNarrow, wholePesos, type ReportContext } from "./reporting";
 import { shortDate } from "./clinical-patients";
 import type { ViewProps } from "./workspace";
 
@@ -24,10 +24,6 @@ type ItemPosition = { productId: string; branchId: string; sku: string; name: st
 const displayKey = "optical-dashboard-reduced";
 const moreKey = "optical-dashboard-more";
 const maxAge = 5 * 60 * 1000;
-const quantity = new Intl.NumberFormat("en-PH");
-const wholePesos = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 0 });
-const thousands = (centavos: number) => Math.abs(centavos) < 100_000 ? quantity.format(Math.round(centavos / 100))
-  : quantity.format(Math.round(centavos / 10_000) / 10) + "k";
 const datePresets = [
   ["7d", "Last 7 days"], ["14d", "Last 14 days"], ["30d", "Last 30 days"],
 ] as const;
@@ -110,28 +106,6 @@ function Breakdown({ rows, navigate }: { rows: Link[]; navigate: ViewProps["navi
       <strong>{quantity.format(count)}</strong></div>
     <span className="dashboard-track" aria-hidden="true"><span style={{ width: `${100 * count / max}%` }} /></span>
   </li>)}</ul>;
-}
-
-function useNarrow() {
-  const [narrow, setNarrow] = useState(() => window.matchMedia("(max-width: 700px)").matches);
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 700px)");
-    const update = () => setNarrow(media.matches);
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
-  return narrow;
-}
-
-// Round gridlines that cover every value, about three steps apart.
-function gridFor(values: number[]) {
-  const low = Math.min(...values), high = Math.max(...values);
-  const rough = Math.max(high - low, Math.abs(high) / 4, 10_000) / 3;
-  const size = 10 ** Math.floor(Math.log10(rough));
-  const step = [1, 2, 5, 10].map((part) => part * size).find((part) => part >= rough)!;
-  const first = Math.floor(low / step) * step;
-  const count = Math.max(1, Math.ceil(high / step) - first / step);
-  return Array.from({ length: count + 1 }, (_, index) => first + index * step);
 }
 
 function SalesTrend({ report, reduced, title }: { report: DashboardData; reduced: boolean; title: string }) {
@@ -251,7 +225,6 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
   const expiredList = "/patients?" + query({ branch: props.branchId || report?.expired[0]?.branchId || "", list: "expired" });
   const today = report?.branchesToday.reduce((sum, row) => sum + row.today, 0) ?? 0;
   const yesterday = report?.branchesToday.reduce((sum, row) => sum + row.yesterday, 0) ?? 0;
-  const change = (now: number, before: number) => `${now >= before ? "Up" : "Down"} ${Math.round(Math.abs(now / before - 1) * 100)}%`;
   type Notice = { key: string; tag: string; tone: string; text: string; where: string; to: string };
   const attention: Notice[] = !report ? [] : [
     ...report.reorder.slice(0, 3).map((row): Notice => ({ key: row.branchId + row.productId, tag: row.units <= 0 ? "Out of stock" : "Low stock",

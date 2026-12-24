@@ -129,3 +129,17 @@ Walk-in cash remains available offline on prepared devices. A card or e-wallet c
 - Search covers job number, patient and lab. **Past jobs** pages through collected and cancelled jobs.
 - Close shift hides the expected cash until the count is in, then shows whether it matches or how much it is short or over. The owner reviews any difference.
 - Sales, collections, balances, handoffs and shifts are paged by the server and say how many records there are.
+
+### Analytics
+
+- The owner picks 7 days, 30 days or 12 months. Four cards show revenue, sales, average sale and eye exams, each with its change on the earlier period. That is the same number of days just before, or the same dates a year earlier for 12 months.
+- The chart draws one line per branch, and the branch buttons hide or show lines. Tables give the same values as text.
+- Branch performance, revenue by category, top products and how customers pay sit below. Custom dates, branch choice, definitions and every table are under **Dates, branches and all figures**.
+- **Export report** offers PDF or Excel with exactly the figures on screen.
+
+### Eye exam
+
+- The form shows the patient and the status of their prescription, then refraction with the previous values under each column. **Copy previous values** fills the new correction.
+- Sphere, cylinder and add take a number or PL. A cylinder needs an axis from 1 to 180. A wrong entry is highlighted in place.
+- **Save exam** keeps a draft. **Sign and issue prescription** signs it and issues the prescription in one step, or does neither if something is missing. The date defaults to two years and can be changed. This extra step differs from the demo because a prescription needs the optometrist's signature.
+- After signing, the optometrist can start a sale with the prescription or go back to the patient record.

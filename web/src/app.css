@@ -492,13 +492,11 @@ tbody th {color:var(--ink)}
 .branch-chart .cats {margin:0}
 .branch-chart button[aria-pressed=true] {background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line);opacity:1}
 .branch-chart i {width:11px;height:11px;margin-right:8px;border-radius:50%}
-.branch-chart svg {min-width:640px;width:100%;display:block;fill:var(--muted);font-size:13px}
+.branch-chart svg {width:100%;display:block}
 .branch-chart summary {font-size:13px;color:var(--navy)}
 @media(min-width:940px) {
   .correction {grid-template-columns:repeat(4,minmax(0,1fr))}
   .correction label:nth-child(-n+8) {background:var(--bg);padding:12px;border-radius:10px}
-  [data-view="/analytics"]>.page-heading {max-width:calc(100% - 435px)}
-  [data-view="/analytics"]>.report-filters[aria-label="Reporting period"] {position:relative;float:right;margin-top:-70px}
 }
 @media(max-width:600px) {
   .mobile-mark {width:100%}
@@ -525,13 +523,7 @@ tbody th {color:var(--ink)}
 .patient-heading p,.patient-heading h2 {margin:0}
 .patient-tabs button,.cats button {border-radius:28px;font-size:14px;padding:8px 14px}
 .patient-tabs {gap:6px}
-.chart-content,.eye-row>* {min-width:0}
-.eye-row {display:grid;grid-template-columns:100px repeat(5,minmax(0,1fr));align-items:center;gap:12px;padding:14px 0}
-.eye-row+.eye-row {border-top:1px solid var(--border)}
-.eye-row input {text-align:center;font:500 17px monospace;padding:10px 3px}
-.eye-row small {font-weight:400;text-align:center;border-top:1px dashed var(--border);padding-top:10px;color:var(--muted)}
-.eye-row>small {grid-area:1/1;align-self:end;text-align:left}
-.eye-row>b {grid-area:1/1}
+.chart-content {min-width:0}
 .segmented {display:flex;gap:4px;padding:5px;border-radius:14px;background:var(--bg);margin:10px 0;flex-wrap:wrap}
 .segmented button {flex:1;background:transparent;color:var(--muted);border:0;padding:6px 10px}
 .segmented button[aria-pressed=true] {background:var(--surface);color:var(--navy);box-shadow:0 1px 4px #172a541a}
@@ -554,16 +546,11 @@ tbody th {color:var(--ink)}
 .exam-record:has(.exam-editor) :is(.patient-tabs,.back-search) {display:none}
 .exam-editor form>.actions:first-child {margin:0 0 12px}
 .recommendations .segmented {max-width:380px}
-.refraction {overflow:auto}
-.eye-row {position:relative;isolation:isolate}
-.eye-row:after {content:"R";position:absolute;right:0;top:-20px;font:bold 75px Georgia;color:var(--info-soft);z-index:-1}
-.eye-row+.eye-row:after {content:"L"}
 .visit-log,.breakdowns {margin-top:18px}
 .breakdowns {display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;margin-bottom:18px}
 .bar-row {display:grid;grid-template-columns:1fr auto;gap:8px;margin:16px 0;font-size:14px}
 .bar-row>div {grid-column:1/-1;background:var(--bg);border-radius:5px}
-.bar-row i {display:block;height:10px;border-radius:5px}
-.report-filters[aria-label="Reporting period"] button.export-report {background:var(--surface);border:1px solid var(--navy)}
+.bar-row i {background:#3d5190;display:block;height:10px;border-radius:5px}
 .due-now {padding:12px 0;border-top:1px solid var(--border);color:var(--muted)}
 .due-now strong {display:block;font-size:28px;color:var(--navy)}
 .checkout-layout form .actions>button:only-child {width:100%}
@@ -575,9 +562,6 @@ tbody th {color:var(--ink)}
 @media(max-width:980px){
  .breakdowns {grid-template-columns:minmax(0,1fr)}
  .transfer-history {margin-top:16px}
- .eye-row {min-width:680px;grid-template-columns:90px repeat(5,minmax(0,1fr))}
- .eye-row>b,.eye-row>small {grid-area:1/1;text-align:left}
- .eye-row label:last-of-type {grid-column:auto}
 }
 
 @media(min-width:981px){
@@ -594,7 +578,7 @@ tbody th {color:var(--ink)}
 .pager span {margin-right:auto}
 
 /* Patients */
-.page-heading:has(.heading-tools:not(:empty)) {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);align-items:end;column-gap:20px}
+.page-heading:has(.heading-tools:not(:empty)) {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;column-gap:20px}
 .page-heading:has(.heading-tools:not(:empty)) :is(h1,.eyebrow) {grid-column:1}
 .page-heading:has(.heading-tools:not(:empty)) .eyebrow {grid-row:1}
 .heading-tools:empty {display:none}
@@ -798,3 +782,55 @@ button.sort:hover:not(:disabled) {background:none;color:var(--ink);text-decorati
 .shift-review .counter-totals dd {font-weight:700;font-variant-numeric:tabular-nums}
 .sale-banner.warn {background:var(--low-soft);color:var(--low)}
 .section-title {font-size:17px;margin:24px 0 12px}
+
+/* Analytics */
+.analytics-tools {display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.breakdowns h2 {margin-bottom:14px}
+.analytics-tools .segmented {flex-wrap:nowrap;margin:0;padding:3px;border-radius:10px}
+.analytics-tools .segmented button {min-height:40px;padding:0 14px;font-size:14px;font-weight:600;white-space:nowrap}
+.menu {position:relative}
+.menu>summary {list-style:none;display:flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--navy);border-radius:10px;background:var(--surface);font-size:14px;font-weight:600;cursor:pointer}
+.menu>summary::-webkit-details-marker {display:none}
+.menu>div {position:absolute;z-index:5;right:0;top:calc(100% + 6px);display:grid;gap:6px;min-width:200px;padding:8px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 8px 24px #101c3d29}
+.menu>div button {justify-content:flex-start;border:0;text-align:left}
+.kpi {display:grid;align-content:start}
+.kpi small {justify-self:start}
+.kpi .badge {color:var(--success-text,#17663a)}
+.kpi .badge.down {color:#8c1d1d}
+.trend-base {stroke:var(--border)}
+.breakdowns {align-items:start}
+.breakdowns.wide {grid-template-columns:minmax(0,1.75fr) minmax(0,1fr)}
+.breakdowns .dot {display:inline-block;flex:none;width:11px;height:11px;border-radius:50%;margin-right:9px}
+.breakdowns .share {white-space:nowrap}
+.breakdowns .share>span {display:inline-block;width:64px;height:8px;margin-right:8px;border-radius:4px;background:var(--bg);overflow:hidden;vertical-align:middle}
+.breakdowns .share i {display:block;height:8px;border-radius:4px}
+.top-products,.tender-list {list-style:none;margin:0;padding:0}
+.top-products li {display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-top:1px solid var(--border)}
+.top-products li:first-child {border-top:0}
+.top-products span {display:grid;gap:2px;min-width:0}
+.top-products small {color:var(--muted);font-size:13.5px}
+.tender-stack {display:flex;gap:3px;height:22px;border-radius:11px;overflow:hidden}
+.tender-list {display:grid;gap:10px;margin-top:16px}
+.tender-list li {display:flex;justify-content:space-between}
+.more-figures[open] {display:grid;gap:14px}
+@media(max-width:900px) { .breakdowns.wide {grid-template-columns:minmax(0,1fr)} }
+@media(max-width:600px) { .menu>div {right:auto;left:0} }
+
+/* Eye exam */
+.exam-patient {display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.exam-patient h2,.exam-patient p {margin:0}
+.exam-patient-tools {display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-left:auto}
+.refraction {position:relative;overflow:hidden}
+.back-search {justify-self:start}
+.refraction .table-region {position:relative;background:transparent;border:0;border-radius:0}
+.rx-mark {position:absolute;right:24px;top:14px;font:800 80px/1 Georgia,serif;color:var(--info-soft);user-select:none;pointer-events:none}
+.refraction-row {display:grid;grid-template-columns:104px repeat(5,minmax(84px,1fr));gap:12px;align-items:center;min-width:620px}
+.refraction-head {margin-top:14px;font-size:13px;font-weight:700;color:var(--muted)}
+.refraction-row input {width:100%;min-height:50px;margin:0;padding:0 14px;border-radius:12px;font:500 17px var(--mono,monospace)}
+.refraction-row input[aria-invalid] {border-color:#b3261e;background:#fdeceb}
+.refraction-previous {margin:8px 0 14px;padding:0 2px 14px;border-bottom:1px dashed var(--dashed);font:14px var(--mono,monospace);color:var(--muted)}
+.refraction-previous>span:first-child {font:12.5px var(--body,inherit)}
+.refraction-previous>.none {grid-column:2/-1}
+.recommendations .field-label {margin:16px 0 8px;font-size:13px;font-weight:600;color:var(--muted)}
+.exam-save {min-height:52px;padding:0 28px;font-size:16px}
+.exam-saved .actions {margin-top:10px}

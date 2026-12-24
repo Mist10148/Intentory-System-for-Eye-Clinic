@@ -41,16 +41,23 @@ export async function verifyRolloutBrowser(browser: Browser, origin: string, db:
 
       await page.goto(origin + "/patients" + scope + "&patient=" + patient + "&tab=checkups");
       await signIn(page, "Demo Optometrist");
-      await page.getByRole("button", { name: "New checkup", exact: true }).click();
+      await page.getByRole("button", { name: "New eye exam", exact: true }).click();
       await page.locator(".refraction").getByLabel("OD sphere (D)", { exact:true }).fill("-1.25");
+      await page.getByLabel("OD cylinder (D)", { exact:true }).first().fill("-0.50");
+      await page.getByRole("button", { name: "Save exam", exact: true }).click();
+      await page.getByText(/^Check the highlighted boxes/).waitFor();
+      assert.equal(await page.locator("#exam-newODAxis").getAttribute("aria-invalid"), "true", "A cylinder without an axis is marked");
+      await page.locator("#exam-newODCylinder").fill("");
+      await page.locator("#exam-newODAxis").fill("");
+      await page.locator("#exam-newOSSphere").fill("PL");
       await page.getByLabel("OS distance best corrected", { exact:true }).fill("20/20");
-      await page.getByRole("button",{name:"12 months",exact:true}).click();
+      assert.equal(await page.getByRole("button",{name:"12 months",exact:true}).getAttribute("aria-pressed"), "true");
       await page.getByText(/Complete visit record/).click();
       await page.getByLabel("Visit type").selectOption("New exam");
       await page.getByLabel("Chief complaint").fill("Synthetic rollout " + width);
       await reflows(page);
-      await page.getByRole("button", { name: "Save checkup", exact: true }).click();
-      await page.getByRole("button", { name: "Finalize checkup", exact: true }).waitFor();
+      await page.getByRole("button", { name: "Save exam", exact: true }).click();
+      await page.getByRole("button", { name: "Sign and issue prescription", exact: true }).waitFor();
       const visit = new URL(page.url()).searchParams.get("visit");
       assert(visit);
       const values = (await db.query("SELECT data->'values' AS fields FROM ops.encounter_versions WHERE encounter_id=$1", [visit])).rows[0].fields;

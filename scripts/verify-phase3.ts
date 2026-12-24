@@ -201,6 +201,17 @@ export async function verifyPhase3(connectionString: string) {
     const sphereOnly = await expect(call("POST", await planoVisit("2024-01-05", { newODSphere: "+1.00", newODCylinder: "-2.00", newODAxis: "180" }), clinician, validity));
     assert.equal((await expect(call("GET", base + `/prescriptions/${sphereOnly.id}/print`, clinician))).snapshot.newOSSphere, "PL", "The entry is kept as written");
     await expect(call("POST", await planoVisit("2024-02-05", { newOSAxis: "90" }), clinician, validity), 400);
+    // Signing with a validity date issues the prescription too, or does neither.
+    async function signTogether(entries: ExamValues, status = 200) {
+      const created = await expect(call("POST", base + `/patients/${plano.id}/encounters`, clinician, { visitDate: "2023-06-05", data: { diagnoses: [],
+        values: { visitType: "New exam", newODSphere: "PL", followUp: "12", ...entries } } }));
+      const result = await expect(call("POST", base + `/encounters/${created.id}/finalize`, clinician, { version: 1, ...validity }), status);
+      return { result, visit: await expect(call("GET", base + `/encounters/${created.id}`, clinician)) };
+    }
+    const together = await signTogether({ newOSSphere: "PL" });
+    assert(together.result.prescriptionId);
+    assert.equal(together.visit.status, "finalized");
+    assert.equal((await signTogether({}, 400)).visit.status, "draft", "A missing eye leaves the exam unsigned");
     await planoVisit("2024-03-05", { newODSphere: "-1.00", newODCylinder: "+2.00", newODAxis: "90" });
     await planoVisit("2024-04-05", { newODSphere: "\u22121.00", newODCylinder: "+2.00", newODAxis: "90" });
     const notation = (await expect(call("GET", base + `/patients/${plano.id}/encounters`, clinician))).comparisons;
