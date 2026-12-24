@@ -42,9 +42,9 @@ export function requireSyntheticDatabase() {
   if (
     !["local", "test"].includes(process.env.APP_ENV ?? "") ||
     !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) ||
-    !["/optical_dev", "/optical_test"].includes(url.pathname)
+    !/^\/optical_(dev|test|check_[0-9a-f]{32})$/.test(url.pathname)
   ) {
-    throw new Error("Synthetic operations require local/test mode and a loopback optical_dev or optical_test database.");
+    throw new Error("Synthetic operations require local/test mode and a loopback development, test or check database.");
   }
   return url;
 }

@@ -1,5 +1,5 @@
-import type { Pool, PoolClient } from "pg";
-import { OperationError, type Actor } from "./identity.ts";
+import type { Pool, PoolClient, QueryResultRow } from "pg";
+import { OperationError, requestActor, type Actor } from "./identity.ts";
 
 export const stockRoles = ["counter"];
 
@@ -51,7 +51,9 @@ export async function lockPosition(db: PoolClient, branchId: string, productId: 
 export async function inTransaction<T>(pool: Pool, work: (db: PoolClient) => Promise<T>) {
   const db = await pool.connect();
   try {
-    await db.query("BEGIN");
+    // The audit log reads this setting to record who made each change. SET LOCAL ends with the transaction.
+    const actorId = requestActor.getStore()?.id;
+    await db.query(actorId && /^[0-9a-f-]{36}$/.test(actorId) ? `BEGIN; SET LOCAL ops.actor_id='${actorId}'` : "BEGIN");
     const value = await work(db);
     await db.query("COMMIT");
     return value;
@@ -61,4 +63,9 @@ export async function inTransaction<T>(pool: Pool, work: (db: PoolClient) => Pro
   } finally {
     db.release();
   }
+}
+
+// Use this in place of pool.query for a single write, so the audit log knows who made it.
+export function writeQuery<R extends QueryResultRow = QueryResultRow>(pool: Pool, sql: string, values: unknown[]) {
+  return inTransaction(pool, (db) => db.query<R>(sql, values));
 }

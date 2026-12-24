@@ -57,3 +57,4 @@ GRANT UPDATE (branch_id, actor_id, minutes) ON ops.staff_leave_balances TO optic
 GRANT UPDATE (target, actor_id, updated_at) ON ops.sales_targets TO optical_runtime;
 GRANT UPDATE (active, episode) ON ops.owner_alert_incidents TO optical_runtime;
 GRANT DELETE ON ops.report_snapshots TO optical_runtime;
+GRANT SELECT, INSERT ON ops.audit_log TO optical_runtime;

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
-import { inTransaction, lockBranch, lockPosition, requireOwner, scopeStock } from "./access.ts";
+import { inTransaction, lockBranch, lockPosition, requireOwner, scopeStock, writeQuery } from "./access.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
 import { body, categories, idParams, object, quantity, text, uuid } from "./validation.ts";
 
@@ -67,7 +67,7 @@ export function registerInventory(app: FastifyInstance, pool: Pool, currentActor
 
   app.post<{ Body: Product }>("/api/products", { schema: body(productFields) }, async (request, reply) => {
     requireOwner(await currentActor(request));
-    const { rows } = await pool.query(
+    const { rows } = await writeQuery(pool,
       "INSERT INTO ops.products (sku, barcode, name, category, variant, reorder_point) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
       productValues(request.body),
     );
@@ -77,7 +77,7 @@ export function registerInventory(app: FastifyInstance, pool: Pool, currentActor
   app.put<{ Params: { id: string }; Body: Product }>("/api/products/:id",
     { schema: { ...idParams, ...body(productFields) } }, async (request) => {
       requireOwner(await currentActor(request));
-      const { rows } = await pool.query(
+      const { rows } = await writeQuery(pool,
         "UPDATE ops.products SET sku=$2, barcode=$3, name=$4, category=$5, variant=$6, reorder_point=$7 WHERE id=$1 RETURNING id",
         [request.params.id, ...productValues(request.body)],
       );

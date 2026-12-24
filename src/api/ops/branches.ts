@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
-import { allowedBranches, inTransaction, requireOwner } from "./access.ts";
+import { allowedBranches, inTransaction, requireOwner, writeQuery } from "./access.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
 import { body, idParams, roles, text, uuid } from "./validation.ts";
 
@@ -60,7 +60,7 @@ export function registerBranches(app: FastifyInstance, pool: Pool, currentActor:
 
   app.post<{ Body: Branch }>("/api/branches", { schema: body(branchFields) }, async (request, reply) => {
     requireOwner(await currentActor(request));
-    const { rows } = await pool.query(
+    const { rows } = await writeQuery(pool,
       "INSERT INTO ops.branches (code, name, address) VALUES ($1,$2,$3) RETURNING id",
       values(request.body),
     );
@@ -115,7 +115,7 @@ export function registerBranches(app: FastifyInstance, pool: Pool, currentActor:
     schema: membershipSchema,
   }, async (request, reply) => {
     requireOwner(await currentActor(request));
-    const result = await pool.query(
+    const result = await writeQuery(pool,
       `INSERT INTO ops.memberships (branch_id, staff_id, role)
        SELECT b.id, s.id, $3 FROM ops.branches b CROSS JOIN ops.staff s
        WHERE b.id = $1 AND s.id = $2 AND b.active AND s.active AND NOT s.owner
@@ -137,7 +137,7 @@ export function registerBranches(app: FastifyInstance, pool: Pool, currentActor:
   }, async (request, reply) => {
     requireOwner(await currentActor(request));
     const { id, staffId, role } = request.params;
-    await pool.query("DELETE FROM ops.memberships WHERE branch_id=$1 AND staff_id=$2 AND role=$3", [id, staffId, role]);
+    await writeQuery(pool, "DELETE FROM ops.memberships WHERE branch_id=$1 AND staff_id=$2 AND role=$3", [id, staffId, role]);
     return reply.code(204).send();
   });
 }

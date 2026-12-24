@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
-import { inTransaction, requireOwner } from "./access.ts";
+import { inTransaction, requireOwner, writeQuery } from "./access.ts";
 import { dateField, validDate } from "./clinical-access.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
 import { body, idParams, object, text, uuid } from "./validation.ts";
@@ -53,7 +53,7 @@ export function registerStaffRegister(app: FastifyInstance, pool: Pool, currentA
 
   app.post<{ Body: RecordInput }>(staffBase, { schema: body(fields) }, async (request, reply) => {
     requireOwner(await currentActor(request));
-    const { rows } = await pool.query(`INSERT INTO ops.staff_records (branch_id,employee_no,staff_id,profile)
+    const { rows } = await writeQuery(pool, `INSERT INTO ops.staff_records (branch_id,employee_no,staff_id,profile)
       VALUES ($1,$2,$3,$4) ON CONFLICT (employee_no) DO NOTHING RETURNING id`, recordValues(request.body));
     if (!rows[0]) throw new OperationError(409, "This employee number is already registered.");
     return reply.code(201).send(rows[0]);
@@ -63,7 +63,7 @@ export function registerStaffRegister(app: FastifyInstance, pool: Pool, currentA
     schema: { ...idParams, ...body({ ...fields, version: { type: "integer", minimum: 1 } }) },
   }, async (request) => {
     requireOwner(await currentActor(request));
-    const { rowCount } = await pool.query(`UPDATE ops.staff_records SET branch_id=$1,employee_no=$2,staff_id=$3,
+    const { rowCount } = await writeQuery(pool, `UPDATE ops.staff_records SET branch_id=$1,employee_no=$2,staff_id=$3,
       profile=$4,version=version+1 WHERE id=$5 AND version=$6`,
     [...recordValues(request.body), request.params.id, request.body.version]);
     if (!rowCount) throw new OperationError(409, "The employee record changed. Reload before saving.");
@@ -91,12 +91,12 @@ export function registerStaffRegister(app: FastifyInstance, pool: Pool, currentA
     const { id, field } = request.params;
     const value = request.body.value.trim();
     if (value) {
-      const { rowCount } = await pool.query(`INSERT INTO ops.staff_identifiers(employee_id,field,value)
+      const { rowCount } = await writeQuery(pool, `INSERT INTO ops.staff_identifiers(employee_id,field,value)
         SELECT id,$2,$3 FROM ops.staff_records WHERE id=$1
         ON CONFLICT(employee_id,field) DO UPDATE SET value=excluded.value`, [id, field, value]);
       if (!rowCount) throw new OperationError(404, "Employee record not found.");
     } else {
-      await pool.query("DELETE FROM ops.staff_identifiers WHERE employee_id=$1 AND field=$2", [id, field]);
+      await writeQuery(pool, "DELETE FROM ops.staff_identifiers WHERE employee_id=$1 AND field=$2", [id, field]);
     }
     return reply.code(204).send();
   });
