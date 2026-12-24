@@ -45,6 +45,15 @@ export const patientScope = `(p.home_branch_id=$2 OR EXISTS (
   SELECT 1 FROM ops.patient_grants g WHERE g.patient_id=p.id AND g.branch_id=$2 AND g.active
 ))`;
 
+// Each patient's newest prescription, following merged profiles to the surviving one.
+export const latestPrescriptions = `(WITH RECURSIVE roots AS (
+  SELECT id,id AS root FROM ops.patients WHERE merged_into IS NULL
+  UNION ALL SELECT p.id,r.root FROM ops.patients p JOIN roots r ON p.merged_into=r.id
+) SELECT DISTINCT ON (r.root) r.root AS patient_id,
+    rx.valid_until < (now() AT TIME ZONE 'Asia/Manila')::date AS expired
+  FROM ops.prescriptions rx JOIN roots r ON r.id=rx.patient_id
+  ORDER BY r.root,rx.created_at DESC,rx.version DESC,rx.id)`;
+
 export async function patientFor(db: Db, id: string, branchId: string, lock = false, denied = "Patient not found in this branch.") {
   const resolved = await db.query<{ id: string }>(
     `WITH RECURSIVE chain AS (

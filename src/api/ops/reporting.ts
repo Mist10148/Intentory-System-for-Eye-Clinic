@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import { allowedBranches, inTransaction, requireOwner } from "./access.ts";
-import { dateField, validDate } from "./clinical-access.ts";
+import { dateField, latestPrescriptions, validDate } from "./clinical-access.ts";
 import { OperationError, type Actor, type CurrentActor } from "./identity.ts";
 import { object, uuid } from "./validation.ts";
 
@@ -199,7 +199,14 @@ export async function dashboard(db: PoolClient, context: Awaited<ReturnType<type
     FROM ops.branches b LEFT JOIN sales s ON b.id=s.branch_id LEFT JOIN stock ON b.id=stock."branchId"
       LEFT JOIN jobs ON b.id=jobs."branchId" WHERE b.id=ANY($1::uuid[]) ORDER BY b.name,b.id`,
     [context.args[0],context.today]);
-  return { branchesToday, today: context.today, metrics, priorSales: prior[0].net, trend, pipeline, salesActivity: metrics.sales!.events! > 0, movement, reorder,
+  const { rows: expired } = await db.query(`SELECT p.home_branch_id AS "branchId",count(*)::int AS count
+    FROM ops.patients p JOIN ${latestPrescriptions} rx ON rx.patient_id=p.id
+    WHERE rx.expired AND p.home_branch_id=ANY($1::uuid[]) GROUP BY 1 ORDER BY 2 DESC,1`, [context.args[0]]);
+  const { rows: lateJobs } = await db.query(`SELECT j."recordId" AS id,j."branchId",'J-'||j.reference AS reference,j.day AS "promisedOn",
+      j."labAge",p.first_name||' '||p.last_name AS patient
+    FROM (${drilldowns.jobs}) j JOIN ops.optical_jobs o ON o.id=j.id JOIN ops.patients p ON p.id=o.patient_id
+    WHERE j.late ORDER BY j.day,j.id LIMIT 3`, [context.args[0]]);
+  return { expired, lateJobs, branchesToday, today: context.today, metrics, priorSales: prior[0].net, trend, pipeline, salesActivity: metrics.sales!.events! > 0, movement, reorder,
     monthlyTargets: { month, targets } };
 }
 

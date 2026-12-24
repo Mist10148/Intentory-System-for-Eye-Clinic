@@ -116,7 +116,7 @@ try {
     await insert(db, "staff", "id,provider,subject,name,owner,active", ["Pavia", "Jaro", "Molo"].map((place, index) => ({
       id: cashiers[index + 1], provider: "demo", subject: `demo-history-${place.toLowerCase()}`, name: `${place} cashier`, owner: false, active: false,
     })));
-    for (const [staff, role] of [[clerk, "counter"], [optometrist, "optometrist"]]) {
+    for (const [staff, role] of [[owner, "counter"], [clerk, "counter"], [optometrist, "optometrist"]]) {
       await db.query(`INSERT INTO ops.memberships (staff_id,branch_id,role) SELECT $1,unnest($2::uuid[]),$3 ON CONFLICT DO NOTHING`,
         [staff, branches, role]);
     }
