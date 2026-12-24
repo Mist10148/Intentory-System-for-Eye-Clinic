@@ -3,6 +3,8 @@ import { downloadFile, fileUrl, query, useData } from "./api";
 import { manilaTime } from "./clinical-appointments";
 import { Checkups, PrescriptionList, RxValues } from "./clinical-exams";
 import { patientName, patientRoute, PatientDirectory, PatientHome, PatientOverview, ProfileForm, type Patient, type PatientProps } from "./clinical-patients";
+import { ChooseBranch } from "./counter-forms";
+import { PageButtons } from "./reporting";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 import { money } from "./procurement";
 import type { ExamValues } from "../../src/api/ops/exam-fields";
@@ -201,10 +203,11 @@ export function Patients(props: RouteProps) {
 export function Handoffs(props: RouteProps) {
   const id = props.params.get("handoff");
   const base = `/clinical/${props.branchId}/handoffs`;
-  const list = useData<Handoff[]>(props.branchId && !id ? base : null, props.token, props.revision);
+  const [page, setPage] = useState(1);
+  const list = useData<{ rows: Handoff[]; total: number }>(props.branchId && !id ? base + "?page=" + page : null, props.token, props.revision);
   const detail = useData<Handoff>(props.branchId && id ? base + "/" + id : null, props.token, props.revision);
   const roles = props.session.branches.find((branch) => branch.id === props.branchId)?.roles ?? [];
-  if (!props.branchId) return <p className="notice">Select an assigned branch to open dispensing handoffs.</p>;
+  if (!props.branchId) return <ChooseBranch props={props} title="Which branch’s handoffs?" route="/handoffs" counterOnly={false} />;
   if (id) return <>
     <div className="toolbar"><button className="secondary" onClick={() => props.navigate("/handoffs?" + query({ branch: props.branchId }))}>Back to handoffs</button></div>
     <RequestMessage loading={!detail} error={detail?.error} />
@@ -221,12 +224,13 @@ export function Handoffs(props: RouteProps) {
   </>;
   return <>
     <RequestMessage loading={!list} error={list?.error} />
-    {list?.data?.length === 0 && <p className="notice">No prescription handoffs for this branch.</p>}
-    <div className="cards">{list?.data?.map((handoff) => <article className="panel record-card" key={handoff.id}>
+    {list?.data?.total === 0 && <p className="notice">No prescription handoffs for this branch.</p>}
+    <div className="cards">{list?.data?.rows.map((handoff) => <article className="panel record-card" key={handoff.id}>
       <h2>{handoff.patientName}</h2><p>{handoff.patientNumber} · Prescription v{handoff.version}</p>
       <p>{handoff.createdAt && manilaTime.format(new Date(handoff.createdAt))}</p>
       <button className="link" onClick={() => props.navigate("/handoffs?" + query({ branch: props.branchId, handoff: handoff.id }))}>Open handoff</button>
     </article>)}</div>
+    {list?.data && <PageButtons page={page} pageSize={24} total={list.data.total} onPage={setPage} />}
   </>;
 }
 

@@ -104,8 +104,8 @@ export function registerCounterReconciliation(app: FastifyInstance, pool: Pool, 
     });
   });
 
-  app.get<{ Params: Branch; Querystring: { shift?: string } }>(base + "/shifts", {
-    schema: { ...branchParams, querystring: object({ shift: uuid }, []) },
+  app.get<{ Params: Branch; Querystring: { shift?: string; page?: number } }>(base + "/shifts", {
+    schema: { ...branchParams, querystring: object({ shift: uuid, page: { type: "integer", minimum: 1, maximum: 100000 } }, []) },
   }, async (request) => {
     const actor = await currentActor(request);
     const { branchId } = request.params;
@@ -126,8 +126,8 @@ export function registerCounterReconciliation(app: FastifyInstance, pool: Pool, 
       LEFT JOIN ops.shift_reviews r ON r.shift_id=sh.id LEFT JOIN ops.staff reviewer ON reviewer.id=r.actor_id
       WHERE sh.branch_id=$1 AND (sh.cashier_id=$2 OR ($3 AND sh.closed_at IS NOT NULL))
         AND ($4::uuid IS NULL OR (sh.id=$4 AND sh.closed_at IS NOT NULL))
-      ORDER BY (sh.closed_at IS NOT NULL AND sh.cash_count<>sh.expected_cash AND r.shift_id IS NULL) DESC,sh.opened_at DESC LIMIT 100`,
-    [branchId, actor.id, manager, request.query.shift ?? null])).rows;
+      ORDER BY sh.closed_at IS NULL DESC,(sh.cash_count<>sh.expected_cash AND r.shift_id IS NULL) DESC,sh.opened_at DESC,sh.id LIMIT 50 OFFSET $5`,
+    [branchId, actor.id, manager, request.query.shift ?? null, ((request.query.page ?? 1) - 1) * 50])).rows;
   });
 
   app.get<{ Params: ClinicalParams }>(base + "/shifts/:id/payments", { schema: clinicalParams }, async (request) => {

@@ -181,8 +181,8 @@ export async function verifyPhase3(connectionString: string) {
     assert.equal((await expect(call("GET", base + slipPath, clinician))).snapshot.newODSphere, "-3.00");
     await expect(call("POST", base + `/prescriptions/${firstRx.id}/handoff`, clinician), 409);
     const handoff = await expect(call("POST", base + `/prescriptions/${newRx.id}/handoff`, clinician));
-    assert.equal((await expect(call("GET", base + "/handoffs", cashier)))[0].id, handoff.id);
-    assert.equal((await expect(call("GET", remote + "/handoffs", alternate))).length, 0);
+    assert.equal((await expect(call("GET", base + "/handoffs", cashier))).rows[0].id, handoff.id);
+    assert.equal((await expect(call("GET", remote + "/handoffs", alternate))).total, 0);
     const counter = await expect(call("GET", base + `/handoffs/${handoff.id}`, cashier));
     assert.equal(counter.patientId, id);
     assert.equal(counter.prescriptionId, newRx.id);

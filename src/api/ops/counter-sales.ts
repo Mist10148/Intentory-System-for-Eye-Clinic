@@ -102,6 +102,8 @@ async function quote(db: PoolClient, branchId: string, basket: Basket, subject: 
   return { ...subject, lines, subtotal, discount, tax, rate, total: subtotal - discount + addedTax(tax, rate), readyTotal, referralPatientId, discountBasis };
 }
 
+const listSize = 50;
+
 export function registerCounterSales(app: FastifyInstance, pool: Pool, currentActor: CurrentActor, demo: boolean) {
   app.get<{ Params: Branch }>(base + "/settings", { schema: branchParams }, async (request) => {
     const actor = await currentActor(request);
@@ -257,8 +259,8 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
     });
   });
 
-  app.get<{ Params: Branch; Querystring: { from?: string; to?: string } }>(base + "/sales", {
-    schema: { ...branchParams, querystring: object({ from: dateField, to: dateField }, []) },
+  app.get<{ Params: Branch; Querystring: { from?: string; to?: string; page?: number } }>(base + "/sales", {
+    schema: { ...branchParams, querystring: object({ from: dateField, to: dateField, page: { type: "integer", minimum: 1, maximum: 100000 } }, []) },
   }, async (request) => {
     const actor = await currentActor(request);
     const { branchId } = request.params;
@@ -267,6 +269,7 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
       await counterAccess(db, actor, branchId, readRoles, false, true);
       const manager = actor.owner;
       const { from, to } = request.query;
+      const slice = `LIMIT ${listSize} OFFSET ${((request.query.page ?? 1) - 1) * listSize}`;
       const args = [branchId, manager ? null : actor.id, from ? validDate(from) : null, to ? validDate(to) : null];
       if (from && to && from > to) throw new OperationError(400, "The start date must be before or equal to the end date.");
       const { rows } = await db.query(
@@ -286,7 +289,7 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
          FROM sales WHERE ($2::uuid IS NULL OR cashier_id=$2)
            AND ($3::date IS NULL OR (created_at AT TIME ZONE 'Asia/Manila')::date >= $3)
            AND ($4::date IS NULL OR (created_at AT TIME ZONE 'Asia/Manila')::date <= $4)
-         ORDER BY created_at DESC,id LIMIT 150`, args);
+         ORDER BY created_at DESC,id ${slice}`, args);
       const { rows: [totals] } = await db.query(
         `SELECT coalesce(sum(amount),0)::float8 AS net,count(*) FILTER (WHERE kind='original')::int AS count
          FROM ops.report_sale_events WHERE branch_id=$1 AND ($2::uuid IS NULL OR cashier_id=$2)
@@ -298,7 +301,7 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
          LEFT JOIN ops.retail_sales legacy ON legacy.id=c.legacy_sale_id WHERE coalesce(s.branch_id,legacy.branch_id)=$1
          AND ($2::uuid IS NULL OR coalesce(s.cashier_id,legacy.cashier_id)=$2)
          AND (c.created_at AT TIME ZONE 'Asia/Manila')::date BETWEEN coalesce($3::date,'-infinity') AND coalesce($4::date,'infinity')
-         ORDER BY c.created_at DESC,c.id LIMIT 150`, args);
+         ORDER BY c.created_at DESC,c.id ${slice}`, args);
       const { rows: collections } = await db.query(
         `SELECT p.tender,sum(p.amount)::float8 AS net FROM ops.counter_posted_payments p
          JOIN ops.counter_shifts sh ON sh.id=p.shift_id WHERE p.branch_id=$1 AND ($2::uuid IS NULL OR sh.cashier_id=$2)
@@ -309,8 +312,16 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
          FROM ops.counter_posted_payments p JOIN ops.counter_shifts sh ON sh.id=p.shift_id
          WHERE p.branch_id=$1 AND ($2::uuid IS NULL OR sh.cashier_id=$2)
          AND (p.posted_at AT TIME ZONE 'Asia/Manila')::date BETWEEN coalesce($3::date,'-infinity') AND coalesce($4::date,'infinity')
-         ORDER BY p.posted_at DESC,p.id LIMIT 150`, args);
-      return { rows, totals, adjustments, collections, paymentRows };
+         ORDER BY p.posted_at DESC,p.id ${slice}`, args);
+      const { rows: [counts] } = await db.query(
+        `SELECT (SELECT count(*)::int FROM ops.counter_posted_payments p JOIN ops.counter_shifts sh ON sh.id=p.shift_id
+           WHERE p.branch_id=$1 AND ($2::uuid IS NULL OR sh.cashier_id=$2)
+           AND (p.posted_at AT TIME ZONE 'Asia/Manila')::date BETWEEN coalesce($3::date,'-infinity') AND coalesce($4::date,'infinity')) AS payments,
+         (SELECT count(*)::int FROM ops.counter_sale_corrections c LEFT JOIN ops.counter_sales s ON s.id=c.sale_id
+           LEFT JOIN ops.retail_sales legacy ON legacy.id=c.legacy_sale_id WHERE coalesce(s.branch_id,legacy.branch_id)=$1
+           AND ($2::uuid IS NULL OR coalesce(s.cashier_id,legacy.cashier_id)=$2)
+           AND (c.created_at AT TIME ZONE 'Asia/Manila')::date BETWEEN coalesce($3::date,'-infinity') AND coalesce($4::date,'infinity')) AS adjustments`, args);
+      return { rows, totals, adjustments, collections, paymentRows, counts: { sales: totals.count, ...counts } };
     });
   });
 
@@ -367,11 +378,13 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
     return { ...sale, ...await saleBalance(pool, id), lines, payments };
   });
 
-  app.get<{ Params: Branch }>(base + "/balances", { schema: branchParams }, async (request) => {
+  app.get<{ Params: Branch; Querystring: { page?: number; overdue?: boolean } }>(base + "/balances", {
+    schema: { ...branchParams, querystring: object({ page: { type: "integer", minimum: 1, maximum: 100000 }, overdue: { type: "boolean" } }, []) },
+  }, async (request) => {
     const actor = await currentActor(request);
     const { branchId } = request.params;
     await counterAccess(pool, actor, branchId, readRoles, false, true);
-    const { rows } = await pool.query(
+    const { rows: [summary] } = await pool.query(
       `WITH balances AS (
          SELECT s.id,a.name AS payer,s.created_at AS "createdAt",${manilaDay}-(s.created_at AT TIME ZONE 'Asia/Manila')::date AS age,
            (s.total+coalesce(c.amount,0)-coalesce(p.paid,0))::float8 AS balance
@@ -379,10 +392,13 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
          LEFT JOIN LATERAL (SELECT sum(amount) AS amount FROM ops.counter_sale_corrections WHERE sale_id=s.id) c ON true
          LEFT JOIN LATERAL (SELECT sum(amount) AS paid FROM ops.counter_payment_events WHERE sale_id=s.id) p ON true
          WHERE s.branch_id=$1
-       ) SELECT *,sum(balance) OVER () AS outstanding,
-         coalesce(sum(balance) FILTER (WHERE age>30) OVER (),0) AS overdue
-         FROM balances WHERE balance>0 ORDER BY age DESC,id LIMIT 150`, [branchId]);
-    return { rows, outstanding: rows[0]?.outstanding ?? 0, overdue: rows[0]?.overdue ?? 0 };
+       ), due AS MATERIALIZED (SELECT * FROM balances WHERE balance>0)
+       SELECT coalesce(sum(balance),0)::float8 AS outstanding,coalesce(sum(balance) FILTER (WHERE age>30),0)::float8 AS overdue,
+         count(*) FILTER (WHERE NOT $2 OR age>30)::int AS total,
+         (SELECT coalesce(json_agg(listed),'[]') FROM (SELECT * FROM due WHERE NOT $2 OR age>30
+           ORDER BY age DESC,id LIMIT ${listSize} OFFSET $3) listed) AS rows
+       FROM due`, [branchId, request.query.overdue ?? false, ((request.query.page ?? 1) - 1) * listSize]);
+    return summary;
   });
 
   app.get<{ Params: ClinicalParams }>(base + "/patients/:id/orders", { schema: clinicalParams }, async (request) => {

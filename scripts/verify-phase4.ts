@@ -258,6 +258,11 @@ export async function verifyPhase4(connectionString: string) {
        SELECT $1,sh.cashier_id,sh.id,1000,0,(((now() AT TIME ZONE 'Asia/Manila')::date-days)+time '12:00') AT TIME ZONE 'Asia/Manila'
        FROM ops.counter_shifts sh CROSS JOIN (VALUES (30),(31)) AS aging(days) WHERE sh.id=$2
        RETURNING id,(now() AT TIME ZONE 'Asia/Manila')::date-(created_at AT TIME ZONE 'Asia/Manila')::date AS age`, [city, shift.id]);
+    const late = await check(send("GET", path + "/balances?overdue=true", owner));
+    assert.equal(late.total, 1);
+    assert.equal(late.outstanding, 2000, "Totals cover every balance, not the filtered page");
+    const beyond = await check(send("GET", path + "/balances?page=9", owner));
+    assert.deepEqual([beyond.rows.length, beyond.total, beyond.outstanding], [0, 2, 2000]);
     const queue = await check(send("GET", path + "/balances", owner));
     assert.equal(queue.outstanding, 2000);
     assert.equal(queue.overdue, 1000);
@@ -266,6 +271,13 @@ export async function verifyPhase4(connectionString: string) {
     assert(summary.rows.some((row: { id: string }) => row.id === billed.id));
     assert(summary.adjustments.some((row: { saleId: string }) => row.saleId === legacy.id));
     assert(summary.paymentRows.length > 3);
+    assert.equal(summary.counts.payments, summary.paymentRows.length);
+    assert.equal((await check(send("GET", path + "/sales?page=2", owner))).rows.length, 0);
+    const board = await check(send("GET", path + "/jobs", cashier));
+    const past = await check(send("GET", path + "/jobs/history", cashier));
+    assert(board.every((row: { patientName?: string; items: string }) => row.patientName && row.items));
+    assert.equal(past.total, board.filter((row: { status: string }) => ["collected", "cancelled"].includes(row.status)).length, "Jobs closed today show on both lists");
+    await check(send("GET", path + "/jobs/history", remote), 403);
 
     const close = { ...key(), count: 20000 };
     const closed = await check(send("POST", operations + "/shifts/" + shift.id + "/close", cashier, close));
