@@ -5,7 +5,7 @@ Read this first when a session starts or restarts. Update it after every branch.
 ## Now
 
 - **Stage:** 3, build
-- **Current branch:** `design/print-exports`
+- **Current branch:** `design/polish`
 - **Next step:** build in the order of the [branch plan](BRANCH-PLAN.md)
 - **Waiting for the owner:** nothing
 
@@ -37,6 +37,7 @@ Read this first when a session starts or restarts. Update it after every branch.
 | `design/jobs-shifts` | Job board and detail, shifts, appointments | Build, screens, offline browser | Yes |
 | `design/staff-settings` | Staff records, attendance, my attendance, settings, sync queue, activity log | Build, screens, offline browser | Yes |
 | `design/signin-booking` | Sign-in, public booking, illustrations | Build, screens | Yes |
+| `design/print-exports` | Prescription slip, sale summary, printed pages, PDF and Excel reports | Build, screens (includes the export checks) | Yes |
 
 ## Problems and things not verified
 

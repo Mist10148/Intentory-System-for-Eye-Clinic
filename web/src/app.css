@@ -851,14 +851,22 @@ button.sort:hover { color: var(--ink); text-decoration: underline; }
 
 @media print {
   @page { margin: 14mm; }
-  .panel { box-shadow: none; break-inside: avoid; }
+  /* Bars, dots and legend keys are backgrounds, which browsers leave out unless asked. */
+  * { box-shadow: none !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .panel { break-inside: avoid; }
   tr, li { break-inside: avoid; }
   .badge { border: 1px solid; }
   .print-only { display: block; }
-  .side-rail, .shell-header, .phone-nav, .lenses { display: none; }
+  .side-rail, .shell-header, .phone-nav, .lenses, .lens-caption, .skip-link, .toast { display: none; }
   .shell { display: block; }
   :root, body { background: #fff; }
-  body:has(.prescription-slip) * { visibility: hidden; }
-  body .prescription-slip, body .prescription-slip * { visibility: visible; }
-  .prescription-slip { position: absolute; inset: 0; border: 0; color: #000; }
+  /* A slip or sale summary prints alone. Everything around it is removed, so no blank pages follow. */
+  body:has(.prescription-slip) :not(:has(.prescription-slip), .prescription-slip, .prescription-slip *) { display: none; }
+  body:has(.prescription-slip) :is(#content, .chart-content, .patient-record, .slip-panel) { display: block; margin: 0; padding: 0; border: 0; background: none; }
+  .prescription-slip { padding: 0; border: 0; color: #000; background: none; }
+  .prescription-slip > p:not(.slip-signature) { margin: 4px 0; }
+  .prescription-slip .slip-signature { margin-top: 72px; border-color: #000; }
+  .prescription-slip .profile-values { margin-top: 18px; padding-top: 14px; border-top: 1px solid #000; }
+  .prescription-slip .rx-values { grid-template-columns: repeat(4, 1fr); }
+  .prescription-slip .rx-values [data-row] { grid-column-start: 1; }
 }

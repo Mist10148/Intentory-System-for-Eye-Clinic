@@ -57,6 +57,8 @@ This file records what has been decided for the redesign and why. Read it before
 | D-43 | 2026-12-24 | Staff and log tables turn into labelled lists on phones | They needed sideways scrolling before | Claude | Active |
 | D-44 | 2026-12-24 | Booking times are buttons grouped by day | The old list of every time in one menu was hard to use on a phone. The first day is open | Claude | Active |
 | D-45 | 2026-12-24 | Illustrations are three original drawings made of theme colors | They follow light and dark and add no image files to download | Claude | Active |
+| D-46 | 2026-12-24 | The printed prescription starts a new row for each eye | Right and left values ran together, which is easy to misread | Claude | Active |
+| D-47 | 2026-12-24 | Slips and sale summaries print alone on one page | The prescription used to print a second, blank page | Claude | Active |
 
 The current [DESIGN.md](../../DESIGN.md) records the look before the redesign. It is a reference, not a rule. Replace it once a direction is chosen.
 
