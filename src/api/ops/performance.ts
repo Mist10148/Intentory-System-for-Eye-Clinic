@@ -87,13 +87,13 @@ export function registerPerformance(app: FastifyInstance, pool: Pool, currentAct
     const name = command.name.trim();
     const start = validDate(command.effectiveOn);
     if (!name) throw new OperationError(400, "Enter a rule name.");
-    return createOnce(pool, request, actor, async (db) => {
+    const rule = await createOnce(pool, request, actor, async (db): Promise<{ id: string; existing?: boolean }> => {
       const { rowCount } = await db.query("SELECT id FROM ops.branches WHERE id=$1 AND active FOR UPDATE", [command.branchId]);
       if (!rowCount) throw new OperationError(404, "Active branch not found.");
       const { rows: [existing] } = await db.query(`SELECT id,name,basis_points FROM ops.commission_rules
         WHERE branch_id=$1 AND synthetic=$2 AND effective_on=$3`, [command.branchId, demo, start]);
       if (existing) {
-        if (existing.name === name && existing.basis_points === command.basisPoints) return reply.code(200).send({ id: existing.id });
+        if (existing.name === name && existing.basis_points === command.basisPoints) return { id: existing.id, existing: true };
         throw new OperationError(409, "A different rule version already starts on this date.");
       }
       const { rows: [latest] } = await db.query(`SELECT max(effective_on)::text AS date FROM ops.commission_rules
@@ -103,7 +103,8 @@ export function registerPerformance(app: FastifyInstance, pool: Pool, currentAct
       if (!demo && start <= clock.today) throw new OperationError(400, "Live rules must start on a future Manila business date.");
       const { rows: [saved] } = await db.query(`INSERT INTO ops.commission_rules(branch_id,effective_on,name,basis_points,synthetic,actor_id)
         VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, [command.branchId, start, name, command.basisPoints, demo, actor.id]);
-      return reply.code(201).send(saved);
+      return saved;
     });
+    return reply.code(rule.existing ? 200 : 201).send({ id: rule.id });
   });
 }
