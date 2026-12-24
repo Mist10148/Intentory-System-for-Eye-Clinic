@@ -4,7 +4,7 @@ Phase 3 implements [P3.1–P3.5](PHASES.md#phase-3--clinical-records-and-prescri
 
 ## Patient and clinical access
 
-1. As Demo Optometrist in Iloilo City, add a patient, complete the profile and record dated consent. Search by name, patient number and birth date. Check that Demo Cashier can open the limited profile while Demo Owner and Demo Counter Staff cannot open the clinical chart.
+1. As Demo Optometrist in Iloilo City, add a patient, complete the profile and record dated consent. Search by name, patient number and birth date. Check that Demo Counter Staff sees contact details and current lens values without diagnoses, findings or remarks. Check that Demo Owner can view the record and exams, cannot write or sign one, and that each view is logged.
 2. Give another synthetic optometrist a Pavia assignment. Check that Pavia cannot find the Iloilo City patient before an authorized optometrist grants access under **Overview**. Test direct record access, grant Pavia access, and revoke it. Review the grant history.
 3. Create guardian and child examples, then record each child's verified guardian link. Check the guardian's linked profiles. Trigger a duplicate warning, select the survivor, and merge the duplicate by supplying a reason. Confirm its earlier records resolve under the surviving patient.
 
@@ -13,7 +13,7 @@ Phase 3 implements [P3.1–P3.5](PHASES.md#phase-3--clinical-records-and-prescri
 1. Record the exam fields for three synthetic visits. Validate OD/OS axis, optional measurements, OD/OS/OU diagnoses and total or paired PD. Save a private document on a visit and verify download and export require an optometrist.
 2. Compare the visits, including a 0.25 D change and a 0.50 D change. Check the signed differences, inclusive highlight and all-visit trend table. Use **Copy previous values** on a draft, finalize and amend. Review both versions.
 3. Issue and print an Rx with the clinician's configured license. Amend the visit and issue another version. Verify the first version still prints its saved values. Use **Start sale handoff** and confirm the receiving counter sees the canonical patient and exact prescription reference with limited fields. Follow the [Phase 4 walkthrough](PHASE-4.md#counter-and-dispensing-walkthrough) to continue into checkout.
-4. For a due record with authorized email or SMS preference, confirm a recall request. In demo mode simulate a failure and retry. Verify the message is recorded once and that an opt-out prevents delivery. Live recall sending requires a clinic-approved provider and configuration.
+4. Open **Exam reminders**. Queue a reminder for a patient who is due and agreed to reminders. Verify it is recorded once, and that a patient who did not agree cannot be queued. The app does not send patient reminders yet. The demo only marks one as sent. Live sending requires a clinic-approved provider and configuration.
 
 ## Public booking
 
