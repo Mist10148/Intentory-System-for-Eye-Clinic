@@ -8,6 +8,11 @@ import { forgetActor, offlineSession, rememberActor, sessionEnded, sharedSignOut
 import "./styles.css";
 
 const demoKey = "optical-demo-session";
+const supabaseKey = "optical-supabase-session";
+function clearLocalSession() {
+  sessionStorage.removeItem(demoKey);
+  sessionStorage.removeItem(supabaseKey);
+}
 const issuer = import.meta.env.VITE_COGNITO_ISSUER;
 const client = import.meta.env.VITE_COGNITO_CLIENT_ID;
 const oidc = issuer && client ? new UserManager({
@@ -35,7 +40,7 @@ async function initialToken() {
     const user = await oidc.getUser();
     return user && !user.expired ? user.access_token : "";
   }
-  return sessionStorage.getItem(demoKey) || "";
+  return sessionStorage.getItem(supabaseKey) || sessionStorage.getItem(demoKey) || "";
 }
 
 function Login({ onSignIn, message }: { onSignIn: (token: string) => Promise<void>; message: string }) {
@@ -49,14 +54,18 @@ function Login({ onSignIn, message }: { onSignIn: (token: string) => Promise<voi
     window.addEventListener("online", retry);
     return () => window.removeEventListener("online", retry);
   }, []);
-  async function signIn(id?: string) {
+  async function signIn(credentials?: string | { email: string; password: string }) {
     setBusy(true);
     setError("");
     try {
-      if (!id && oidc) return await oidc.signinRedirect();
-      const { token } = await api<{ token: string }>("/auth/demo-session", "", write("POST", { staffId: id }));
+      if (!credentials && oidc) return await oidc.signinRedirect();
+      const passwordSignIn = typeof credentials === "object";
+      const path = passwordSignIn ? "/auth/supabase-session" : "/auth/demo-session";
+      const { token } = await api<{ token: string }>(path, "", write("POST",
+        passwordSignIn ? credentials : { staffId: credentials }));
       await onSignIn(token);
-      sessionStorage.setItem(demoKey, token);
+      clearLocalSession();
+      sessionStorage.setItem(passwordSignIn ? supabaseKey : demoKey, token);
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "Sign-in failed.");
     } finally {
@@ -75,6 +84,15 @@ function Login({ onSignIn, message }: { onSignIn: (token: string) => Promise<voi
         {demos?.data?.map((account) => <button key={account.id} disabled={busy} onClick={() => void signIn(account.id)}>{account.name}</button>)}
       </div></>}
       {options?.data?.mode === "cognito" && oidc && <button disabled={busy} onClick={() => void signIn()}>Continue to staff sign-in</button>}
+      {options?.data?.mode === "supabase" && <form className="field-grid" onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        void signIn({ email: String(form.get("email")), password: String(form.get("password")) });
+      }}>
+        <label className="full">Email<input type="email" name="email" autoComplete="username" required maxLength={320} /></label>
+        <label className="full">Password<input type="password" name="password" autoComplete="current-password" required maxLength={1024} /></label>
+        <div className="full"><button disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button></div>
+      </form>}
       {(options?.data?.mode === "disabled" || (options?.data?.mode === "cognito" && !oidc)) &&
         <p className="notice">Staff sign-in is unavailable in this environment.</p>}
     </section>
@@ -89,7 +107,7 @@ function App() {
     const session = await api<import("./api").Session>("/session", token);
     if (restoring && sessionEnded()) {
       forgetActor();
-      sessionStorage.removeItem(demoKey);
+      clearLocalSession();
       await oidc?.removeUser();
       return;
     }
@@ -103,7 +121,7 @@ function App() {
       try {
         if (sessionEnded()) {
           forgetActor();
-          sessionStorage.removeItem(demoKey);
+          clearLocalSession();
           await oidc?.removeUser();
           return;
         }
@@ -119,7 +137,7 @@ function App() {
           if (cached) { setAccess({ token, session: cached }); return; }
         }
         forgetActor();
-        sessionStorage.removeItem(demoKey);
+        clearLocalSession();
         setMessage(error instanceof ApiError ? error.message : "Could not restore sign-in.");
       }
     }
@@ -132,7 +150,7 @@ function App() {
       if (event.key !== signOutKey(actorId!) || !sessionEnded()) return;
       window.history.replaceState({}, "", "/");
       forgetActor();
-      sessionStorage.removeItem(demoKey);
+      clearLocalSession();
       setAccess(undefined);
       setMessage("This account signed out in another tab.");
       void oidc?.removeUser().catch(() => {});
@@ -154,8 +172,9 @@ function App() {
         window.location.assign(domain.replace(/\/$/, "") + "/logout?" + search.toString());
       }
     } else {
-      sessionStorage.removeItem(demoKey);
-      if (token) await api("/auth/demo-session", token, write("DELETE")).catch(() => undefined);
+      const path = sessionStorage.getItem(supabaseKey) ? "/auth/supabase-session" : "/auth/demo-session";
+      clearLocalSession();
+      if (token) await api(path, token, write("DELETE")).catch(() => undefined);
     }
   }
   if (loading) return <main className="login-wrap" role="status">Checking your session…</main>;

@@ -3,7 +3,7 @@ import { CognitoJwtVerifier } from "aws-jwt-verify";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
 import { requireSyntheticDatabase } from "../db/pool.ts";
-import { body, uuid } from "./validation.ts";
+import { body, text, uuid } from "./validation.ts";
 
 export type Actor = { id: string; name: string; owner: boolean };
 export class OperationError extends Error {
@@ -17,6 +17,7 @@ export class OperationError extends Error {
 export type Identity =
   | { mode: "demo" }
   | { mode: "cognito"; userPoolId: string; clientId: string }
+  | { mode: "supabase"; origin: string; publishableKey: string }
   | { mode: "disabled" };
 
 export function identityFromEnvironment(host: string): Identity {
@@ -34,6 +35,18 @@ export function identityFromEnvironment(host: string): Identity {
       throw new Error("Cognito requires COGNITO_USER_POOL_ID and COGNITO_CLIENT_ID.");
     }
     return { mode, userPoolId: COGNITO_USER_POOL_ID, clientId: COGNITO_CLIENT_ID };
+  }
+  if (mode === "supabase") {
+    const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } = process.env;
+    if (!SUPABASE_URL || !/^sb_publishable_[\w-]+$/.test(SUPABASE_PUBLISHABLE_KEY ?? "")) {
+      throw new Error("Supabase Auth requires SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY.");
+    }
+    const url = new URL(SUPABASE_URL);
+    if (url.protocol !== "https:" || !/^[a-z0-9]+\.supabase\.co$/.test(url.hostname) ||
+        url.port || url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
+      throw new Error("SUPABASE_URL must be the HTTPS origin of your Supabase project.");
+    }
+    return { mode, origin: url.origin, publishableKey: SUPABASE_PUBLISHABLE_KEY! };
   }
   if (mode && mode !== "disabled") throw new Error("Unknown AUTH_MODE.");
   return { mode: "disabled" };
@@ -54,6 +67,62 @@ export function registerIdentity(app: FastifyInstance, pool: Pool, identity: Ide
     tokenUse: "access",
   }) : null;
   app.get("/api/auth/options", async () => ({ mode: identity.mode }));
+
+  async function staffActor(provider: "cognito" | "supabase", subject: string) {
+    const { rows } = await pool.query<Actor>(
+      "SELECT id, name, owner FROM ops.staff WHERE provider = $1 AND subject = $2 AND active", [provider, subject],
+    );
+    if (rows[0]) return rows[0];
+    throw new OperationError(403, "No active staff account is assigned to this identity.");
+  }
+
+  async function supabaseRequest(path: string, init: RequestInit, failure: string) {
+    if (identity.mode !== "supabase") throw new OperationError(503, "Supabase sign-in is unavailable.");
+    const headers = new Headers(init.headers);
+    headers.set("apikey", identity.publishableKey);
+    const response = await fetch(identity.origin + "/auth/v1/" + path, {
+      ...init, headers, redirect: "error", signal: AbortSignal.timeout(5000),
+    }).catch(() => { throw new OperationError(503, "Supabase sign-in is temporarily unavailable."); });
+    if (response.status === 429) throw new OperationError(429, "Too many sign-in attempts. Try again later.");
+    if (!response.ok) {
+      if (response.status >= 500) throw new OperationError(503, "Supabase sign-in is temporarily unavailable.");
+      throw new OperationError(401, failure);
+    }
+    return response;
+  }
+
+  async function supabaseActor(token: string) {
+    const response = await supabaseRequest("user", { headers: { authorization: "Bearer " + token } },
+      "Invalid or expired session.");
+    const user = await response.json() as { id?: string; role?: string; is_anonymous?: boolean };
+    if (!user.id || user.role !== "authenticated" || user.is_anonymous) {
+      throw new OperationError(401, "Invalid or expired session.");
+    }
+    return staffActor("supabase", user.id);
+  }
+
+  if (identity.mode === "supabase") {
+    app.post<{ Body: { email: string; password: string } }>("/api/auth/supabase-session", {
+      schema: body({ email: text(320, 1), password: text(1024, 1) }),
+    }, async (request) => {
+      const response = await supabaseRequest("token?grant_type=password", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: request.body.email.trim(), password: request.body.password }),
+      }, "Check your email and password.");
+      const session = await response.json() as { access_token?: string; token_type?: string };
+      if (!session.access_token || session.token_type?.toLowerCase() !== "bearer") {
+        throw new OperationError(503, "Supabase sign-in is temporarily unavailable.");
+      }
+      await supabaseActor(session.access_token);
+      return { token: session.access_token };
+    });
+    app.delete("/api/auth/supabase-session", async (request, reply) => {
+      await supabaseRequest("logout?scope=local", {
+        method: "POST", headers: { authorization: "Bearer " + bearer(request) },
+      }, "Invalid or expired session.");
+      return reply.code(204).send();
+    });
+  }
 
   if (identity.mode === "demo") {
     app.get("/api/auth/demo-users", async () => {
@@ -95,12 +164,9 @@ export function registerIdentity(app: FastifyInstance, pool: Pool, identity: Ide
       } catch {
         throw new OperationError(401, "Invalid or expired session.");
       }
-      const { rows } = await pool.query<Actor>(
-        "SELECT id, name, owner FROM ops.staff WHERE provider = 'cognito' AND subject = $1 AND active",
-        [subject],
-      );
-      if (rows[0]) return rows[0];
-      throw new OperationError(403, "No active staff account is assigned to this identity.");
+      return staffActor("cognito", subject);
+    } else if (identity.mode === "supabase") {
+      return supabaseActor(token);
     }
     throw new OperationError(401, "Invalid or expired session.");
   };

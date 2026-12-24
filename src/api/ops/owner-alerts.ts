@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import { inTransaction, requireOwner } from "./access.ts";
-import { OperationError, type CurrentActor } from "./identity.ts";
+import { OperationError, type CurrentActor, type Identity } from "./identity.ts";
 import { manila } from "./reporting.ts";
 import { idParams, object, uuid } from "./validation.ts";
 
@@ -77,7 +77,7 @@ export async function sweepOwnerAlerts(pool: Pool, delivery?: "send" | "fail") {
 
 export const sweepSyntheticAlerts = (pool: Pool, fail = false) => sweepOwnerAlerts(pool, fail ? "fail" : "send");
 
-export function registerOwnerAlerts(app: FastifyInstance, pool: Pool, currentActor: CurrentActor, mode: "demo" | "cognito" | "disabled") {
+export function registerOwnerAlerts(app: FastifyInstance, pool: Pool, currentActor: CurrentActor, mode: Identity["mode"]) {
   const demo = mode === "demo";
   app.get<{ Querystring: { branch?: string; page?: number } }>(base, {
     schema: { querystring: object({ branch: uuid, page: { type: "integer", minimum: 1, maximum: 100000 } }, []) },

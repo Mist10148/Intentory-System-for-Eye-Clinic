@@ -1071,6 +1071,13 @@ CREATE INDEX report_exam_branch_window ON ops.encounters(branch_id,visit_date) W
 INSERT INTO phase0.schema_migrations (name, checksum)
 VALUES ('0015_reporting_categories.sql', 'e2925dfd06d3817dde210953fb958d6362f32d1f8b8cbec2565658ee0a332163');
 
+-- 0016_supabase_staff_identity.sql
+ALTER TABLE ops.staff DROP CONSTRAINT staff_provider_check;
+ALTER TABLE ops.staff ADD CONSTRAINT staff_provider_check CHECK (provider IN ('demo', 'cognito', 'supabase'));
+
+INSERT INTO phase0.schema_migrations (name, checksum)
+VALUES ('0016_supabase_staff_identity.sql', 'ec694630f8baf467d608c2b64830cf236e57d61565e90e20d06de33901311cd4');
+
 -- Start of Supabase access controls. Application identities are checked by Fastify.
 CREATE ROLE optical_runtime NOLOGIN NOINHERIT;
 DO $runtime_connect$
