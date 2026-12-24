@@ -1,3 +1,4 @@
+import { Brand, Icon } from "./brand";
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, query, roleNames, stockRoles, useData, write, type Session } from "./api";
 import { Branches } from "./branches";
@@ -79,7 +80,7 @@ export function Workspace({ token, seedSession, signOut }: {
   const [location, setLocation] = useState(window.location.pathname + window.location.search);
   const [revision, setRevision] = useState(0);
   const [message, setMessage] = useState("");
-  const [rail, setRail] = useState(false);
+
   const [more, setMore] = useState(false);
   const dirty = useRef(false);
   const current = useRef(location);
@@ -188,21 +189,43 @@ export function Workspace({ token, seedSession, signOut }: {
     [canReviewSales,"/shifts","Cashier shifts"], [canManageCounter,"/counter-settings","Counter setup"],
     [canReadLedger,"/stock-counts","Stock counts"], [owner,"/prices","Checkout prices"], [true,"/sync","Sync queue"],
   ] as const;
+  const order = ["/dashboard","/analytics","/inventory","/transfers","/patients","/jobs","/checkout","/shifts"];
+  const primary = order.flatMap((key) => secondary.filter(([visible,path]) => visible && path === key));
+  const extra = secondary.filter(([visible,path]) => visible && !order.includes(path));
   const priority = [canCheckout ? "/checkout" : canFindPatients && !hasRole(["dispensing"]) ? "/patients" : canManageCounter ? "/dashboard" : canUseJobs ? "/jobs" : "/inventory",
     canCheckout ? "/jobs" : canManageCounter ? "/shifts" : canSchedule ? "/appointments" : hasRole(["dispensing"]) ? "/patients" : "/stock-counts", "/sync"];
   const phonePrimary = priority.flatMap((path) => secondary.filter((entry) => entry[0] && entry[1] === path));
   function nav(path: string, label: string) {
     const href = path + (scope ? "?" + scope : "");
     return <a key={path} href={href} aria-current={section === path ? "page" : undefined}
-      onClick={(event) => { if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); navigate(href); } }}>{label}</a>;
+      onClick={(event) => { if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); navigate(href); } }}><Icon path={path} /><span>{label}</span></a>;
   }
 
   return <>
     <a className="skip-link" href="#content">Skip to content</a>
-    <header className="shell-header">
-      <div className="brand"><img src="/icon-192.png" width="36" height="36" alt="" /><div><strong>Optical Operations</strong><span>Iloilo clinic system{session.demo && " · Demo data"}</span></div></div>
-      <label className="scope">Active branch
-        <select aria-label="Active branch" value={selected?.id || ""} onChange={(event) => {
+    <div className="shell">
+      <aside className="side-rail">
+        <Brand />
+        <nav id="workspace-nav" aria-label="Workspace">
+          {primary.map(([,path,label]) => nav(path,label))}
+          <details open={extra.some(([,path]) => path === section)}>
+            <summary><Icon path="more" />More</summary>
+            {extra.map(([,path,label]) => nav(path,label))}
+          </details>
+        </nav>
+        <div className="who">{session.demo ? "Prototype with example data" : session.actor.name}</div>
+      </aside>
+      <div className="workspace-body">
+      <header className="shell-header">
+        <div className="mobile-mark"><Brand /></div>
+        <div className="header-actions">
+          {session.demo && <span className="brand demo-tag">Demo data</span>}
+          <div className="sync-indicator" data-online={sync.connection === "online"} role="status">
+        {sync.connection === "online" ? "Online" : sync.connection === "sign-in" ? "Sign in to sync" : sync.connection === "checking" ? "Checking connection" : "Offline"}
+        {pending > 0 && ` · ${pending} to sync or review`}
+      </div>
+          <span className="role-tag">{owner ? "Owner" : labels.join(", ") || "Staff"}</span>
+          <select aria-label="Active branch" value={selected?.id || ""} onChange={(event) => {
           const reporting = ["/dashboard", "/analytics", "/report-records", "/performance", "/owner-alerts"].includes(section);
           const filters = new URLSearchParams(reporting ? route.search : "");
           for (const key of ["branch", "compare", "page", "record", "positionBranch"]) filters.delete(key);
@@ -213,22 +236,13 @@ export function Workspace({ token, seedSession, signOut }: {
           <option value="">All permitted branches</option>
           {session.branches.map((item) => <option key={item.id} value={item.id}>{item.name}{item.active ? "" : " (archived)"}</option>)}
         </select>
-      </label>
-      <div className="staff"><span>{session.actor.name}</span><button className="secondary" onClick={() => { if (allowLeave()) { dirty.current = false; signOut(); } }}>Sign out</button></div>
-      <div className="sync-indicator" role="status">
-        {sync.connection === "online" ? "Online" : sync.connection === "sign-in" ? "Sign in to sync" : sync.connection === "checking" ? "Checking connection" : "Offline"}
-        {pending > 0 && ` · ${pending} to sync or review`}
-      </div>
-      <button type="button" className="secondary rail-toggle" aria-expanded={rail} aria-controls="workspace-nav"
-        onClick={() => setRail((open) => !open)}>{rail ? "Hide navigation" : "Show navigation"}</button>
-    </header>
-    <div className={`shell${rail ? " rail-open" : ""}`}>
-      <nav id="workspace-nav" aria-label="Workspace">
-        {secondary.filter(([visible]) => visible).map(([,path,label]) => nav(path,label))}
-      </nav>
-      <main id="content">
-        <div className="page-heading"><p className="eyebrow">{selected?.name ?? "Branch operations"}{labels.length > 0 ? ` · ${labels.join(", ")}` : ""}</p>
-          <h1 ref={heading} tabIndex={-1}>{headings[section] ?? "View unavailable"}</h1></div>
+          {owner && <button className="bell" aria-label="Open owner alerts" onClick={() => navigate("/owner-alerts?" + scope)}><Icon path="/owner-alerts" /></button>}
+          {canCheckout && <button onClick={() => navigate("/checkout?" + query({branch: selected?.id || counterBranch?.id || ""}))}>+ New sale</button>}
+          <div className="staff"><button title={session.actor.name} className="secondary" onClick={() => { if (allowLeave()) { dirty.current = false; signOut(); } }}>Sign out</button></div>
+        </div>
+      </header>
+      <main id="content" data-view={section}>
+        <div className="page-heading"><h1 ref={heading} tabIndex={-1}>{headings[section] ?? "View unavailable"}</h1><p className="eyebrow">{selected?.name ?? "All permitted branches"} · {new Intl.DateTimeFormat("en-PH", { weekday:"long", day:"numeric", month:"long", timeZone:"Asia/Manila" }).format(new Date())}</p></div>
         {message && <p className="notice success" role="status">{message}</p>}
         {refreshed?.error && !localRoute ? <p role="alert" className="notice error">{refreshed.error}</p>
           : notInScope ? <p className="notice error" role="alert">This branch is outside your access.</p>
@@ -259,6 +273,7 @@ export function Workspace({ token, seedSession, signOut }: {
           : section === "/sync" ? <SyncQueue {...props} sync={sync} shiftId={route.searchParams.get("shift") || undefined} />
           : <p className="notice error" role="alert">This view is unavailable for your account.</p>}
       </main>
+      </div>
     </div>
     <nav className="phone-nav" aria-label="Phone navigation" onKeyDown={(event) => {
       if (event.key === "Escape") { setMore(false); document.getElementById("phone-more")?.focus(); }
@@ -268,7 +283,7 @@ export function Workspace({ token, seedSession, signOut }: {
       </div>
       <div className="phone-tabs">{phonePrimary.map(([,path,label]) => nav(path,label))}
         <button id="phone-more" className="secondary" aria-controls="phone-links" aria-expanded={more}
-          onClick={() => setMore((open) => !open)}>More</button></div>
+          onClick={() => setMore((open) => !open)}><Icon path="more" />More</button></div>
     </nav>
   </>;
 }

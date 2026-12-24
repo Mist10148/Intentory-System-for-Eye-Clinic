@@ -16,6 +16,8 @@ export function ReportAnalytics({ params, ...props }: ViewProps & { params: URLS
   const permitted = props.session.branches.filter((branch) => props.session.actor.owner || branch.roles.includes("manager"));
   const selected = params.getAll("compare");
   const series = report?.tables.find((table) => table.title === "Sales and collections by period");
+  const sum = (column: number) => report?.tables.find((t) => t.title === "Branch comparison")?.rows
+    .reduce((total, row) => total + Number(row[column] ?? 0), 0) ?? 0;
   function setPeriod(period: string) {
     const next = new URLSearchParams(params);
     next.set("period", period);
@@ -37,6 +39,12 @@ export function ReportAnalytics({ params, ...props }: ViewProps & { params: URLS
     <div className="report-filters" role="group" aria-label="Reporting period">{choices.map(([period, label]) =>
       <button key={period} type="button" className={filters.get("period") === period ? "" : "secondary"}
         aria-pressed={filters.get("period") === period} onClick={() => setPeriod(period!)}>{label}</button>)}</div>
+    {report && <div className="kpis">
+      <div className="panel kpi"><span>Net sales</span><strong>{pesos(sum(1))}</strong></div>
+      <div className="panel kpi"><span>Sales</span><strong>{sum(2)}</strong></div>
+      <div className="panel kpi"><span>Average sale</span><strong>{sum(2) ? pesos(Math.round(sum(1)/sum(2))) : "—"}</strong></div>
+      <div className="panel kpi"><span>Eye exams</span><strong>{sum(5)}</strong></div>
+    </div>}
     {!props.branchId && <form className="panel" onSubmit={(event) => {
       event.preventDefault();
       const options = new FormData(event.currentTarget).getAll("compare").map(String);

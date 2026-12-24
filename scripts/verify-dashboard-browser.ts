@@ -47,9 +47,9 @@ export async function verifyDashboardBrowser(browser: Browser, origin: string, d
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1),
         "Dashboard overflows at " + width + " CSS px");
       if (width === 768) {
-        await page.getByRole("button", { name: "Show navigation" }).click();
+        await page.getByRole("button", { name: "More" }).click();
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
-        await page.getByRole("button", { name: "Hide navigation" }).click();
+        await page.getByRole("button", { name: "More" }).click();
       }
       const dashboard = page.locator(".dashboard");
       const dailyValues = page.getByText("View daily values", { exact: true });

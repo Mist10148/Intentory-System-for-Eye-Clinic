@@ -1,3 +1,4 @@
+import { Brand } from "./brand";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { UserManager, WebStorageStateStore } from "oidc-client-ts";
@@ -6,6 +7,7 @@ import { Workspace } from "./workspace";
 import { Booking } from "./clinical-appointments";
 import { forgetActor, offlineSession, rememberActor, sessionEnded, sharedSignOut, signOutKey } from "./offline-store";
 import "./styles.css";
+import "./demo.css";
 
 const demoKey = "optical-demo-session";
 const supabaseKey = "optical-supabase-session";
@@ -73,7 +75,7 @@ function Login({ onSignIn, message }: { onSignIn: (token: string) => Promise<voi
     }
   }
   return <main className="login-wrap">
-    <div className="login-heading"><img src="/icon-192.png" width="48" height="48" alt="" /><div><p>Iloilo clinic system</p><h1>Optical Operations</h1></div></div>
+    <Brand />
     <section className="panel">
       <h2>Staff sign-in</h2>
       {(error || message || demos?.error || options?.error) && <p role="alert" className="notice error">{error || message || demos?.error || options?.error}</p>}

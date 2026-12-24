@@ -8,6 +8,8 @@ import "./dashboard.css";
 type DashboardData = ReportContext & {
   metrics: Record<string, Record<string, number>>;
   priorSales: number;
+  today: string;
+  branchesToday: { id: string; name: string; today: number; yesterday: number; low: number; open: number }[];
   salesActivity: boolean;
   trend: { day: string; net: number }[];
   pipeline: { kind: string; count: number }[];
@@ -229,49 +231,31 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
       note: `${metric("shifts", "exceptions")} variances to review` },
   ];
   return <div className="dashboard" data-display={display.reduced ? "reduced" : "standard"}>
-    <div className="dashboard-toolbar">
-      <div className="dashboard-presets" role="group" aria-label="Date presets">
-        {datePresets.map(([preset, label]) => {
-          const active = !custom && filters.get("period") === preset;
-          return <button key={preset} type="button" className={active ? "" : "secondary"}
-            aria-pressed={active} onClick={() => {
-              if (active) return;
-              const next = new URLSearchParams(params);
-              next.delete("from");
-              next.delete("to");
-              next.set("period", preset);
-              props.navigate("/dashboard?" + next);
-            }}>{label}</button>;
-        })}
-      </div>
-      <form className="report-filters" onSubmit={(event) => {
-        event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        const next = new URLSearchParams(params);
-        for (const key of ["from", "to"]) {
-          const value = String(form.get(key) ?? "");
-          if (value) next.set(key, value); else next.delete(key);
-        }
-        props.navigate("/dashboard" + (next.size ? "?" + next : ""));
-      }}>
-        <label>From<input type="date" name="from" defaultValue={params.get("from") ?? ""} /></label>
-        <label>Through<input type="date" name="to" defaultValue={params.get("to") ?? ""} /></label>
-        <button>Apply dates</button>
-        <button type="button" className="secondary" aria-label="Refresh dashboard"
-          onClick={() => setRevision((value) => value + 1)}>Refresh</button>
-      </form>
-      <label>Display<select aria-label="Display" value={display.preferred ? "reduced" : "auto"}
-        onChange={(event) => display.select(event.target.value === "reduced")}>
-        <option value="auto">{display.automatic ? "Automatic (reduced)" : "Automatic"}</option>
-        <option value="reduced">Reduced</option>
-      </select></label>
-    </div>
     {loading && <p className="dashboard-state" role="status">{report ? "Refreshing dashboard…" : "Loading dashboard…"}</p>}
     {error && <p className="notice error dashboard-state" role="alert">{error} Select Refresh to retry.</p>}
     {report && <>
       <ReportContextLine report={report} />
       {stale && <p className="dashboard-state" role="status">Stale snapshot. Showing values from the last successful read.</p>}
       {report.branches.length === 0 ? <p>No branches are configured for this report.</p> : <>
+        <div className="kpis">
+          <ReportLink to={"/report-records?" + new URLSearchParams({kind:"sales", branch:props.branchId, from:report.today, to:report.today}).toString().replace("branch=&","")} navigate={props.navigate}>
+            <span>Sales today</span><strong>{pesos(report.branchesToday.reduce((n,b) => n+b.today,0))}</strong><small>Posted net sales</small>
+          </ReportLink>
+          <ReportLink to={records("jobs",{status:"open"})} navigate={props.navigate}><span>Open job orders</span>
+            <strong>{metric("jobs","open")}</strong><small>{metric("jobs","ready")} ready for pickup</small></ReportLink>
+          <ReportLink to={records("stock",{exception:true})} navigate={props.navigate}><span>Low-stock items</span>
+            <strong>{metric("stock","low")}</strong><small>At or below reorder</small></ReportLink>
+          <ReportLink to={records("balances")} navigate={props.navigate}><span>Balances due</span>
+            <strong>{pesos(metric("balances","due"))}</strong><small>Outstanding payments</small></ReportLink>
+        </div>
+        <div className="overview-row">
+          <section className="panel"><h2>Branches today</h2>
+            <div className="branch-table"><table><thead><tr><th>Branch</th><th>Sales</th><th>Vs yesterday</th><th>Low stock</th><th>Open orders</th></tr></thead>
+              <tbody>{report.branchesToday.map((b) => <tr key={b.id}><td><b>{b.name}</b></td><td>{pesos(b.today)}</td>
+                <td>{b.yesterday > 0 ? <span className={b.today >= b.yesterday ? "badge" : "badge down"}>
+                  {b.today >= b.yesterday ? "Up" : "Down"} {Math.round(Math.abs(b.today/b.yesterday-1)*100)}%</span> : "—"}</td>
+                <td>{b.low}</td><td>{b.open}</td></tr>)}</tbody></table></div>
+          </section>
         <section className="dashboard-attention" aria-labelledby="dashboard-attention">
           <h2 id="dashboard-attention">Needs attention</h2>
           {attention.length === 0 ? <p>No exceptions in this report.</p> : <ul>{attention.map(({ kind, title, value, destination, priority }) =>
@@ -281,6 +265,16 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
               <span className="dashboard-attention-destination">{destination} <span aria-hidden="true">→</span></span>
             </ReportLink></li>)}</ul>}
         </section>
+        </div>
+        <div className="overview-row">
+          <SalesTrend report={report} reduced={display.reduced} />
+          <section className="panel"><h2>Job orders</h2>
+            <div className="pipeline">{stages.slice(0,3).map(([kind,label]) =>
+              <ReportLink key={kind} navigate={props.navigate} to={records("jobs",{status:kind})}>
+                <strong>{report.pipeline.find((row) => row.kind === kind)?.count ?? 0}</strong>{label}
+              </ReportLink>)}</div>
+          </section>
+        </div>
         <section aria-labelledby="dashboard-operations">
           <h2 id="dashboard-operations">Current snapshot</h2>
           <ul className="dashboard-metrics">{currentMetrics.map(metricLink)}</ul>
@@ -328,7 +322,7 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
         <section aria-labelledby="dashboard-finances">
           <h2 id="dashboard-finances">Selected dates</h2>
           <ul className="dashboard-metrics">{periodMetrics.map(metricLink)}</ul>
-          <SalesTrend report={report} reduced={display.reduced} />
+
           <ReportLink to={"/analytics?" + period}
             navigate={props.navigate}>Compare branches in Analytics</ReportLink>
         </section>
@@ -339,6 +333,43 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
         </section>
       </>}
     </>}
+    <div className="dashboard-toolbar">
+      <div className="dashboard-presets" role="group" aria-label="Date presets">
+        {datePresets.map(([preset, label]) => {
+          const active = !custom && filters.get("period") === preset;
+          return <button key={preset} type="button" className={active ? "" : "secondary"}
+            aria-pressed={active} onClick={() => {
+              if (active) return;
+              const next = new URLSearchParams(params);
+              next.delete("from");
+              next.delete("to");
+              next.set("period", preset);
+              props.navigate("/dashboard?" + next);
+            }}>{label}</button>;
+        })}
+      </div>
+      <form className="report-filters" onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        const next = new URLSearchParams(params);
+        for (const key of ["from", "to"]) {
+          const value = String(form.get(key) ?? "");
+          if (value) next.set(key, value); else next.delete(key);
+        }
+        props.navigate("/dashboard" + (next.size ? "?" + next : ""));
+      }}>
+        <label>From<input type="date" name="from" defaultValue={params.get("from") ?? ""} /></label>
+        <label>Through<input type="date" name="to" defaultValue={params.get("to") ?? ""} /></label>
+        <button>Apply dates</button>
+        <button type="button" className="secondary" aria-label="Refresh dashboard"
+          onClick={() => setRevision((value) => value + 1)}>Refresh</button>
+      </form>
+      <label>Display<select aria-label="Display" value={display.preferred ? "reduced" : "auto"}
+        onChange={(event) => display.select(event.target.value === "reduced")}>
+        <option value="auto">{display.automatic ? "Automatic (reduced)" : "Automatic"}</option>
+        <option value="reduced">Reduced</option>
+      </select></label>
+    </div>
   </div>;
 
   function movementPanel(group: keyof DashboardData["movement"], title: string, description: string, empty: string) {

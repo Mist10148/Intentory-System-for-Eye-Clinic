@@ -184,7 +184,21 @@ export async function dashboard(db: PoolClient, context: Awaited<ReturnType<type
     FROM (${drilldowns.stock}) stock WHERE low ORDER BY available,reference,"branchId" LIMIT 6`, [context.args[0]]);
   const month = context.today.slice(0, 7);
   const targets = await monthlyTargets(db, context.args[0], month + "-01");
-  return { metrics, priorSales: prior[0].net, trend, pipeline, salesActivity: metrics.sales!.events! > 0, movement, reorder,
+  const { rows: branchesToday } = await db.query(`
+    WITH sales AS (SELECT branch_id,
+      sum(amount) FILTER (WHERE ${manila("posted_at")}=$2::date) AS today,
+      sum(amount) FILTER (WHERE ${manila("posted_at")}=$2::date-1) AS yesterday
+      FROM ops.report_sale_events WHERE branch_id=ANY($1::uuid[])
+        AND ${manila("posted_at")} BETWEEN $2::date-1 AND $2::date GROUP BY branch_id),
+    stock AS (SELECT "branchId",count(*)::int AS low FROM (${drilldowns.stock}) s WHERE low GROUP BY 1),
+    jobs AS (SELECT "branchId",count(*)::int AS open FROM (${drilldowns.jobs}) j
+      WHERE kind IN ('reserved','at_lab','ready') GROUP BY 1)
+    SELECT b.id,b.name,coalesce(s.today,0)::float8 AS today,coalesce(s.yesterday,0)::float8 AS yesterday,
+      coalesce(stock.low,0) AS low,coalesce(jobs.open,0) AS open
+    FROM ops.branches b LEFT JOIN sales s ON b.id=s.branch_id LEFT JOIN stock ON b.id=stock."branchId"
+      LEFT JOIN jobs ON b.id=jobs."branchId" WHERE b.id=ANY($1::uuid[]) ORDER BY b.name,b.id`,
+    [context.args[0],context.today]);
+  return { branchesToday, today: context.today, metrics, priorSales: prior[0].net, trend, pipeline, salesActivity: metrics.sales!.events! > 0, movement, reorder,
     monthlyTargets: { month, targets } };
 }
 

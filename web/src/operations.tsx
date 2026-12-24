@@ -238,9 +238,10 @@ export function Checkout(props: OperationView & { handoffId?: string }) {
             onChange={(event) => { setSearch(event.target.value); setScanStatus(""); setError(""); }} /></label>
           <button className="secondary" disabled={awaitingCheckout}>Add exact code</button>
         </form>
-        <div className="toolbar"><label>Category<select value={category} onChange={(event) => setCategory(event.target.value)}>
-          <option value="">All categories</option>{categoryNames.map((name) => <option key={name}>{name}</option>)}
-        </select></label>{online && <button type="button" className="secondary" disabled={reloadPrices || awaitingCheckout} onClick={() => {
+        <div className="cats" role="group" aria-label="Category">{["", ...categoryNames].map((name) =>
+          <button key={name} type="button" className={category === name ? "" : "secondary"}
+            aria-pressed={category === name} onClick={() => setCategory(name)}>{name || "All"}</button>)}</div>
+        <div className="toolbar">{online && <button type="button" className="secondary" disabled={reloadPrices || awaitingCheckout} onClick={() => {
           setReloadPrices(true); props.refresh("");
         }}>Refresh stock and prices</button>}<p className="muted" role="status">{scanStatus}</p></div>
         {matches.length === 0 && <p className="notice">No priced products match this branch search.</p>}
