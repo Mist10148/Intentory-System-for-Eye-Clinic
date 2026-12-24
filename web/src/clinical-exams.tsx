@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { examSections, newCorrection, type ExamData, type ExamDiagnosis, type ExamField, type ExamValues } from "../../src/api/ops/exam-fields";
+import { cylinderText, parseDiopter } from "../../src/api/ops/prescription-values";
 import { useData, query } from "./api";
 import { manilaTime } from "./clinical-appointments";
 import { patientRoute, type PatientProps } from "./clinical-patients";
@@ -9,7 +10,8 @@ type Visit = { id: string; patientId: string; branchId: string; clinician: strin
   status: "draft" | "finalized"; data: ExamData };
 type Revision = { version: number; data: ExamData; actor: string; createdAt: string; reason: string };
 type VisitDetail = Omit<Visit, "data" | "clinician"> & { history: Revision[] };
-type Change = { key: string; label: string; current: string | boolean | null; before: string | boolean | null; delta: number | null; highlight: boolean };
+type Change = { key: string; label: string; current: string | boolean | null; before: string | boolean | null; delta: number | null;
+  converted: boolean; highlight: boolean };
 type Visits = { visits: Visit[]; threshold: number; comparisons: Change[][] };
 type Diagnosis = { id: string; name: string; active: boolean };
 export type Rx = { id: string; patientId: string; encounterId: string; version: number; encounterVersion: number; issuerName: string;
@@ -72,7 +74,7 @@ function VisitForm({ args, visit, previous, close }: { args: PatientProps; visit
           {fields(eye).map((key,i)=><label key={key}>{["Sphere","Cylinder","Axis","Add","Visual acuity"][i]}
             <input aria-label={eye+" "+["sphere (D)","cylinder (D)","axis (°)","add (D)","distance best corrected"][i]}
               value={String(values[key] ?? "")} placeholder={i===2?"1–180":i===4?"20/20":"0.00"}
-              inputMode={i===2?"numeric":i===4?"text":"decimal"} onChange={event=>updateValue(key,event.target.value)} />
+              inputMode={i===2?"numeric":"text"} onChange={event=>updateValue(key,event.target.value)} />
             <small>{previous?.values[key] || "—"}</small>
           </label>)}
           <small>Previous</small>
@@ -207,10 +209,12 @@ const trendFields = newCorrection.filter((field) => /Sphere|Cylinder/.test(field
 function valueText(value: string | boolean | null) {
   return value === null || value === "" ? "—" : typeof value === "boolean" ? value ? "Yes" : "No" : value;
 }
+// Phone number pads have no minus sign, and "PL" is a valid sphere, so readings arrive as text.
+const reading = (value?: string | boolean) => typeof value === "string" ? parseDiopter(value, "cylinder") : null;
 function Trends({ visits }: { visits: Visit[] }) {
   const chronological = [...visits].reverse();
   const readings = trendFields.flatMap((field) => chronological.map((visit) => visit.data.values[field.key]))
-    .filter((value): value is string => typeof value === "string" && value !== "").map(Number);
+    .map(reading).filter((value) => value !== null);
   const low = Math.min(0, ...readings);
   const high = Math.max(1, ...readings);
   const x = (i: number) => 42 + i * 338 / Math.max(1, chronological.length - 1);
@@ -224,13 +228,13 @@ function Trends({ visits }: { visits: Visit[] }) {
         <text x="4" y="22" fontSize="10">{high} D</text><text x="4" y="133" fontSize="10">{low} D</text>
         {trendFields.map((field, series) => <g key={field.key} fill={palette[series]} stroke={palette[series]}>
           {chronological.map((visit, index) => {
-            const value = visit.data.values[field.key];
-            const former = chronological[index - 1]?.data.values[field.key];
-            if (typeof value !== "string" || !value) return null;
+            const value = reading(visit.data.values[field.key]);
+            const former = reading(chronological[index - 1]?.data.values[field.key]);
+            if (value === null) return null;
             return <g key={visit.id}>
-              {typeof former === "string" && former && <line x1={x(index - 1)} y1={y(Number(former))}
-                x2={x(index)} y2={y(Number(value))} strokeWidth="1.6" strokeDasharray={series % 2 ? "4 3" : undefined} />}
-              <circle cx={x(index)} cy={y(Number(value))} r="3"><title>{visit.visitDate} · {field.label} {value}</title></circle>
+              {former !== null && <line x1={x(index - 1)} y1={y(former)}
+                x2={x(index)} y2={y(value)} strokeWidth="1.6" strokeDasharray={series % 2 ? "4 3" : undefined} />}
+              <circle cx={x(index)} cy={y(value)} r="3"><title>{visit.visitDate} · {field.label} {valueText(visit.data.values[field.key] ?? null)}</title></circle>
             </g>;
           })}
         </g>)}
@@ -270,8 +274,8 @@ function ExamComparison({ props, base, data }: { props: ViewProps; base: string;
               const cell = data.comparisons[index]?.find((item) => item.key === key);
               return <td key={visit.id} className={cell?.highlight ? "clinical-highlight" : undefined}>
                 {valueText(cell?.current ?? null)}
-                {cell?.delta !== null && cell?.delta !== undefined && <small>{cell.delta >= 0 ? "+" : ""}{cell.delta.toFixed(2)}
-                  {cell.highlight ? " · At or above threshold" : ""}</small>}
+                {cell?.delta !== null && cell?.delta !== undefined && <small>{cell.delta >= 0 ? "+" : ""}{key.endsWith("Axis") ? cell.delta + "°" : cell.delta.toFixed(2)}
+                  {cell.converted ? " · Compared in minus cylinder form" : ""}{cell.highlight ? " · At or above threshold" : ""}</small>}
               </td>;
             })}</tr>)}</tbody>
         </table>
@@ -347,14 +351,15 @@ export function PrescriptionList(args: PatientProps) {
   </>;
 }
 
-export function RxValues({ snapshot,compact }: { snapshot: ExamValues; compact?:boolean }) {
+export function RxValues({ snapshot: recorded,compact }: { snapshot: ExamValues; compact?:boolean }) {
+  const snapshot: ExamValues = { ...recorded, newODCylinder: cylinderText(recorded, "OD"), newOSCylinder: cylinderText(recorded, "OS") };
   const measurements = <dl className="profile-values">{newCorrection.filter(field=>Boolean(snapshot[field.key])).map(field=><div key={field.key}><dt>{field.label}</dt><dd>{snapshot[field.key]}</dd></div>)}</dl>;
   return <>
     <div className="lenses" aria-hidden="true">
       {["OD","OS"].map(eye => <div key={eye}>
         <b>{eye === "OD" ? "Right eye" : "Left eye"} ({eye})</b>
         <div className="lens"><strong>{snapshot["new"+eye+"Sphere"] || "—"}</strong>
-          <span>{snapshot["new"+eye+"Cylinder"] || "—"} × {snapshot["new"+eye+"Axis"] || "—"}°</span>
+          <span>{snapshot["new"+eye+"Cylinder"] || "—"}{snapshot["new"+eye+"Axis"] ? ` × ${snapshot["new"+eye+"Axis"]}°` : ""}</span>
           <span>Add {snapshot["new"+eye+"Add"] || "—"}</span>
         </div>
       </div>)}
