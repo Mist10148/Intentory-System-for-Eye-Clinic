@@ -4,20 +4,20 @@ Read this first when a session starts or restarts. Update it after every branch.
 
 ## Now
 
-- **Stage:** not started
-- **Current branch:** none
-- **Next step:** read the brief, then review the current app
-- **Waiting for the owner:** nothing yet
+- **Stage:** 1, review and directions. Finished, waiting for a choice
+- **Current branch:** `design_prototype`
+- **Next step:** after the choice, write the branch plan and stop for approval
+- **Waiting for the owner:** the direction, and yes or no to the two data suggestions in [CHARTS.md](CHARTS.md#data-the-app-does-not-have)
 
 ## Stages
 
 | Stage | Status | Notes |
 | --- | --- | --- |
-| Read the docs and commit the waiting docs | Not started | |
-| List every screen, dialog, printout, export and chart | Not started | Create `SCREENS.md` and `CHARTS.md` here |
-| Take before screenshots | Not started | |
-| Review the current app | Not started | |
-| Show three directions | Not started | Stop for the owner's choice |
+| Read the docs and commit the waiting docs | Done | Four corrections made |
+| List every screen, dialog, printout, export and chart | Done | [Screens](SCREENS.md) and [charts](CHARTS.md) |
+| Take before screenshots | Done | 288 images in `.local/`. Still missing: New sale with no open shift |
+| Review the current app | Done | Findings below |
+| Show three directions | Shown | Stop for the owner's choice |
 | Propose the branch plan | Not started | Stop for the owner's approval |
 | Build | Not started | |
 | Final checks and handover | Not started | |
@@ -29,8 +29,28 @@ Read this first when a session starts or restarts. Update it after every branch.
 
 ## Problems and things not verified
 
-None recorded yet.
+### Found in the current app
+
+Measured on the demo data on 2026-12-24.
+
+1. On phones, the eye exam hides axis, add and visual acuity behind sideways scrolling.
+2. On phones, Analytics scrolls sideways when its details are open (637 px on a 390 px screen).
+3. On phones, a patient's record sits below a long patient list, and its tabs come after the content.
+4. The Dashboard compares part of today with all of yesterday.
+5. Field borders have 1.2:1 to 1.4:1 contrast. The target is 3:1.
+6. Four small texts miss 4.5:1: the empty job column (4.27), a job stage number (3.43), the "Up" label (4.34) and the selected shift row (3.37).
+7. Many controls are smaller than 44 px, such as sort buttons, chips and text links.
+8. There are 26 font sizes, some below 11 px.
+9. Analytics branch lines cross and are hard to follow. Payment colors repeat branch colors.
+10. On phones, payment is far below a 40-item list in New sale.
+
+### Not verified yet
+
+- No repository test suite has run for the redesign, because no app code has changed.
+- The previews are fixed pages with demo figures. They are not the app, and their buttons do nothing.
 
 ## Session log
 
 Add a short dated entry each session: what was finished, what failed and what comes next.
+
+- **2026-12-24:** Reviewed the app at phone, tablet and desktop width for every role. Built previews of three directions in `.local/design/preview/`. Text contrast and sideways scrolling were checked on all of them, in light and dark. Next is the owner's choice.

@@ -31,6 +31,8 @@ This file records what has been decided for the redesign and why. Read it before
 | D-17 | 2026-12-24 | The finished redesign stays on `design_prototype`. `main` does not change. | Merging into `main` needs a separate request from the owner. | Owner | Active |
 | D-18 | 2026-12-24 | The lens drawing lives in `LensPair` in `web/src/clinical-patients.tsx`. The exam screens reuse it. | The brief names `clinical-exams.tsx`, but the shared component is in the patients file. | Claude | Active |
 | D-19 | 2026-12-24 | Use `AUTH_MODE=demo` only for the local app that is opened in a browser. Every other local command uses `disabled`. | The three demo accounts exist only in demo mode, and the API allows it only on this computer. | Owner approved the plan; Claude proposed it | Active |
+| D-20 | 2026-12-24 | Build the three previews from the owner's three moods, without the `impeccable` random concept picker. | The moods were already the owner's decision. | Claude | Active |
+| D-21 | 2026-12-24 | Give payment types one color in three shades, separate from branch colors. | Payment colors now repeat branch colors, which suggests a link that isn't there. | Claude | Active |
 
 The current [DESIGN.md](../../DESIGN.md) records the look before the redesign. It is a reference, not a rule. Replace it once a direction is chosen.
 
