@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
 import { buildApp } from "../src/api/app.ts";
-import { createPool } from "../src/api/db/pool.ts";
 
 export async function verifyActivity(databaseUrl: string) {
-  const pool = createPool(databaseUrl);
+  const pool = new Pool({ connectionString: databaseUrl });
   const app = buildApp(pool, undefined, { mode: "demo" });
   const send = async (method: "GET" | "POST" | "PUT" | "DELETE", path: string, token: string, payload?: object, status = 200) => {
     const response = await app.inject({ method, url: "/api" + path, payload, headers: { authorization: "Bearer " + token } });
@@ -27,7 +27,7 @@ export async function verifyActivity(databaseUrl: string) {
 
     const item = { barcode: null, name: "Audited frame", category: "Frames", variant: "", reorderPoint: 2 };
     const created = await Promise.all(Array.from({ length: 12 }, (_, index) =>
-      send("POST", "/products", index % 2 ? other! : owner!, { ...item, sku: `AUDIT-${index}` }, 201)));
+      send("POST", "/products", index % 2 ? other! : owner!, { ...item, sku: `ACTIVITY-${index}` }, 201)));
     const { rows: authors } = await pool.query("SELECT record_key->>'id' AS id,actor_id FROM ops.audit_log WHERE entity='products' AND created_at>=$1", [started]);
     created.forEach(({ id }, index) =>
       assert.equal(authors.find((row) => row.id === id)?.actor_id, index % 2 ? secondOwner : find("Demo Owner"), "Simultaneous saves keep their own author"));
@@ -35,15 +35,15 @@ export async function verifyActivity(databaseUrl: string) {
     const id = created[0].id as string;
     await send("PUT", `/operations/${branch}/prices`, owner!, { productId: id, unitPrice: 10000 });
     await send("PUT", `/operations/${branch}/prices`, owner!, { productId: id, unitPrice: 12500 });
-    await send("PUT", `/products/${id}`, owner!, { ...item, sku: "AUDIT-0" });
+    await send("PUT", `/products/${id}`, owner!, { ...item, sku: "ACTIVITY-0" });
     const access = `/branches/${branch}/memberships`;
     await send("PUT", access, owner!, { staffId: find("Demo Optometrist"), role: "counter" }, 204);
     await send("DELETE", `${access}/${find("Demo Optometrist")}/counter`, owner!, undefined, 204);
-    const patient = await send("POST", `/clinical/${branch}/patients`, clinician!, { firstName: "Audit", lastName: "Example", middleName: "",
+    const patient = await send("POST", `/clinical/${branch}/patients`, clinician!, { firstName: "Activity", lastName: "Checker", middleName: "",
       birthDate: "1991-02-03", profile: { mobile: "0900 000 0000", diabetes: true, discountType: "pwd", discountId: "PRIVATE-ID-VALUE" } });
-    await send("PUT", `/clinical/${branch}/patients/${patient.id}`, clinician!, { firstName: "Audit", lastName: "Example", middleName: "",
+    await send("PUT", `/clinical/${branch}/patients/${patient.id}`, clinician!, { firstName: "Activity", lastName: "Checker", middleName: "",
       birthDate: "1991-02-03", profile: { diabetes: false } });
-    const employee = await send("POST", "/staff-records", owner!, { employeeNo: "AUDIT-EMP", branchId: branch, staffId: null, profile: {
+    const employee = await send("POST", "/staff-records", owner!, { employeeNo: "ACTIVITY-EMP", branchId: branch, staffId: null, profile: {
       name: "Audit Employee", position: "Cashier", employment: "regular", hiredOn: "2024-03-01", birthDate: "1990-01-01", phone: "Demo",
       address: "Demo", emergencyContact: "Demo", gsisApplicable: false, licenseExpiresOn: "" } }, 201);
     await send("PUT", `/staff-records/${employee.id}/identifiers/TIN`, owner!, { value: "PRIVATE-TIN-VALUE" }, 204);
