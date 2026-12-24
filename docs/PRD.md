@@ -6,6 +6,40 @@ Give a multi-branch optometry clinic in Iloilo one place to track sellable stock
 
 The daily operating screens use Philippine pesos (PHP) and Asia/Manila time. One clinic organization with multiple locations is the first deployment model. The number of demo branches is sample data. V1 includes offline sales, online booking, corporate/HMO accounts and all other required additions in [Additional Features.pdf coverage](ADDITIONAL-FEATURES.md). Full general ledger accounting, full insurer claims processing and e-commerce are future product decisions. Salary and payroll are outside V1. Payroll and attendance device import are a separate project subject to owner confirmation.
 
+## Scope rule
+
+V1 is the approved [optical system mockup](../inventory_context/optical-system-demo.html) plus the features in [Additional Features.pdf](ADDITIONAL-FEATURES.md). The web app follows the mockup's navigation, screens and wording. Where the PDF asks for more detail, follow the PDF.
+
+A feature belongs in V1 only when one of these is true:
+
+1. The mockup shows it. See [prototype coverage](TRACEABILITY.md).
+2. The PDF asks for it. See [PDF coverage](ADDITIONAL-FEATURES.md).
+3. It is one of the supporting functions below.
+
+| Supporting function | Why it stays |
+| --- | --- |
+| Sign-in, access requests and access management | Replaces the mockup's role switch with real accounts. |
+| Branch list and editing | The mockup's branches have to be set up somewhere. |
+| Checkout prices, counter setup and clinical settings | Hold the prices, discounts, accounts, tax rate, diagnosis list and license numbers other screens use. |
+| Prescription handoffs | Let an optometrist start a sale without checkout access. |
+| Manual stock adjustments and the stock ledger | Correct stock and show every movement behind the mockup's Recent movements card. |
+| Activity log | Shows the changes the PDF says must be logged. |
+| Patient data export | Answers a patient's request for their own data. |
+| Sync queue and offline devices | Settle sales held on a device, and stop a lost device. |
+| Backups and restore | Protect the records. |
+
+### Removed from V1
+
+These appeared in earlier versions but are in neither source.
+
+| Removed | Use instead |
+| --- | --- |
+| Spreadsheet import of products, opening stock and patients | Add records on their own screens. Enter opening stock as a manual receipt. |
+| Offline stock counts and their review queue | **Physical count** in Inventory, while online |
+| Dashboard date presets, display modes, stock health, reorder queue, transfer status and item movement | Inventory, Purchasing, Transfers and Analytics |
+| Alerts for refunds and large discounts | Sales and balances, and the activity log |
+| Bulk exam reminders screen | The recall action on a patient's record |
+
 ## People and scope
 
 | Role | Default landing | Capabilities |
@@ -52,7 +86,7 @@ Each row is required for the first release unless the row calls out a pilot-only
 | JOB-03 | Allow authorized cancellation and appropriate move-back actions with a reason and timestamp. Release active reservations on cancellation. Corrections after collection account explicitly for physical return and payment reversal. |
 | SHIFT-01 | Show cashier/branch and shift period. Submit blind cash count once, then reveal expected amount, variance and owner follow-up. Summarize sale count, card/e-wallet totals and approved refunds. |
 | AN-01 | Filter 7 days, 30 days and 12 months and one or more permitted branches. Show separate sales and collections trends, branch share and comparisons, job aging, shift variance, posted sale and finalized exam counts, average sale, category breakdown including posted services, top products and payment mix. Export the same authorized snapshot to PDF and Excel with generation date and definitions. |
-| DEMO-01 | Keep both source HTML files usable for review with example data. Provide synthetic pilot fixtures and a reset flow only in disposable demo environments. Reference code uses illustrative USD, tax, role switches and delivery/export stubs. |
+| DEMO-01 | Keep the source mockup usable for review with example data. Provide synthetic pilot fixtures and a reset flow only in disposable demo environments. The mockup uses illustrative USD, tax, role switches and export messages. |
 
 ## Additional Features requirements
 

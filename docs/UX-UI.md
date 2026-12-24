@@ -48,7 +48,7 @@ Validate text and focus contrast in actual states. Use the operating system's re
 ## Interaction and accessibility
 
 - Cover loading, empty, filtered empty, unavailable, forbidden, stale data, validation and failed submission on every data view. Explain what the user can do next. Preserve input after recoverable failures.
-- Dialogs have headings, explicit close/cancel actions, focus containment and focus restoration to the trigger. Escape closes reversible dialogs when there are no pending saves. After navigation, focus the view heading. Compare this to both demos' keyboard patterns.
+- Dialogs have headings, explicit close/cancel actions, focus containment and focus restoration to the trigger. Escape closes reversible dialogs when there are no pending saves. After navigation, focus the view heading. Compare this to the mockup's keyboard patterns.
 - Use contextual confirmation for receipts, dispatch, cash submission, payment, pickup and other posted changes. Keep a disabled or pending submit visible while processing. On uncertain outcome, tell the operator which operation is being checked before retrying.
 - Keep undo for cart removal and other draft edits. After posting, link to the transaction and the authorized correction workflow. Job move-back follows transition rules in the [technical design](ARCHITECTURE.md).
 - Use live status for scan results and saved operations and alerts for blocked attempts. Render persistent messages for issues that require action. Keep field-level labels, errors, table headers, active filter state, keyboard access, and readable charts as acceptance checks.

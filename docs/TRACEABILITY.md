@@ -2,9 +2,9 @@
 
 The operational dashboard and analytics views are implemented in [Phase 5](PHASE-5.md). Production totals come from scoped PostgreSQL facts. Prototype export toasts and simulated trends are source exhibits. The staff, commission and owner alert coverage comes from the [Additional Features PDF index](ADDITIONAL-FEATURES.md).
 
-The [dashboard telemetry specification](DASHBOARD.md) maps the optical branch system's `dash` and `chart` to the sales and job panels, and Harbor's `overview` and `lowStock` to stock, transfers and purchasing. Stock health and posted issue rankings extend OV-01 beyond the exhibits. Phase 5 analytics continues to own branch comparisons and real exports under AN-01.
+The [dashboard specification](DASHBOARD.md) maps the mockup's `dash` and `chart` to the dashboard panels. Analytics owns branch comparisons and real exports under AN-01.
 
-Both HTML prototypes are included as source exhibits. This matrix maps their screens and behaviors to the [PRD](PRD.md), [UX/UI specification](UX-UI.md), and [technical design](ARCHITECTURE.md). Functions are searchable anchors in each source file. The [Additional Features PDF coverage](ADDITIONAL-FEATURES.md) tracks the expanded and new requirements, including features absent from the mockups.
+The [optical system mockup](../inventory_context/optical-system-demo.html) is the only source exhibit. This matrix maps its screens and behaviors to the [PRD](PRD.md), [UX/UI specification](UX-UI.md), and [technical design](ARCHITECTURE.md). Functions are searchable anchors in the source file. The [scope rule](PRD.md#scope-rule) decides what belongs in V1. The [Additional Features PDF coverage](ADDITIONAL-FEATURES.md) tracks the expanded and new requirements, including features absent from the mockup.
 
 ## Optical branch system
 
@@ -23,21 +23,19 @@ Both HTML prototypes are included as source exhibits. This matrix maps their scr
 | Shift · `shift` | Cash count, hidden expected figure, payment and refund summary, amount short/over with an alert the demo sends to a manager. | SHIFT-01. Phase 4 calculates from posted tenders and freezes the submitted count. The owner sees the variance queue and can add a review reason. |
 | Analytics · `analytics`, `trend` | Period/branch toggles, trend, revenue/sales/average/exam KPIs, branch performance and comparison, category mix, top products and payment breakdown. PDF and Excel export is represented by a toast. | AN-01. Generate actual scoped exports and support exam counts and service categories when authorized. |
 
-## Harbor Optical branch operations
+## Screens outside the mockup
 
-[Open optical-mini-erp.html](../inventory_context/optical-mini-erp.html)
-
-| Source surface | Observed interactions and presentation | Production requirement |
+| Screen | Requirement | Reason |
 | --- | --- | --- |
-| Shell · `render`, `showView`, `openDialog`, `restoreFocus` | Branch switch, sidebar, per-view shortcut, responsive table/card views, multi-line dialogs, search/filters, status notices, focus restoration, feature reset and browser-local persistence. | BR-01, DEMO-01. Use one server-authoritative data store across branches, support synthetic reset, and retain branch-aware interaction patterns. |
-| Overview · `overview`, `lowStock` | On hand, low stock, transit, open jobs, reorder list, jobs due soon, open POs, transit queue and deep links. | OV-01. The dashboard shows operational aggregates and previews up to six reorder positions with branch/SKU links. The stock report preserves the originating dashboard filters for the return trip. |
-| Inventory · `inventory`, `showItem`, `showProduct`, `showAdjustment` | Catalog search, low-stock mode, on-hand/reserved/available totals, details and movement history, add/edit product or variant with SKU validation, count correction/manual issue/manual receipt with reason. | INV-01–04. Preserve stable identities and prevent reductions below reservations. |
-| Purchasing · `purchasing`, `showSupplier`, `showPurchase`, `showReceipt` | Suppliers/add/edit, multi-line PO, receipt quantities, status, itemized details, partial receipts and delivered quantities. | PO-01–02 and V1-02. Phase 2 tracks each delivery and per-line progress, and adds the PDF’s reorder and payable workflows. |
-| Transfers · `transfers`, `showTransfer`, `transferStep` | Draft with multiple lines, distinct route, details/timeline, confirmations for dispatch and receipt and corresponding ledger changes. | TR-01–02. Phase 2 follows these two posting steps and adds discrepancy review and owner reconciliation. |
-| Counter sales · `sales`, `showSale`, `saleDetail` | Branch posting, walk-in/customer reference, itemized lines with unit prices, date, document ID and stock issue. Browser-local data simulates the demo workflow. | POS-01–03 and V1-01. Combine quick counter form and sales history with scanner checkout. [Phase 6](OFFLINE-SYNC.md) adds durable intent capture and server reconciliation. |
-| Optical jobs · `jobs`, `showJob`, `jobConfirm` | All/open filter, frame reservation, lab name and instructions, due and overdues, manage details, confirmed forward transitions, release on cancel and stock issue on pickup. | JOB-01–03. Combine table and pipeline. Attach patient/Rx and payment where applicable. |
-| Stock ledger · `movements`, `ledgerBody` | Search by movement/ref/item/branch/note, signed delta, date, filtered history and per-item detail linkage. | INV-04. Include actor and transaction identifiers for audit. |
-| Branches · `branches`, `showBranch` | Add/edit location, compare stock and open work, open branch-specific stock. | BR-02, INV-02. Limit changes and data to assigned permissions. |
+| Purchasing and supplier bills | PO-01–02, V1-02 | Additional Features PDF |
+| Staff records and My attendance | HR-01 | Additional Features PDF |
+| Targets and commissions | V1-05 | Additional Features PDF |
+| Owner alerts | V1-06 | Additional Features PDF |
+| Appointments and public booking | V1-09 | Additional Features PDF |
+| Sales and balances | POS-03, V1-04 | Additional Features PDF |
+| Sync queue and offline devices | V1-01 | Additional Features PDF and [supporting function](PRD.md#scope-rule) |
+| Stock ledger and manual adjustments | INV-03–04 | [Supporting function](PRD.md#scope-rule) |
+| Branches, prices, settings, access, handoffs and activity log | BR-02, POS-01, AUTH-02, CL-03 | [Supporting functions](PRD.md#scope-rule) |
 
 Read [research notes](RESEARCH.md) for market patterns and where each source influenced the plan.
 

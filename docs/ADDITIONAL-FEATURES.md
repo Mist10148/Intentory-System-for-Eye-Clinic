@@ -6,6 +6,8 @@ Use the [Phase 7 coverage record](PHASE-7-COVERAGE.md) to connect these source r
 
 This index maps the four-page **Additional Features.pdf** supplied for the project to its requirements and verification. Use the source PDF for named fields, limits and release placement. Use the [HTML prototype matrix](TRACEABILITY.md) for compatible designs and existing interactions.
 
+All four pages were rechecked field by field against the [patient](PATIENTS-AND-CHECKUPS.md), [staff](STAFF-RECORDS.md) and [operations](V1-OPERATIONS.md) specifications on 24 December 2026. Every named field and feature has a row below. The PDF and the [mockup](TRACEABILITY.md) together set the [scope of V1](PRD.md#scope-rule).
+
 ## Page 1 · Patient and checkup
 
 | PDF item | Specification | Verification |

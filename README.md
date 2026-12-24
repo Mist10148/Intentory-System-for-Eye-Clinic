@@ -49,15 +49,14 @@ For a fresh Supabase project, follow the [database bootstrap guide](docs/SUPABAS
 | [Iloilo launch requirements](docs/ILOILO.md) | Validate patient privacy, clinical practice and the clinic’s external finance procedures. |
 | [Implementation phases](docs/PHASES.md) | Pick the next dependency-ready task and see how to verify it. |
 | [Phase 0 foundations](docs/PHASE-0.md) | Run locally, check the synthetic fixture and review the clinic walkthrough. |
-| [Prototype coverage](docs/TRACEABILITY.md) | Trace both demos' screens and actions to their planned behavior. |
+| [Prototype coverage](docs/TRACEABILITY.md) | Trace the mockup's screens and actions to their planned behavior. |
 | [Research and decisions](docs/RESEARCH.md) | Review vendor references, agreed choices and proposals. |
 | [Repository instructions and skills](AGENTS.md) | Follow domain rules and find task-specific agent workflows. |
 
-## Preview the source prototypes
+## Preview the source mockup
 
-Clone or download the repository and open either HTML file in a current browser. No build or server is required for these exhibits. The browser may fetch fonts or use fallbacks. Preview with the supplied example data.
+Clone or download the repository and open the HTML file in a current browser. It needs no build or server. The browser may fetch fonts or use fallbacks. Preview with the supplied example data.
 
 - [Optical branch system](inventory_context/optical-system-demo.html) covers the role-based dashboard, checkout, inventory, transfers, patients, exams, jobs, cash close and analytics.
-- [Harbor Optical branch operations](inventory_context/optical-mini-erp.html) covers the branch selector, inventory variants and corrections, supplier orders, receipt and transfer confirmations, sales, frame reservations and stock ledger. It saves sample state in browser storage and offers a reset within the demo.
 
-The two demos illustrate different stock posting models. The production design uses separate dispatch and receipt for a transfer, and reserves made-to-order stock until pickup. Use PHP for sales and payments. The clinic handles official invoicing and BIR reporting outside the app.
+The web app follows this mockup and adds the features in [Additional Features.pdf](docs/ADDITIONAL-FEATURES.md). See the [scope rule](docs/PRD.md#scope-rule). It uses separate dispatch and receipt for a transfer, and reserves made-to-order stock until pickup. Use PHP for sales and payments. The clinic handles official invoicing and BIR reporting outside the app.
