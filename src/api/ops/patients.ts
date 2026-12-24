@@ -46,7 +46,7 @@ const eligibility = `CASE WHEN p.profile->>'discountType' IN ('senior','pwd')
 
 const pageSize = 25;
 
-function checkContact(profile: Record<string, unknown>) {
+export function checkContact(profile: Record<string, unknown>) {
   const { mobile, email } = profile;
   if (typeof mobile === "string" && mobile && !/^[+\d\s().-]{7,25}$/.test(mobile)) throw new OperationError(400, "Enter a valid phone number.");
   if (typeof email === "string" && email && !/^\S+@\S+\.\S+$/.test(email)) throw new OperationError(400, "Enter a valid email address.");
@@ -61,22 +61,39 @@ export function phoneDigits(entry: string) {
 
 // Matches spelling, not certainty: staff compare the records and decide. Accents, spaces and hyphens do not count.
 const plain = (column: string) => `regexp_replace(translate(lower(${column}),'áéíóúñ','aeioun'),'[^a-z]','','g')`;
-async function likelyDuplicates(db: PoolClient, branchId: string, exceptId: string | null, entry: Profile) {
-  const [year, month, day] = entry.birthDate.split("-");
-  const swapped = Number(day) <= 12 ? `${year}-${day}-${month}` : entry.birthDate;
-  const mobile = String(entry.profile.mobile ?? "").replace(/\D/g, "").slice(-10);
-  const { rows } = await db.query(
-    `SELECT * FROM (SELECT ${basePatient},p.profile->>'mobile' AS mobile,CASE
-         WHEN p.birth_date=$1 AND f.first=$5 AND f.last=$4 THEN 'Same name and date of birth'
-         WHEN p.birth_date=$1 AND (f.last=$4 AND left(f.first,1)=left($5,1) OR f.first=$5 AND left(f.last,3)=left($4,3)
-           OR f.first=$4 AND f.last=$5) THEN 'Similar name, same date of birth'
-         WHEN f.first=$5 AND f.last=$4 AND p.birth_date=$6::date THEN 'Same name, day and month swapped'
-         WHEN f.first=$5 AND f.last=$4 AND length($7)=10 AND right(regexp_replace(coalesce(p.profile->>'mobile',''),'\\D','','g'),10)=$7
-           THEN 'Same name and phone' END AS reason
-       FROM ops.patients p CROSS JOIN LATERAL (SELECT ${plain("p.first_name")} AS first,${plain("p.last_name")} AS last) f
-       WHERE ${patientScope} AND ($3::uuid IS NULL OR p.id<>$3) AND p.merged_into IS NULL) m
-     WHERE reason IS NOT NULL ORDER BY reason,"lastName","firstName",id LIMIT 10`,
-    [entry.birthDate, branchId, exceptId, key(entry.lastName), key(entry.firstName), swapped, mobile]);
+type Entry = Pick<Profile, "firstName" | "lastName" | "birthDate" | "profile">;
+type Match = { entry: number; patientNumber: string; firstName: string; lastName: string; reason: string };
+// Checks one new patient, or every row of an import at once. `entry` is the position in the list, counted from 1.
+export async function likelyDuplicates(db: PoolClient, branchId: string, exceptId: string | null, entries: Entry[]) {
+  const asked = entries.map((entry) => {
+    const [year, month, day] = entry.birthDate.split("-");
+    return { birth: entry.birthDate, last: key(entry.lastName), first: key(entry.firstName),
+      swapped: Number(day) <= 12 ? `${year}-${day}-${month}` : entry.birthDate,
+      mobile: String(entry.profile.mobile ?? "").replace(/\D/g, "").slice(-10) };
+  });
+  const { rows } = await db.query<Match>(
+    `WITH known AS MATERIALIZED (
+       SELECT p.*,${plain("p.first_name")} AS first,${plain("p.last_name")} AS last,
+         right(regexp_replace(coalesce(p.profile->>'mobile',''),'\\D','','g'),10) AS phone
+       FROM ops.patients p WHERE ${patientScope} AND ($3::uuid IS NULL OR p.id<>$3) AND p.merged_into IS NULL
+     ), asked AS (
+       SELECT entry::int,value->>'first' AS first,value->>'last' AS last,(value->>'birth')::date AS birth,(value->>'swapped')::date AS swapped,value->>'mobile' AS mobile
+       FROM jsonb_array_elements($1::jsonb) WITH ORDINALITY t(value,entry)
+     ), found AS (
+       SELECT a.entry,p.id,CASE
+         WHEN p.birth_date=a.birth AND p.first=a.first AND p.last=a.last THEN 'Same name and date of birth'
+         WHEN p.birth_date=a.birth THEN 'Similar name, same date of birth'
+         WHEN p.birth_date=a.swapped THEN 'Same name, day and month swapped'
+         ELSE 'Same name and phone' END AS reason
+       FROM asked a JOIN known p ON p.birth_date=a.birth AND (p.last=a.last AND left(p.first,1)=left(a.first,1) OR p.first=a.first AND left(p.last,3)=left(a.last,3)
+           OR p.first=a.last AND p.last=a.first)
+         OR p.first=a.first AND p.last=a.last AND (p.birth_date=a.swapped OR length(a.mobile)=10 AND p.phone=a.mobile)
+     )
+     SELECT * FROM (SELECT f.entry,${basePatient},p.profile->>'mobile' AS mobile,f.reason,
+         row_number() OVER (PARTITION BY f.entry ORDER BY f.reason,p.last_name,p.first_name,p.id) AS place
+       FROM found f JOIN ops.patients p ON p.id=f.id) m
+     WHERE place<=10 ORDER BY entry,place`,
+    [JSON.stringify(asked), branchId, exceptId]);
   return rows;
 }
 const key = (name: string) => name.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "");
@@ -200,7 +217,7 @@ export function registerPatients(app: FastifyInstance, pool: Pool, currentActor:
         checkContact(profile);
         const patient = !created ? await patientFor(db, id, branchId, true) : undefined;
         if (!request.body.acknowledgeDuplicate) {
-          const matches = await likelyDuplicates(db, branchId, patient?.id ?? null, request.body);
+          const matches = await likelyDuplicates(db, branchId, patient?.id ?? null, [request.body]);
           if (matches.length) return { matches };
         }
         const values = [...names, birthday, JSON.stringify(profile)];
