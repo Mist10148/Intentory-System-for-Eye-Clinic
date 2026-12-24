@@ -109,3 +109,9 @@ Confirm deployment and identity provider, counter hardware, online and outage pa
 ## Staff activation boundary
 
 Supabase verifies email and credentials. Fastify associates a verified subject with a pending request or an owner invitation. Only the owner may select active branches and roles. Create staff and memberships in one transaction and record the decision actor. Never derive permissions from user metadata. Resetting a password changes no grants. Demo and Cognito retain their existing sign-in paths. See [setup](SUPABASE.md).
+
+## Shift activity and job queues
+
+The counter shifts response includes an optional activity object only for the caller’s own open drawer. Count counter and retail sales by branch and shift. Sum positive card and e-wallet entries in centavos and count negative posted payment entries as refunds. Return no expected cash in this summary. The existing close transaction remains authoritative.
+
+The all-branches board reads each authorized branch queue separately. If any request fails, show the error instead of presenting an incomplete total. Attach the branch identifier to each ticket and recheck access on the detail and action endpoints. A URL can preselect an available transition. Only submitting the review posts the command.

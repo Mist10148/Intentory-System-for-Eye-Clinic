@@ -71,3 +71,13 @@ Use the [PDF coverage index](ADDITIONAL-FEATURES.md) for field-level requirement
 The final styles of [optical-system-demo](../inventory_context/optical-system-demo.html) govern shared screens. Use its white rail, blue selection, navy actions and sticky branch bar. At 860 px use bottom tabs and More for additional destinations. Preserve branch identity and connection status. The signed-in account replaces the simulated role switch.
 
 Use a centered card with labeled fields for sign-in, registration and recovery. Each password starts hidden and has an independent Show or Hide action. A pending applicant sees the next step without clinic data. Owners review applicants and invite by email in Access management. Offer both a reset link and a code. Explain expired credentials and return to sign-in after success.
+
+## Screen comparison
+
+Follow the [nine-screen checklist](../tasks.md#p87--side-by-side-screen-review) for desktop and phone review. Reports use the selected branches and posted pesos. Show low positions with item and branch, and put the four sales breakdowns immediately below the trend. Keep detailed balances and catalog controls available from Inventory.
+
+The transfer preview shows available units at both ends. Save a draft, dispatch and receive separately. The job board combines permitted queues in the all-branches view. Each ticket opens in its own branch. An action button selects a transition for review. Show the lab when patient names are unavailable. Keep list view, search and state filters under Search and filters.
+
+Show the selected patient above other directory results. Use separate patient and eye-exam destinations, retaining the active patient when entering Eye exams. Put right and left eye readings first. Show the previous finalized values beneath each input. Expand Complete visit record for encounter history, diagnoses and other measurements. The current prescription has a lens diagram, detailed values, printable slip and sales handoff.
+
+Walk-in cash remains available offline on prepared devices. A card or e-wallet choice starts the online payment review. Offer a half deposit for made-to-order components after the quote. Keep the drawer count blind until close and list sales, noncash receipts and refund counts alongside it.

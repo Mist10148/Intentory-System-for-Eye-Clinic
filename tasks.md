@@ -45,3 +45,21 @@ Use [the demo](inventory_context/optical-system-demo.html) at the same viewport 
 - `npm run build`, `npm run check:phase7` and `npm run check:accounts` passed with synthetic data and Chromium. The account suite intercepts provider requests. It tests independent password toggles, mailed link handling, code reuse, login before and after approval, invitation permissions and owner-only requests.
 - Dashboard checks cover 320, 360, 390, 768, 1024, 1280 and 1440 CSS px. Booking, exam, receiving and stock view checks cover 320, 768, 1024 and 1280 px.
 - Before hosted rollout, apply the migration and runtime permissions, configure the email templates and API secret, and complete delivery and [physical device checks](docs/PHASE-7.md#p71a-device-acceptance). Use a test mailbox. The prototype role switch is replaced by verified access. Owners see balances in place of clinical reminders.
+
+## P8.7 • Side-by-side screen review
+
+Review the [reference](inventory_context/optical-system-demo.html) at 100% zoom in Chromium. Use a local synthetic account for each role. Capture the entire page at 1280 × 900, 390 × 900 and 320 × 900. Compare the same workflow state, including a selected patient, open shift and nonempty basket. Record source differences separately from defects. The [UX notes](docs/UX-UI.md#screen-comparison) describe production controls.
+
+| Screen | Acceptance check | Result |
+| --- | --- | --- |
+| Dashboard | Post a sample sale and compare sales, open orders, low stock and balances with the branch and exception panels. Keep reorder details and reporting links. | Checked |
+| Analytics | Change the period, compare branch lines and read branch, category, product and tender totals below the chart. Keep complete tables and both downloads. | Checked |
+| Inventory | Compare the search field, branch chips and low badges. Toggle detailed balances and follow a low position to a prefilled transfer. | Checked |
+| Stock transfers | Change quantity from one to two and check both forecasts. Open the multiple-line editor and verify it keeps the route and quantity. Save only a draft before dispatch. | Checked |
+| Patient records | Select a patient and compare the highlighted row, profile, prescription diagram and visit list. Check the selected row remains visible on a narrow screen. | Checked |
+| Eye exams | Start a checkup, compare both eyes with previous values and enter a signed sphere, corrected acuity and recall interval. Expand the full visit fields and verify the draft data. | Checked |
+| Job orders | Compare the oldest-first columns and ticket actions. Open a ticket from all branches, verify its branch and confirm the action selector does not post automatically. | Checked |
+| Sales | Add two products, inspect steppers, change to card and review the quote. Check cash checkout, offline queue and reservation options remain available. | Checked |
+| Close shift | Compare the drawer and shift summary. Check a posted sale increases the count. Keep expected cash hidden and block closure while a local sale awaits posting. | Checked |
+
+The comparison covers all nine primary reference views. Additional pages in More and authentication have no matching reference screen. The synthetic preview uses two branches, local prices, actual permission checks and fewer products than the exhibit. These differences affect content height. At 320 px the exhibit itself overflows by 5 px on Eye exams. Keep horizontal scrolling inside the refraction panel.

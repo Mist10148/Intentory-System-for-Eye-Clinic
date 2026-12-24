@@ -44,3 +44,5 @@ Read [research notes](RESEARCH.md) for market patterns and where each source inf
 ## Redesign extensions
 
 Use the final light sidebar overrides and nav, topHtml and mobile tabs in the optical branch system. The [screen checklist](../tasks.md) covers production additions. AUTH-01–03 have no demo handler. They extend the same card, form and feedback styles. Keep posted reversals, actual exports and permission checks in place of demo simulations.
+
+The [side-by-side review](../tasks.md#p87--side-by-side-screen-review) maps all nine primary views to their test states and documents the differences in live data, branch scope and stock posting.
