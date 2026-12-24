@@ -58,7 +58,8 @@ export function useData<T>(path: string | null, token = "", revision = 0) {
     const abort = new AbortController();
     api<T>(path, token, { signal: abort.signal }).then(
       (data) => { if (!abort.signal.aborted) setResult({ key, data }); },
-      (error) => { if (!abort.signal.aborted) setResult({ key, error: error.message }); },
+      (error) => { if (!abort.signal.aborted) setResult({ key, error: error instanceof ApiError ? error.message
+        : "Could not reach the clinic server. Check the connection, then reload this page." }); },
     );
     return () => abort.abort();
   }, [path, token, key]);

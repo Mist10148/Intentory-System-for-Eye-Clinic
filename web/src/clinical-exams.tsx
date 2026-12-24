@@ -157,7 +157,7 @@ function VisitView({ args, id, prior }: { args: PatientProps; id: string; prior?
   const [editing, setEditing] = useState(false);
   const visit = found?.data;
   const editable = visit?.branchId === props.branchId && props.session.branches.some((branch) => branch.id === props.branchId && branch.active);
-  const close = () => { if (props.canDiscard()) { props.setDirty(false); setEditing(false); } };
+  const close = () => { props.discard(() => { setEditing(false); }); };
   return <>
     <div className="toolbar"><button className="secondary" onClick={() => props.navigate(patientRoute(props.branchId, {
       patient: patient.id, tab: "checkups",
@@ -289,7 +289,7 @@ export function Checkups({ args, visitId }: { args: PatientProps; visitId?: stri
   const [comparison, setComparison] = useState(false);
   const prior = data?.data?.visits.find((visit) => visit.id !== visitId && visit.status === "finalized")?.data;
   if (adding) return <VisitForm args={args} previous={prior} close={() => {
-    if (props.canDiscard()) { props.setDirty(false); setAdding(false); }
+    props.discard(() => { setAdding(false); });
   }} />;
   if (visitId) return <VisitView args={args} id={visitId} prior={prior} />;
   return <>

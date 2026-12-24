@@ -1,6 +1,7 @@
 import { ActivityLog } from "./activity";
 import { AccessManagement } from "./accounts";
 import { Brand, Icon } from "./brand";
+import { ConfirmDialog, confirmAction } from "./dialog";
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, query, roleNames, stockRoles, useData, write, type Session } from "./api";
 import { Branches } from "./branches";
@@ -23,7 +24,8 @@ import { OwnerAlerts } from "./owner-alerts";
 export type ViewProps = {
   token: string; session: Session; branchId: string; revision: number;
   refresh: (message: string) => void; setDirty: (dirty: boolean) => void; navigate: (url: string) => void;
-  canDiscard: () => boolean;
+  // Runs the action now, or after the person agrees to lose what they typed.
+  discard: (action: () => void) => void;
 };
 
 export function useSave(props: ViewProps) {
@@ -130,8 +132,10 @@ export function Workspace({ token, seedSession, signOut }: {
     "/inventory":context + " · Available stock after reservations",
   };
 
-  function allowLeave() {
-    return !dirty.current || window.confirm("Discard your unsaved changes?");
+  function discard(action: () => void) {
+    if (!dirty.current) { action(); return; }
+    void confirmAction({ title: "Discard unsaved changes?", detail: "What you typed on this screen has not been saved.",
+      action: "Discard changes", cancel: "Keep editing" }).then((agreed) => { if (agreed) { dirty.current = false; action(); } });
   }
   function setRoute(next: string) {
     current.current = next;
@@ -141,15 +145,17 @@ export function Workspace({ token, seedSession, signOut }: {
     setLocation(next);
   }
   function navigate(next: string) {
-    if (next === current.current || !allowLeave()) return;
-    window.history.pushState({}, "", next);
-    setRoute(next);
+    if (next === current.current) return;
+    discard(() => { window.history.pushState({}, "", next); setRoute(next); });
   }
 
   useEffect(() => {
     function onPop() {
-      if (!allowLeave()) { window.history.pushState({}, "", current.current); return; }
-      setRoute(window.location.pathname + window.location.search);
+      const next = window.location.pathname + window.location.search;
+      if (!dirty.current) { setRoute(next); return; }
+      // Stay on the form until the person decides.
+      window.history.pushState({}, "", current.current);
+      navigate(next);
     }
     function onUnload(event: BeforeUnloadEvent) {
       if (dirty.current) { event.preventDefault(); event.returnValue = ""; }
@@ -170,7 +176,7 @@ export function Workspace({ token, seedSession, signOut }: {
   }, [more]);
 
   const props: ViewProps = {
-    token, session, branchId: effectiveBranch, revision, navigate, canDiscard: allowLeave,
+    token, session, branchId: effectiveBranch, revision, navigate, discard,
     setDirty(value) { dirty.current = value; },
     refresh(notice) { setMessage(notice); setRevision((value) => value + 1); },
   };
@@ -224,7 +230,7 @@ export function Workspace({ token, seedSession, signOut }: {
             {extra.map(([,path,label]) => nav(path,label))}
           </details>
         </nav>
-        <div className="who">{session.demo ? "Prototype with example data" : session.actor.name}</div>
+        <div className="who">{session.actor.name}</div>
       </aside>
       <div className="workspace-body">
       <header className="shell-header">
@@ -249,7 +255,7 @@ export function Workspace({ token, seedSession, signOut }: {
         </select>
           {owner && <button className="bell" aria-label="Open owner alerts" onClick={() => navigate("/owner-alerts?" + scope)}><Icon path="/owner-alerts" /></button>}
           {canCheckout && <button onClick={() => navigate("/checkout?" + query({branch: selected?.id || counterBranch?.id || ""}))}>+ New sale</button>}
-          <div className="staff"><button title={session.actor.name} className="secondary" onClick={() => { if (allowLeave()) { dirty.current = false; signOut(); } }}>Sign out</button></div>
+          <div className="staff"><button title={session.actor.name} className="secondary" onClick={() => discard(signOut)}>Sign out</button></div>
         </div>
       </header>
       <main id="content" data-view={section}>
@@ -298,5 +304,6 @@ export function Workspace({ token, seedSession, signOut }: {
         <button id="phone-more" className="secondary" aria-controls="phone-links" aria-expanded={more}
           onClick={() => setMore((open) => !open)}><Icon path="more" />More</button></div>
     </nav>
+    <ConfirmDialog />
   </>;
 }

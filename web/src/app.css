@@ -679,3 +679,11 @@ tbody th {color:var(--ink)}
  .exam-record:has(.exam-editor form>.actions:first-child) .patient-heading {padding-right:210px;min-height:96px}
  .exam-editor form>.actions:first-child {position:relative;height:96px;margin:-112px 16px 16px auto;justify-content:flex-end;align-items:center;width:fit-content}
 }
+
+/* Shared pieces */
+.confirm {width:min(calc(100vw - 32px),440px);padding:24px;border:1px solid var(--border);border-radius:14px;color:var(--ink);background:var(--surface);box-shadow:var(--shadow-raised)}
+.confirm::backdrop {background:rgba(16,28,61,.4)}
+.confirm p {margin-top:8px;color:var(--muted)}
+.confirm .actions {justify-content:flex-end;margin-top:20px}
+.pager {display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:12px 0 0;border:0;background:none;color:var(--muted);font-size:13.5px}
+.pager span {margin-right:auto}

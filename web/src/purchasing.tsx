@@ -49,7 +49,7 @@ function Suppliers(props: ViewProps) {
   const suppliers = useData<Supplier[]>("/suppliers?" + query({ branchId: props.branchId }), props.token, props.revision);
   const branches = stockBranches(props.session);
   const canAdd = branches.some((branch) => branch.active && (!props.branchId || branch.id === props.branchId));
-  function close() { if (props.canDiscard()) { props.setDirty(false); setSelected(undefined); } }
+  function close() { props.discard(() => { setSelected(undefined); }); }
   return <>
     {canAdd && selected === undefined && <div className="toolbar"><button onClick={() => setSelected(null)}>Add supplier</button></div>}
     {selected !== undefined && <SupplierForm key={selected?.id ?? "new"} props={props} supplier={selected ?? undefined} close={close} />}
@@ -59,7 +59,7 @@ function Suppliers(props: ViewProps) {
       <h2>{supplier.name}</h2><p className="muted">{supplier.branchName}</p>
       {supplier.contact && <p>{supplier.contact}</p>}
       {branches.some((branch) => branch.id === supplier.branchId && branch.active) &&
-        <button className="link" onClick={() => { if (props.canDiscard()) { props.setDirty(false); setSelected(supplier); } }}>
+        <button className="link" onClick={() => { props.discard(() => { setSelected(supplier); }); }}>
           Edit <span className="sr-only">{supplier.name}</span></button>}
     </article>)}</div>
   </>;
@@ -166,7 +166,7 @@ function OrderView({ props, id }: { props: ViewProps; id: string }) {
   }
   return <>
     <div className="toolbar"><button className="secondary" onClick={() => props.navigate(purchasePath(props.branchId))}>Back to purchase orders</button>
-      <button className="secondary" onClick={() => { if (props.canDiscard()) { props.setDirty(false); props.refresh(""); } }}>Refresh order</button></div>
+      <button className="secondary" onClick={() => { props.discard(() => { props.refresh(""); }); }}>Refresh order</button></div>
     <RequestMessage error={detail?.error} loading={!detail} />
     {order && <>
       <section className="panel item-detail">
@@ -271,7 +271,7 @@ function ReorderRow({ row, props }: { row: Suggestion; props: ViewProps }) {
       <RequestMessage error={saving.error ?? suppliers?.error} loading={!suppliers} />
       <div className="actions"><button disabled={saving.busy || !suppliers?.data?.length}>Save defaults</button>
         <button type="button" className="secondary" onClick={() => {
-          if (props.canDiscard()) { props.setDirty(false); setEditing(false); }
+          props.discard(() => { setEditing(false); });
         }}>Cancel</button></div>
     </form>}
   </article>;
@@ -283,7 +283,7 @@ function ReorderQueue(props: ViewProps & Params) {
   }), props.token, props.revision);
   return <>
     <div className="toolbar"><button className="secondary" onClick={() => {
-      if (props.canDiscard()) { props.setDirty(false); props.refresh(""); }
+      props.discard(() => { props.refresh(""); });
     }}>Refresh reorder queue</button></div>
     <RequestMessage error={rows?.error} loading={!rows} />
     {rows?.data?.length === 0 && <p className="notice">No active stock positions at or below their reorder point.</p>}
@@ -304,7 +304,7 @@ function Orders(props: ViewProps) {
       </select></label>
       {canAdd && !adding && <button onClick={() => setAdding(true)}>New purchase order</button>}
     </div>
-    {adding && <OrderForm props={props} close={() => { if (props.canDiscard()) { props.setDirty(false); setAdding(false); } }} />}
+    {adding && <OrderForm props={props} close={() => { props.discard(() => { setAdding(false); }); }} />}
     <RequestMessage error={result?.error} loading={!result} />
     {rows?.length === 0 && <p className="notice">No purchase orders match this view.</p>}
     <div className="cards">{rows?.map((order) => <article className="panel record-card" key={order.id}>
