@@ -29,8 +29,6 @@ Requirement **V1-06**. The server checks every minute and after each sale, stock
 | Cash over or short | A shift closes with a difference above the owner's limit | Once per shift |
 | Late job | The promised date has passed by more than the owner's limit | Once each time a job becomes late |
 | Low stock | Available stock reaches the item's reorder point. The alert names the item. | Once each time it drops to that level |
-| Large discount | A discount is above the owner's percentage. The default is above 20%, so a 20% senior or PWD discount stays quiet. | Once per sale |
-| Refund | Money above the owner's limit is paid back | Once per refund |
 | Expiring license | 60 days before, 30 days before, and on the day a PRC license expires | Once per stage |
 
 Each owner sets their own limits under **Owner alerts > Settings**. The bell counts alerts that owner has not read. Lowering a limit also covers the past day.

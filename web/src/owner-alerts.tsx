@@ -5,10 +5,9 @@ import { RequestMessage, useSave, type ViewProps } from "./workspace";
 type Alert = { id: string; kind: string; title: string; detail: string; link: string; seen: boolean; createdAt: string; branch: string | null;
   emailId: string | null; email: string | null; sentAt: string | null; attempts: number | null; problem: string | null };
 type Settings = { emailOn: boolean; email: string; emailKinds: string[]; quietFrom: string | null; quietUntil: string | null; dailyAt: string;
-  varianceOver: number; discountOver: number; refundOver: number; lateAfter: number; delivery: "demo" | "ready" | "missing" };
+  varianceOver: number; lateAfter: number; delivery: "demo" | "ready" | "missing" };
 const path = "/reports/alerts";
-const kinds: Record<string, string> = { daily: "Daily summary", variance: "Cash over or short", late_job: "Late jobs", low_stock: "Low stock",
-  discount: "Large discounts", refund: "Refunds", prc: "Expiring licenses" };
+const kinds: Record<string, string> = { daily: "Daily summary", variance: "Cash over or short", late_job: "Late jobs", low_stock: "Low stock", prc: "Expiring licenses" };
 
 function emailText(alert: Alert, demo: boolean) {
   if (!alert.email) return "";
@@ -27,13 +26,11 @@ function AlertSettings({ settings, ...props }: ViewProps & { settings: Settings 
     const pesos = (name: string) => Math.round(Number(value(name)) * 100);
     void save.save(path + "/settings", "PUT", { emailOn: form.has("emailOn"), email: value("email"), emailKinds: form.getAll("kind"),
       quietFrom: value("quietFrom") || null, quietUntil: value("quietUntil") || null, dailyAt: value("dailyAt"), varianceOver: pesos("varianceOver"),
-      discountOver: Number(value("discountOver")), refundOver: pesos("refundOver"), lateAfter: Number(value("lateAfter")) }, "Alert settings saved.");
+      lateAfter: Number(value("lateAfter")) }, "Alert settings saved.");
   }}>
     <h2>When to alert me</h2>
     <div className="field-grid">
       <label>Cash over or short by more than (₱)<input name="varianceOver" type="number" min="0" step="0.01" required defaultValue={settings.varianceOver / 100} /></label>
-      <label>Discount above (%)<input name="discountOver" type="number" min="0" max="100" required defaultValue={settings.discountOver} /></label>
-      <label>Refund above (₱)<input name="refundOver" type="number" min="0" step="0.01" required defaultValue={settings.refundOver / 100} /></label>
       <label>Job late by more than (days)<input name="lateAfter" type="number" min="0" max="60" required defaultValue={settings.lateAfter} /></label>
       <label>Daily summary at<input name="dailyAt" type="time" required defaultValue={settings.dailyAt} /></label>
     </div>
