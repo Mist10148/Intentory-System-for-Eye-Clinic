@@ -103,3 +103,13 @@ Walk-in cash remains available offline on prepared devices. A card or e-wallet c
 - Each notice opens the place to act on it. A low item opens a transfer with the item and destination filled in, a late job opens that job, and the recall notice opens the expired-prescription list.
 - Date choices, stock health, the reorder queue, item movement and targets sit under **Dates and more figures**. The page remembers whether it is open for that browser session.
 - An owner with a counter assignment also gets **New sale** and **Sales**. The demo owner has one at every branch.
+
+### New sale
+
+- One screen covers walk-in cash and customer sales. The customer card shows the patient number and newest lens values, or **Walk-in customer**.
+- Adding lenses for a customer whose current prescription was handed to this branch makes the lenses and frame a job order. **Make to order** can be cleared on each line. Lab and promised date start from the last job and one week ahead.
+- Payment terms are full, 50% deposit or another amount. Billing to an account, discounts and document numbers sit under **Discount, billing and notes**.
+- The server works out discounts, tax and the amount due. The screen never completes a customer sale on its own estimate.
+- An empty cash field means the exact amount was received. Card and e-wallet payments need a reference.
+- After a sale the summary stays with **Start a new sale** and **Open receipt**. A sale saved on the device says so and links to the sync queue.
+- Differences from the demo: cash received, payment reference, lab, promised date and **Make to order** are added. The customer list is a search box because there are thousands of patients. The tax line shows only when a rate is set.

@@ -119,3 +119,9 @@ Supabase verifies email and credentials. Fastify associates a verified subject w
 The counter shifts response includes an optional activity object only for the caller’s own open drawer. Count counter and retail sales by branch and shift. Sum positive card and e-wallet entries in centavos and count negative posted payment entries as refunds. Return no expected cash in this summary. The existing close transaction remains authoritative.
 
 The all-branches board reads each authorized branch queue separately. If any request fails, show the error instead of presenting an incomplete total. Attach the branch identifier to each ticket and recheck access on the detail and action endpoints. A URL can preselect an available transition. Only submitting the review posts the command.
+
+### Sales tax
+
+`ops.tax_rates` holds each branch's rates with a start date. The newest rate that has started applies, and no rate or 0% means tax is off. The owner sets it from Checkout setup and cannot backdate it. `src/api/ops/tax.ts` rounds each line half up to the centavo, for prices that already include tax and for tax added on top. Sales store the tax, rate and method they used, so later changes do not affect them. Cancelling a job credits the tax on its lines. Offline sales carry the rate they were taken with, and a changed rate sends them to review like a changed price does.
+
+The rate, the treatment of senior and PWD sales, and official receipts need an accountant's confirmation. Official invoicing stays outside the app.
