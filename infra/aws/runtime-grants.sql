@@ -54,8 +54,10 @@ GRANT INSERT ON ops.staff_identifier_audit, ops.report_export_events TO optical_
 GRANT UPDATE (branch_id, employee_no, staff_id, profile, version) ON ops.staff_records TO optical_runtime;
 GRANT UPDATE (value, sealed, last_four, key_version), DELETE ON ops.staff_identifiers TO optical_runtime;
 GRANT UPDATE (actor_id, paid, reference, paid_on) ON ops.staff_contributions TO optical_runtime;
-GRANT UPDATE (actor_id, schedule, status, time_in, time_out) ON ops.staff_attendance TO optical_runtime;
+GRANT UPDATE (actor_id, schedule, status, time_in, time_out, corrected_by, reason) ON ops.staff_attendance TO optical_runtime;
 GRANT UPDATE (branch_id, actor_id, minutes) ON ops.staff_leave_balances TO optical_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ops.staff_schedules TO optical_runtime;
+GRANT SELECT, INSERT ON ops.staff_clock_events TO optical_runtime;
 GRANT UPDATE (target, actor_id, updated_at) ON ops.sales_targets TO optical_runtime;
 GRANT UPDATE (active, episode) ON ops.owner_alert_incidents TO optical_runtime;
 GRANT DELETE ON ops.report_snapshots TO optical_runtime;

@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import { createPool, requireSyntheticDatabase } from "./pool.ts";
+import { seedStaff } from "./seed-staff.ts";
 
 if (requireSyntheticDatabase().pathname === "/optical_test") {
   throw new Error("Demo activity does not belong in optical_test. Checks expect only the small fixture there.");
@@ -392,6 +393,8 @@ try {
     await db.query("ANALYZE");
     console.log(`Loaded ${patients.length} patients, ${sales.length} sales and ${jobs.length} jobs across ${branches.length} demo branches.`);
   }
+  const staff = await seedStaff(pool);
+  if (staff) console.log(`Loaded ${staff} demo staff records.`);
 } catch (error) {
   await db.query("ROLLBACK").catch(() => {});
   throw error;

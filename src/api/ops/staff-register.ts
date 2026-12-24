@@ -28,7 +28,11 @@ const projection = `s.id,s.employee_no AS "employeeNo",s.branch_id AS "branchId"
   f.expired_document AS "expiredDocument",f.unpaid_contribution AS "unpaidContribution",f.license_days AS "licenseDays",
   ARRAY(SELECT f FROM unnest(ARRAY['SSS','PhilHealth','Pag-IBIG','TIN','GSIS']) f
     WHERE (f<>'GSIS' OR coalesce((s.profile->>'gsisApplicable')::boolean,false))
-    AND NOT EXISTS (SELECT 1 FROM ops.staff_identifiers i WHERE i.employee_id=s.id AND i.field=f)) AS "missingIdentifiers"`;
+    AND NOT EXISTS (SELECT 1 FROM ops.staff_identifiers i WHERE i.employee_id=s.id AND i.field=f)) AS "missingIdentifiers",
+  (SELECT d.id FROM ops.staff_documents d WHERE d.employee_id=s.id AND d.kind='photo' ORDER BY d.created_at DESC,d.id DESC LIMIT 1) AS "photoId",
+  (SELECT jsonb_build_object('status',a.status,'timeIn',left(a.time_in::text,5),'timeOut',left(a.time_out::text,5),'branch',w.name)
+    FROM ops.staff_attendance a JOIN ops.branches w ON w.id=a.branch_id WHERE a.employee_id=s.id
+    AND a.day=(now() AT TIME ZONE 'Asia/Manila')::date ORDER BY a.time_in DESC NULLS LAST LIMIT 1) AS today`;
 function recordValues(input: RecordInput) {
   for (const day of [input.profile.hiredOn, input.profile.birthDate, input.profile.licenseExpiresOn]) if (day) validDate(day);
   const number = input.employeeNo.trim();

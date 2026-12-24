@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { buildApp } from "../src/api/app.ts";
+import { verifyStaffTime } from "./verify-staff-time.ts";
 import { sweepSyntheticAlerts } from "../src/api/ops/owner-alerts.ts";
 
 export async function verifyPhase5(connectionString: string) {
@@ -117,6 +118,7 @@ export async function verifyPhase5(connectionString: string) {
     assert.equal(work.late, 1);
     assert.equal(work.notes[0].kind, "commendation");
     await check(send("GET", operations, cashier.token), 403);
+    await verifyStaffTime({ pool, send, owner, person: cashier.token, other: secondCashier.token, employeeId: employee.id, branch: city, otherBranch: pavia });
 
     const { rows: [shift] } = await pool.query(`INSERT INTO ops.counter_shifts(branch_id,cashier_id,opened_at,closed_at,cash_count,expected_cash)
       VALUES ($1,$2,now()-interval '1 hour',now(),600,500) RETURNING id`, [city, cashier.id]);
