@@ -17,22 +17,22 @@ Only the owner can open reports, for every branch. The API checks every requeste
 
 | Question | Measure and source | Interaction |
 | --- | --- | --- |
-| How is today going? | Net sales posted today for each branch, against yesterday, from the report sale events. | Open today's sales. |
+| How is today going? | Net sales posted today for each branch, against the sales posted by the same time yesterday, from the report sale events. All of yesterday is shown beside it for reference. | Open today's sales. |
 | What is running low? | Branch and item positions whose available units (on hand minus reserved) are at or below the effective reorder point, including zero. Needs attention lists the three lowest. | Open the low positions, or start a transfer with the item and destination filled in. |
 | What eyewear needs action? | Open is Reserved + At lab + Ready. Late means open with promise date before today. Ready is the pickup queue. | Open the jobs for a status, or one late job. Detail uses existing job permissions. |
 | What else needs a decision? | Transfers received with a difference, shift differences without a review, positive balances older than 30 days, and patients whose latest prescription has expired. | Each notice opens its own list. |
-| How did sales move? | Net sale events by Manila posting date, including signed corrections and refunds. | Pick a day on the chart, or read the exact daily values. Use Analytics for collections, comparisons and exports. |
+| How did sales move? | Net sale events by Manila posting date, including signed corrections and refunds. A fainter line shows the same number of days just before, matched day by day. The stretch to today is dashed because the day is not over. | Pick a day on the chart, or read the exact daily values. Use Analytics for collections, comparisons and exports. |
 | How are targets tracking? | Use the current Manila month's branch and cashier targets and signed net sale events under the dashboard's branch scope. The dates in the link do not change them. | Read targets at the dashboard's snapshot time. Open monthly performance with the same branch selection and month. |
 
 ## Layout and states
 
-- Four cards come first, then branches today, needs attention, daily sales, orders in progress and monthly targets. Attention rows show the issue, count or amount, and where the link goes. The cards wrap to two columns on phones, and panels stack. Links and inputs aim for 44 px targets.
+- Four cards come first, then branches today beside needs attention, daily sales, monthly targets and orders in progress. On phones and tablets needs attention moves above branches today. **Dates and more figures** comes last and starts closed. Attention rows show the issue, count or amount, and where the link goes. The cards wrap to two columns on phones, and panels stack. Links and inputs aim for 44 px targets.
 - Show the server read time and period. Mark data older than five minutes or read before a failed refresh as stale. Keep a previous result in memory only during same-scope refresh and recoverable transport or server failure. Clear the result on authorization or filter changes and discard superseded responses. A stale notice carries its own **Refresh** button. Always show explicit loading, no-activity, service error and retry states.
 - The sales chart starts on the latest plotted day. Tap or click the plot, or focus Inspect sales by day and use the arrow, Home or End keys. The selected date and signed amount stay visible. A one-day chart shows its exact value directly. The exact daily values table renders on expansion. Monthly targets share the dashboard's loading, refresh, stale and access states. An empty target list explains that no targets are set for the selected branches and month.
 
-## Dates and more figures (planned)
+## Dates and more figures
 
-This section was in an earlier version and is coming back with the [redesign](design/DECISIONS.md). The current app does not have it yet. It needs no database change. The earlier code is in the Git history of commits `05acca3`, `6109666`, `ea3c95b` and `df896d5`, and must be fitted to the current code instead of reverted whole.
+This section came back with the [redesign](design/DECISIONS.md). It only reads data and needed no database change.
 
 The section sits below the first view and starts closed. The browser session remembers whether it is open. The first view keeps its order and stays short.
 
@@ -54,7 +54,7 @@ Check this section with the default, preset and custom dates, one and several br
 1. Dashboard foundation (P5.1 and P4.0a). Verify authenticated refresh and branch/date changes, keyboard links, retained same-scope snapshot on a failed refresh, clearing on denial, and exact daily values including a correction below zero. Exercise desktop, tablet and phone widths, and collapsed tablet navigation. Check page overflow and point selection with keyboard and touch.
 2. Stock and pickup (P1.4, P4.5 and P5.1). Verify inclusive thresholds, zero and reserved balances, and a ready or overdue job reaching the right scoped records.
 3. Pilot sizing (P7.1a). Test on clinic hardware. Collect pilot branch volumes to set query and response targets and review query plans before introducing indexes or background projections.
-4. Dates and more figures (P9.3). Planned. Verify the cases listed in [that section](#dates-and-more-figures-planned).
+4. Dates and more figures (P9.3). Verify the cases listed in [that section](#dates-and-more-figures).
 
 ## Implementation evidence
 

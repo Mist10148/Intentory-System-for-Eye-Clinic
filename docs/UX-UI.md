@@ -107,7 +107,7 @@ Walk-in cash remains available offline on prepared devices. A card or e-wallet c
 ### Dashboard
 
 - First view: sales today, open job orders, low-stock items and expired prescriptions, then branches today, needs attention, the sales line, orders in progress and monthly targets.
-- Planned: date choices, snapshot and period cards, stock health, the reorder queue, transfer status, item movement and the Display choice return under **Dates and more figures**. It starts closed below the first view, and the page remembers whether it is open for that browser session. See the [definitions](DASHBOARD.md#dates-and-more-figures-planned).
+- Planned: date choices, snapshot and period cards, stock health, the reorder queue, transfer status, item movement and the Display choice return under **Dates and more figures**. It starts closed below the first view, and the page remembers whether it is open for that browser session. See the [definitions](DASHBOARD.md#dates-and-more-figures).
 - Each notice opens the place to act on it. A low item opens a transfer with the item and destination filled in, a late job opens that job, and the recall notice opens the expired-prescription list.
 - An owner with a counter assignment also gets **New sale** and **Sales**. The demo owner has one at every branch.
 

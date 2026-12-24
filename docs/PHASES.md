@@ -138,6 +138,6 @@ Planned. Follow the [redesign decisions](design/DECISIONS.md) and record the wor
 | --- | --- | --- |
 | P9.1 Review the app and choose a direction (UX-01) | P8.5 | Every screen, dialog, printout, export and chart is listed. Before screenshots exist. The owner has picked one direction and approved the branch plan. |
 | P9.2 Build shared styles, components and charts (UX-01, UX-02) | P9.1 | Light and dark themes pass contrast checks. Charts show the same values as their tables and exports. |
-| P9.3 Bring back Dates and more figures (OV-01) | P9.2 | The [listed dashboard cases](DASHBOARD.md#dates-and-more-figures-planned) pass with no database change. |
+| P9.3 Bring back Dates and more figures (OV-01) | P9.2 | The [listed dashboard cases](DASHBOARD.md#dates-and-more-figures) pass with no database change. |
 | P9.4 Redesign every screen (UX-01, UX-02) | P9.2 | Each listed screen is checked for its roles in both themes at 320, 390, 768, 1024 and 1280 px. |
 | P9.5 Check and hand over | P9.3, P9.4 | Build, Phase 7, screen and account checks pass. Docs match the result, and before and after screenshots are ready. |
