@@ -1,3 +1,4 @@
+import { Art } from "./art";
 import { useEffect, useRef, useState } from "react";
 import { downloadFile, fileUrl, query, useData } from "./api";
 import { manilaTime } from "./clinical-appointments";
@@ -169,7 +170,7 @@ export function Patients(props: RouteProps) {
     exam={clinical && tab === "checkups"} startExpired={props.params.get("list") === "expired"} startTerm={props.params.get("find") ?? ""} />;
   const chart = props.params.get("new") === "1" && editable
     ? <ProfileForm props={props} base={base} clinical={signs} close={() => open({})} />
-    : !id ? <section className="panel empty-state"><h2>Choose a patient</h2>
+    : !id ? <section className="panel empty-state"><Art name="record" /><h2>Choose a patient</h2>
       <p className="muted">{tab === "checkups" ? "Pick who the exam is for from the list." : "Pick a name from the list, or search by name, phone, ID or birth date."}</p></section>
     : <>
       <RequestMessage error={record?.error} loading={!patient && !record} />
