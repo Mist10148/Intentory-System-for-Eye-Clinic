@@ -15,13 +15,13 @@ The SQL installs the full app schema and creates `optical_runtime` with login di
 
 Set `AUTH_MODE=supabase`, `SUPABASE_URL=https://<project-ref>.supabase.co`, and `SUPABASE_PUBLISHABLE_KEY` in the API environment. Use the project's publishable key from **Project Settings → API Keys**. Keep elevated API keys out of the browser. Only the API invitation handler needs a server secret. Fastify exchanges the email and password with Supabase Auth, validates the access token against the project's user endpoint, and looks up the active staff record.
 
-Create or invite an approved user under **Authentication → Users**. As a database operator, add an `ops.staff` row with `provider='supabase'` and the Auth user's UUID in `subject`. Set membership only for the branches and roles the user needs. For a preview, use a synthetic branch and a manager grant to test dashboard access. Sign-in requires an active staff mapping even if a user can create an account through Supabase Auth. The browser retains the short-lived access token for the current tab. Sign in again after it expires.
+Create or invite an approved user under **Authentication → Users**. As a database operator, add an `ops.staff` row with `provider='supabase'` and the Auth user's UUID in `subject`. Set membership only for the branches and roles the user needs. For a preview, use a synthetic branch and an owner account to test dashboard access. Sign-in requires an active staff mapping even if a user can create an account through Supabase Auth. The browser retains the short-lived access token for the current tab. Sign in again after it expires.
 
-On an existing bootstrap, apply migration `0016_supabase_staff_identity.sql` through the versioned migration runner before provisioning Supabase staff.
+On an existing bootstrap, run `npm run db:migrate` so every file in [db/migrations](../db/migrations) is applied before provisioning Supabase staff. The latest is `0028_imports.sql`.
 
 ## Registration, invitations and recovery
 
-Apply migration 0017 and repeat the access controls below before starting the updated API. Provision the first owner manually with a verified Supabase UUID and owner flag. Use a separate server-only SUPABASE_SECRET_KEY (sb_secret_…) for invitations. The API uses the publishable key for all other authentication requests. Never put the secret in a VITE variable.
+Apply all migrations and repeat the access controls below before starting the updated API. Provision the first owner manually with a verified Supabase UUID and owner flag. Use a separate server-only SUPABASE_SECRET_KEY (sb_secret_…) for invitations. The API uses the publishable key for all other authentication requests. Never put the secret in a VITE variable.
 
 Enable email signups and email confirmation. Set Site URL to the clinic web origin without a trailing slash. Configure SMTP for clinic recipients. Set a minimum password length of eight or more. Use the following link targets in the corresponding [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates). Keep the fragment after the # so the browser can remove credentials before the first API call.
 
@@ -50,6 +50,6 @@ For an existing Supabase installation, run `npm run db:migrate` using the admini
 
 ## Verification
 
-The current 17-migration bootstrap passed a fresh local PostgreSQL install with simulated Supabase API roles and runtime inserts for access requests and staff identities. The generated file matches the migration checksums and runtime grants.
+The current 28-migration bootstrap installed on an empty local PostgreSQL 16 database with stand-in Supabase API roles. The migration runner accepted all 28 checksums, the `anon` role could not read staff records, and a second run was refused. The automated checks also confirm that the generated file matches the migrations and runtime grants.
 
 The initial 15-migration bundle ran on clean PostgreSQL 17.12 with the three Supabase API roles and a non-superuser administrative role with role creation rights. The versioned runner verified the installed checksums. Catalog comparison against a separate migrated database matched relations, columns, constraints, indexes, routines and triggers. The check also exercised repeat-run refusal, direct role denial and RLS, API readiness and dashboard queries under the runtime role, clinical access denial and stock ledger immutability. Hosted Supabase SQL Editor execution and the hosted TLS connection remain to be verified.
