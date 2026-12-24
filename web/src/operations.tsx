@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, query, useData, write } from "./api";
 import { eligibleScope, enrolledDevice, readScope, saveIntent, saveScope, scopeKey, updateIntent,
   type CaptureScope, type CatalogItem, type Intent, type Mode, type Shift } from "./offline-store";
+import { OfflineDevices } from "./offline-devices";
 import { money, timestamp } from "./procurement";
 import { PageButtons } from "./reporting";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
@@ -207,6 +208,7 @@ export function SyncQueue(props: OperationView & { shiftId?: string }) {
     {props.shiftId && <p className="notice">Showing sales for shift {props.shiftId.slice(0, 8)}.{" "}
       <button type="button" className="link" onClick={() => props.navigate(counterRoute("/sync", props.branchId))}>Show branch queue</button></p>}
     <RequestMessage error={error || props.sync.error} />
+    {props.session.actor.owner && props.sync.connection === "online" && <OfflineDevices {...props} />}
     {!list.length && <p className="notice">No saved operations for this account and branch scope.</p>}
     {oldest && <p className="notice">This device · {unresolved.length} unresolved · Oldest saved {oldestMinutes} minutes ago</p>}
     <div className="cards">{list.map((item) => <article className="panel record-card" key={item.key}>

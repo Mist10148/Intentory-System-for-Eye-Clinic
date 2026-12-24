@@ -5,7 +5,7 @@ import { ProductIcon } from "./brand";
 import { findPatients, patientName, shortDate, type Patient, type PatientSummary } from "./clinical-patients";
 import { centavos, ChooseBranch, counterPath, counterRoute, manilaToday, PatientPicker, pesosInput, tenderNames,
   type HandoffChoice, type PatientChoice, type Tender } from "./counter-forms";
-import { eligibleScope, readScope, type CatalogItem, type Shift } from "./offline-store";
+import { eligibleScope, readScope, unsentUnits, type CatalogItem, type Shift } from "./offline-store";
 import { enqueue, operationsPath, Setup, useEnrollment, type OperationView } from "./operations";
 import { money, timestamp } from "./procurement";
 import { RequestMessage, useSave } from "./workspace";
@@ -14,6 +14,7 @@ type Product = CatalogItem & { elsewhere?: { branch: string; available: number }
 type Line = { product: Product; quantity: number; reserved?: boolean };
 type Discount = "none" | "senior" | "pwd" | "referral";
 type Terms = "full" | "half" | "custom" | "bill";
+const offlineBlock = "You are offline. A sale with a customer, made-to-order item, discount, company account, card or e-wallet has to wait for the connection. The cart stays here.";
 type CheckoutView = { checkoutEnabled: boolean; offlineEnabled: boolean; shift: Shift | null; products: Product[]; tax: TaxRate };
 type Totals = { subtotal: number; discount: number; tax: number; rate: TaxRate; total: number; readyTotal: number };
 type Settings = {
@@ -118,7 +119,10 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
   const patient = lastPatient?.id === person ? lastPatient : record?.data;
 
   const checkout = data?.data ?? lastCheckout;
-  const products: Product[] = (online ? checkout?.products : enrolled.scope?.products ?? checkout?.products) ?? [];
+  const unsent = unsentUnits(props.sync.entries, props.branchId);
+  // Stock this device already sold but has not posted is no longer available here.
+  const products: Product[] = ((online ? checkout?.products : enrolled.scope?.products ?? checkout?.products) ?? [])
+    .map((product: Product) => unsent.has(product.id) ? { ...product, onHand: product.onHand - unsent.get(product.id)! } : product);
   const shift = online && checkout ? checkout.shift : enrolled.scope?.shift ?? null;
   const rate = (online ? checkout?.tax : enrolled.scope?.tax) ?? noTax;
   const handoffId = props.handoffId ? handoff?.data?.valid ? props.handoffId : null : patient?.handoffId ?? null;
@@ -133,6 +137,8 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
   const isJob = lines.some((line) => line.reserved);
   const account = settings?.data?.accounts.find((row) => row.id === accountId);
   const connected = Boolean(online && settings?.data?.enabled && (person || isJob || account || discount !== "none" || tender !== "cash"));
+  // Offline, only a plain cash sale can be saved. Anything else would lose the customer, discount or payment details.
+  const needsConnection = !online && Boolean(person || isJob || account || discount !== "none" || tender !== "cash");
   const units = lines.reduce((sum, line) => sum + line.quantity, 0);
 
   const sums = lines.map((line) => ({ ...line, net: line.quantity * (line.product.unitPrice ?? 0) }));
@@ -199,6 +205,7 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
     if (running.current || frozen || !shift || !lines.length) return;
     setError("");
     if (props.sync.connection === "sign-in") { setError("Sign in again before taking payment."); return; }
+    if (needsConnection) { setError(offlineBlock); return; }
     if (tender === "cash" && received < due) { setError("Cash received must cover the amount due."); return; }
     if (connected) {
       if (!quote) return;
@@ -263,6 +270,7 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
   return <>
     <RequestMessage error={data?.error} loading={online && !data && !lastCheckout} />
     {!online && enrolled.scope && shift && <p className="notice">Using branch snapshot from {timestamp(enrolled.scope.capturedAt)}. Stock is checked when the sale syncs.</p>}
+    {needsConnection && lines.length > 0 && !done && <p className="notice error" role="alert">{offlineBlock}</p>}
     {props.sync.connection === "offline" && !shift && <p className="notice">Reconnect and prepare this device with an open cash shift before accepting cash.</p>}
     {checkout && !checkout.checkoutEnabled && <p className="notice">Cash checkout is awaiting clinic activation.</p>}
     {checkout?.checkoutEnabled && online && !shift && <section className="panel"><h2>Open a shift to start selling</h2>
