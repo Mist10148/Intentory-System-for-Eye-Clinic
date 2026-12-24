@@ -1,3 +1,4 @@
+import { Art } from "./art";
 import { Brand } from "./brand";
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, query, useData, write } from "./api";
@@ -22,7 +23,7 @@ function byDay(slots: Slot[]) {
 }
 
 export function Booking() {
-  useEffect(() => { document.title = "Book an eye appointment · Your Optical Co."; }, []);
+  useEffect(() => { document.title = "Book an eye appointment, Your Optical Co."; }, []);
   const [revision, setRevision] = useState(0);
   const [confirmed, setConfirmed] = useState<Confirmation>();
   const [slot, setSlot] = useState("");
@@ -34,10 +35,11 @@ export function Booking() {
   const branches = [...new Map(slots?.data?.map((item) => [item.branchId, item.branch]))];
   const open = slots?.data?.filter((item) => !branches.some(([id]) => id === branch) || item.branchId === branch) ?? [];
   const days = [...byDay(open)];
-  return <main className="login-wrap">
-    <Brand /><div className="login-heading"><h1>Book an eye appointment</h1></div>
-    {confirmed ? <section className="panel" role="status"><h2>Appointment confirmed</h2>
-      <p>{confirmed.branch}, {manilaTime.format(new Date(confirmed.startsAt))}</p><p>Booking reference {confirmed.id.slice(0, 8).toUpperCase()}. Call the clinic if you need to change or cancel.</p>
+  const chosen = open.find((item) => item.id === slot);
+  return <main className="login-wrap booking">
+    <Brand /><div className="login-heading"><Art name="visit" /><h1>Book an eye appointment</h1></div>
+    {confirmed ? <section className="panel booked" role="status"><h2>Appointment confirmed</h2>
+      <p><strong>{manilaTime.format(new Date(confirmed.startsAt))}</strong><br />{confirmed.branch}</p><p>Booking reference {confirmed.id.slice(0, 8).toUpperCase()}. Call the clinic if you need to change or cancel.</p>
     </section> : <section className="panel editor">
       <RequestMessage error={slots?.error} loading={!slots} />
       {slots?.data?.length === 0 && <p className="empty">No appointments are available right now. Please call the clinic.</p>}
@@ -72,15 +74,17 @@ export function Booking() {
         <div className="field-grid">
           {branches.length > 1 && <label className="full">Branch<select value={branches.some(([id]) => id === branch) ? branch : ""} onChange={(event) => { setBranch(event.target.value); setSlot(""); }}>
             <option value="">All branches</option>{branches.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>}
-          <label className="full">Appointment time<select value={slot} required onChange={(event) => setSlot(event.target.value)}>
-            <option value="">Choose a slot</option>{days.map(([day, times]) => <optgroup key={day} label={dayName.format(new Date(day + "T00:00:00Z"))}>{times.map((item) =>
-              <option key={item.id} value={item.id}>{slotTime.format(new Date(item.startsAt))}{branches.length > 1 ? ", " + item.branch : ""}</option>)}</optgroup>)}
-          </select><small>Times are in Philippine time.</small></label>
+          <fieldset className="full times"><legend>Appointment time</legend>
+            {days.map(([day, times], index) => <details key={day} open={index === 0 || undefined}><summary>{dayName.format(new Date(day + "T00:00:00Z"))}<small>{times.length === 1 ? "1 time" : times.length + " times"}</small></summary>
+              <div className="time-choices">{[...times].sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.branch.localeCompare(b.branch)).map((item) => <label key={item.id}><input type="radio" name="slot" value={item.id} required checked={slot === item.id} onChange={() => setSlot(item.id)} />
+                <span>{slotTime.format(new Date(item.startsAt))}{branches.length > 1 && !branches.some(([id]) => id === branch) && <small>{item.branch}</small>}</span></label>)}</div></details>)}
+            <small>Times are in Philippine time.</small></fieldset>
           <label>Name<input name="name" autoComplete="name" maxLength={120} required /></label>
           <label>Contact number<input name="phone" type="tel" autoComplete="tel" minLength={7} maxLength={32} required /></label>
         </div>
         <p className="muted">The clinic uses your name and number only to manage this appointment.</p>
         <RequestMessage error={error} />
+        {chosen && <p className="booking-choice">{manilaTime.format(new Date(chosen.startsAt))} at {chosen.branch}</p>}
         <div className="actions"><button disabled={busy}>Confirm appointment</button></div>
       </form>}
     </section>}

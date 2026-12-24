@@ -1,3 +1,4 @@
+import { Art } from "./art";
 import { AccountForm, mailAction } from "./accounts";
 import { Brand } from "./brand";
 import { Component, useEffect, useState, type ReactNode } from "react";
@@ -76,15 +77,15 @@ function Login({ onSignIn, message }: { onSignIn: (token: string) => Promise<voi
       setBusy(false);
     }
   }
-  return <main className="login-wrap">
-    <Brand />
+  return <main className="login-wrap sign-in">
+    <div className="sign-in-art"><Brand /><Art name="counter" /></div>
     <section className="panel">
       {options?.data?.mode !== "supabase" && <h2>Staff sign-in</h2>}
       {(error || message || demos?.error || options?.error) && <p role="alert" className="notice error">{error || message || demos?.error || options?.error}</p>}
       {!options && <p role="status">Checking sign-in availability…</p>}
       {options && (!options.data?.mode || demos?.error) && <button type="button" className="secondary"
         onClick={() => setAttempt((value) => value + 1)}>Retry connection</button>}
-      {options?.data?.mode === "demo" && <><p className="muted">Local demo accounts</p><div className="demo-grid">
+      {options?.data?.mode === "demo" && <><p className="muted">Demo accounts on this computer. Pick a role to look around.</p><div className="demo-grid">
         {demos?.data?.map((account) => <button key={account.id} disabled={busy} onClick={() => void signIn(account.id)}>{account.name}</button>)}
       </div></>}
       {options?.data?.mode === "cognito" && oidc && <button disabled={busy} onClick={() => void signIn()}>Continue to staff sign-in</button>}

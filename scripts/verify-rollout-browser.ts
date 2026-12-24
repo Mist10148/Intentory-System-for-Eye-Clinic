@@ -36,7 +36,11 @@ export async function verifyRolloutBrowser(browser: Browser, origin: string, db:
         VALUES ($1,now()+interval '2 days',1,$2) RETURNING id`, [branch, stock]);
       const page = await context.newPage();
       await page.goto(origin + "/booking");
-      await page.locator("select").selectOption(slot.id);
+      const time = page.locator(`input[name=slot][value="${slot.id}"]`);
+      await page.getByRole("heading", { name: "Book an eye appointment" }).waitFor();
+      const day = page.locator(".times details").filter({ has: time });
+      if (await day.getAttribute("open") === null) await day.locator("summary").click();
+      await time.check();
       await page.getByLabel("Name", { exact: true }).fill("Synthetic Rollout Booking");
       await page.getByLabel("Contact number").fill("0900000" + String(width).padStart(4, "0"));
       await page.getByRole("button", { name: "Confirm appointment" }).focus();
