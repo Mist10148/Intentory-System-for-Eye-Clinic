@@ -4,7 +4,7 @@ import { centavos, ChooseBranch, counterPath, counterRoute, manilaToday, payment
 import type { CounterSettings } from "./checkout";
 import { taxLabel } from "../../src/api/ops/tax";
 import { shortDate } from "./clinical-patients";
-import { Stack, tenderColor } from "./charts";
+import { OverUnder, Stack, tenderColor } from "./charts";
 import { clearCapturedShift, currentDevice, pendingShiftSales, readIntents, type Shift } from "./offline-store";
 import type { Sync } from "./operations";
 import { money, timestamp } from "./procurement";
@@ -214,7 +214,7 @@ export function CounterShifts(props: ViewProps & { sync: Sync; focusedShift?: st
   const movements = useData<PaymentRow[]>(props.branchId && online && selected ? path + "/" + selected + "/payments" : null, props.token, props.revision);
   const mine = result?.data?.find((row) => !row.closedAt);
   const place = props.session.branches.find((branch) => branch.id === props.branchId)?.name;
-  useEffect(() => { if (place) props.setSubtitle(mine ? `${place} · cashier ${mine.cashier} · opened ${timestamp(mine.openedAt)}` : `${place} · ${props.session.actor.name}`); },
+  useEffect(() => { if (place) props.setSubtitle(mine ? `${place}, opened ${timestamp(mine.openedAt)} by ${mine.cashier}` : `${place}, ${props.session.actor.name}`); },
     [place, mine?.id]);
   if (!props.branchId) return <ChooseBranch props={props} title="Which branch’s shift?" route="/shifts" counterOnly={!props.session.actor.owner} />;
   if (!online) return <p className="notice">Reconnect to close or reconcile a shift.</p>;
@@ -228,6 +228,8 @@ export function CounterShifts(props: ViewProps & { sync: Sync; focusedShift?: st
   const nonCash = finished?.summary?.tenders.filter((row) => ["card", "ewallet"].includes(row.tender)).reduce((sum, row) => sum + row.received, 0) ?? 0;
   const refunded = finished?.summary?.tenders.reduce((sum, row) => sum + Math.abs(row.refunded), 0) ?? 0;
   const variance = rows.filter((row) => Boolean(row.variance) && !row.reviewReason);
+  const widest = Math.max(1, ...rows.map((row) => Math.abs(row.variance ?? 0)));
+  const difference = (value?: number | null) => value ? `${money(Math.abs(value))} ${value < 0 ? "short" : "over"}` : "None";
   const operation = "/operations/" + props.branchId + "/shifts";
   async function closeShift(shift: string, count: number) {
     if (closing.current) return;
@@ -255,14 +257,14 @@ export function CounterShifts(props: ViewProps & { sync: Sync; focusedShift?: st
   }
   return <>
     <RequestMessage error={result?.error || mutation.error || closeError} loading={!result} />
-    {props.focusedShift && result?.data?.length === 0 && <p className="notice">No accessible closed shift matches this link.</p>}
+    {props.focusedShift && result?.data?.length === 0 && <p className="empty">This shift is not available to you, or it is still open.</p>}
     {cashier && !props.focusedShift && result?.data && <div className="shift-review">{finished ? <section className="panel"><h2>Shift closed</h2>
       <p>You counted {money(finished.count ?? 0)}.</p>
       <button onClick={() => setJustClosed("")}>Open a new shift</button></section>
       : <section className="panel editor"><h2>{open ? "Count the drawer" : "Open your shift"}</h2>
       <p className="muted">{open ? "Enter the cash you counted. The expected amount stays hidden until you submit, so the count is honest." : "Enter the cash already in the drawer. Sales are counted against this shift."}</p>
       {open && pending.length > 0 ? <div className="notice">
-        <p>This device · {pending.length} pending or under review for this shift · {money(pendingNet)} in cash sales</p>
+        <p>This device has {pending.length} pending or under review for this shift, {money(pendingNet)} in cash sales.</p>
         <button type="button" className="link" onClick={() => props.navigate(counterRoute("/sync", props.branchId, { shift: open.id }))}>Review shift queue</button>
       </div> :
         <form key={open?.id || "open"} onChange={() => props.setDirty(true)} onSubmit={(event) => {
@@ -292,36 +294,36 @@ export function CounterShifts(props: ViewProps & { sync: Sync; focusedShift?: st
         ? `Difference of ${money(Math.abs(finished.variance))} ${finished.variance < 0 ? "short" : "over"}. The owner will review it.` : "The count matches."}</p>
     </section>}
     </div>}
-    {manager && result?.data && <div className="counter-metrics"><div className="counter-metric">
-      <span>Unreviewed variances · Recent shifts</span><strong>{variance.length}</strong>
-    </div></div>}
-    {detail?.closedAt && <section className="panel counter-detail"><h2>{detail.cashier} · Closed {timestamp(detail.closedAt)}</h2>
+    {manager && result?.data && <p className={"notice" + (variance.length ? " warn" : " success")}>{variance.length
+      ? `${variance.length} recent ${variance.length === 1 ? "shift has" : "shifts have"} a cash difference to review.` : "No cash differences to review in recent shifts."}</p>}
+    {detail?.closedAt && <section className="panel counter-detail"><h2>{detail.cashier}, closed {timestamp(detail.closedAt)}</h2>
       <dl className="counter-totals">
         {detail.summary && <div><dt>Opening cash</dt><dd>{money(detail.summary.openingCash)}</dd></div>}
         <div><dt>Expected cash</dt><dd>{money(detail.expected ?? 0)}</dd></div>
         <div><dt>Counted cash</dt><dd>{money(detail.count ?? 0)}</dd></div>
-        <div><dt>Variance</dt><dd>{money(detail.variance ?? 0)}</dd></div>
+        <div><dt>Difference</dt><dd>{difference(detail.variance)}</dd></div>
         {detail.summary && <div><dt>Sales posted in shift</dt><dd>{detail.summary.saleCount}</dd></div>}
       </dl>
       {detail.summary && <ul>{detail.summary.tenders.map((tender) => <li key={tender.tender}>
-        {tenderNames[tender.tender]} · {money(tender.received)} received · {money(tender.refunded)} refunded
+        {tenderNames[tender.tender]}: {money(tender.received)} received{tender.refunded !== 0 && `, ${money(Math.abs(tender.refunded))} refunded`}
       </li>)}</ul>}
       <RequestMessage error={movements?.error} loading={!movements} />
       {movements?.data && <PaymentTable props={props} rows={movements.data} link />}
-      {detail.reviewReason && <p>Reviewed by {detail.reviewer} · {detail.reviewReason}</p>}
+      {detail.reviewReason && <p>Reviewed by {detail.reviewer}: {detail.reviewReason}</p>}
       {manager && Boolean(detail.variance) && !detail.reviewReason && <form onChange={() => props.setDirty(true)} onSubmit={(event) => {
         event.preventDefault();
-        void mutation.post(path + "/" + detail.id + "/review", { reason: new FormData(event.currentTarget).get("reason") }, "Variance reviewed.");
+        void mutation.post(path + "/" + detail.id + "/review", { reason: new FormData(event.currentTarget).get("reason") }, "Cash difference reviewed.");
       }}><label>Manager review note<textarea name="reason" required maxLength={240} /></label>
-        <div className="actions"><button disabled={mutation.busy}>Resolve variance</button></div>
+        <div className="actions"><button disabled={mutation.busy}>Save review</button></div>
       </form>}
     </section>}
     {rows.some((row) => row.closedAt) && <h2 className="section-title">Past shifts</h2>}
-    <div className="job-rows">{rows.filter((row) => Boolean(row.closedAt)).map((row) => <button className="counter-row" key={row.id}
+    <div className="job-rows shift-rows">{rows.filter((row) => Boolean(row.closedAt)).map((row) => <button className="counter-row" key={row.id}
       aria-current={selected === row.id ? "true" : undefined} onClick={() => setSelected(row.id)}>
       <span><strong>{row.cashier}</strong><small>{timestamp(row.closedAt!)}</small></span>
-      <span className={row.variance && !row.reviewReason ? "badge low" : "badge neutral"}>
-        {row.variance ? money(row.variance) + (row.reviewReason ? " · Reviewed" : " · Needs review") : "Balanced"}
+      {row.variance ? <OverUnder value={row.variance} max={widest} /> : <span />}
+      <span className={!row.variance ? "badge" : row.reviewReason ? "badge neutral" : "badge low"}>
+        {row.variance ? difference(row.variance) + (row.reviewReason ? ", reviewed" : ", needs review") : "Balanced"}
       </span></button>)}</div>
     {(page > 1 || rows.length === 50) && !props.focusedShift && <nav className="pager" aria-label="Pages"><button className="link" disabled={page === 1} onClick={() => setPage(page - 1)}>Newer shifts</button>
       <button className="link" disabled={rows.length < 50} onClick={() => setPage(page + 1)}>Older shifts</button></nav>}

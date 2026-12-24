@@ -37,10 +37,10 @@ export function Booking() {
   return <main className="login-wrap">
     <Brand /><div className="login-heading"><h1>Book an eye appointment</h1></div>
     {confirmed ? <section className="panel" role="status"><h2>Appointment confirmed</h2>
-      <p>{confirmed.branch} · {manilaTime.format(new Date(confirmed.startsAt))}</p><p>Booking reference {confirmed.id.slice(0, 8).toUpperCase()}. Call the clinic if you need to change or cancel.</p>
+      <p>{confirmed.branch}, {manilaTime.format(new Date(confirmed.startsAt))}</p><p>Booking reference {confirmed.id.slice(0, 8).toUpperCase()}. Call the clinic if you need to change or cancel.</p>
     </section> : <section className="panel editor">
       <RequestMessage error={slots?.error} loading={!slots} />
-      {slots?.data?.length === 0 && <p className="notice">No appointments are available right now.</p>}
+      {slots?.data?.length === 0 && <p className="empty">No appointments are available right now. Please call the clinic.</p>}
       {Boolean(slots?.data?.length) && <form onSubmit={async (event) => {
         event.preventDefault();
         if (submitting.current) return;
@@ -74,7 +74,7 @@ export function Booking() {
             <option value="">All branches</option>{branches.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>}
           <label className="full">Appointment time<select value={slot} required onChange={(event) => setSlot(event.target.value)}>
             <option value="">Choose a slot</option>{days.map(([day, times]) => <optgroup key={day} label={dayName.format(new Date(day + "T00:00:00Z"))}>{times.map((item) =>
-              <option key={item.id} value={item.id}>{slotTime.format(new Date(item.startsAt))}{branches.length > 1 ? " · " + item.branch : ""}</option>)}</optgroup>)}
+              <option key={item.id} value={item.id}>{slotTime.format(new Date(item.startsAt))}{branches.length > 1 ? ", " + item.branch : ""}</option>)}</optgroup>)}
           </select><small>Times are in Philippine time.</small></label>
           <label>Name<input name="name" autoComplete="name" maxLength={120} required /></label>
           <label>Contact number<input name="phone" type="tel" autoComplete="tel" minLength={7} maxLength={32} required /></label>
@@ -92,7 +92,7 @@ function Bookings({ props, base, slot }: { props: ViewProps; base: string; slot:
   const [cancelling, setCancelling] = useState("");
   const past = new Date(slot.startsAt) < new Date();
   return <><ul className="booking-list">{slot.bookings.map((booking) => <li key={booking.id}>
-    <div><strong>{booking.name}</strong> · {booking.phone}{booking.cancelled && <span className="muted"> · Cancelled: {booking.cancelled}</span>}</div>
+    <div><strong>{booking.name}</strong>, {booking.phone}{booking.cancelled && <span className="muted">. Cancelled: {booking.cancelled}</span>}</div>
     {!booking.cancelled && <div className="actions">
       <button className="link" onClick={() => props.navigate("/patients?" + query({ branch: props.branchId, find: booking.phone }))}>Find patient</button>
       {!past && <button className="link" onClick={() => setCancelling(cancelling === booking.id ? "" : booking.id)}>Cancel booking</button>}</div>}
@@ -141,11 +141,11 @@ export function Appointments(props: ViewProps) {
       </form>
     </section>}
     <RequestMessage error={slots?.error} loading={!slots} />
-    {slots?.data && days.length === 0 && <p className="notice">{earlier ? "No appointments in the past 30 days." : "No appointment times are open in this branch."}</p>}
+    {slots?.data && days.length === 0 && <p className="empty">{earlier ? "No appointments in the past 30 days." : "No appointment times are open in this branch. Open some with the form."}</p>}
     {days.map(([day, times]) => <section className="panel item-detail" key={day}><h2>{dayName.format(new Date(day + "T00:00:00Z"))}</h2>
       {times.map((slot) => <div className="slot-row" key={slot.id}>
         <strong className="mono">{slotTime.format(new Date(slot.startsAt))}</strong>
-        <div><span className="muted">{slot.closed ? "Closed to new bookings" : slot.remaining === 0 ? "Full" : `${slot.remaining} of ${slot.capacity} open`}</span>
+        <div><span className="slot-places" aria-hidden="true">{Array.from({ length: slot.capacity }, (_, place) => <i key={place} data-taken={place < slot.capacity - slot.remaining || undefined} />)}</span><span className="muted">{slot.closed ? "Closed to new bookings" : slot.remaining === 0 ? "Full" : `${slot.remaining} of ${slot.capacity} open`}</span>
           {slot.bookings.length > 0 && <Bookings props={props} base={base} slot={slot} />}</div>
         {active && !earlier && <button className="link" disabled={mutation.busy} onClick={() => void mutation.save(`${base}/slots/${slot.id}`, "PUT", { closed: !slot.closed },
           slot.closed ? "Time open for booking." : "Time closed. Existing bookings are kept.")}>{slot.closed ? "Open again" : "Close"}</button>}

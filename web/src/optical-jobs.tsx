@@ -1,3 +1,4 @@
+import { branchColor } from "./charts";
 import { useEffect, useState } from "react";
 import { api, useData, write } from "./api";
 import { counterPath, counterRoute, JobFields, jobFrom, PatientPicker, paymentFrom, TenderFields,
@@ -34,7 +35,7 @@ function CreateJob({ props, handoffId }: { props: ViewProps; handoffId: string }
   return <section className="panel editor">
     <h2>New standalone job</h2>
     {handoffId ? <><RequestMessage loading={!handoff} error={handoff?.error} />
-      {handoff?.data && <p>{handoff.data.patientName} · {handoff.data.patientNumber} · Rx v{handoff.data.version}</p>}</> :
+      {handoff?.data && <p>{handoff.data.patientName}, {handoff.data.patientNumber}, prescription version {handoff.data.version}</p>}</> :
       <PatientPicker props={props} label="Patient" selected={selected} onSelect={(patient) => { setSelected(patient); props.setDirty(true); }} />}
     <form onChange={() => props.setDirty(true)} onSubmit={(event) => {
       event.preventDefault();
@@ -50,7 +51,7 @@ function CreateJob({ props, handoffId }: { props: ViewProps; handoffId: string }
         <div className="document-lines">{stock?.data?.filter((item) =>
           quantities[item.id] > 0 || (item.name + " " + item.sku).toLowerCase().includes(search.trim().toLowerCase()))
           .slice(0, 60).map((item) => <label key={item.id} className="document-line">
-            {item.name} · {item.sku} · {item.available} available
+            {item.name}<small>{item.sku}, {item.available} available</small>
             <input type="number" min="0" max={item.available} value={quantities[item.id] ?? 0}
               onChange={(event) => setQuantities({ ...quantities, [item.id]: Number(event.target.value) })} />
           </label>)}</div>
@@ -84,9 +85,13 @@ function JobDetail({ props, id, canWork, canReview, canCounter }: { props: ViewP
   const collectPayment = action === "collected" && (job.amounts?.balance ?? 0) > 0 && !job.amounts?.accountKind;
   const needsReason = ["move_back", "remake", "warranty", "cancelled"].includes(action);
   return <section className="panel counter-detail">
-    <div className="record-header"><div><h2>{job.reference}{job.patientName ? " · " + job.patientName : ""}</h2>
-      <p>{labels[job.status]} · Promised {shortDate(job.promisedOn)}{job.overdue && " · Late"}</p></div>
-      <span className={job.overdue ? "badge low" : "badge"}>{job.age} days open</span></div>
+    <div className="record-header"><div><h2>{job.reference}{job.patientName ? ", " + job.patientName : ""}</h2>
+      <p>Promised {shortDate(job.promisedOn)}{job.overdue && ", late"}</p></div>
+      <span className={job.overdue ? "badge low" : job.status === "cancelled" ? "badge neutral" : "badge"}>{active ? job.age === 1 ? "1 day open" : job.age + " days open" : labels[job.status]}</span></div>
+    {job.status !== "cancelled" && <ol className="steps job-steps">{["Ordered", "At the lab", "Ready", "Collected"].map((stage, index) => {
+      const at = ["reserved", "at_lab", "ready", "collected"].indexOf(job.status);
+      return <li key={stage} data-done={index <= at || undefined} aria-current={index === at ? "step" : undefined}><b>{stage}</b></li>;
+    })}</ol>}
     <dl className="profile-values">
       <div><dt>Lab</dt><dd>{job.lab}</dd></div>
       {job.supplier && <div><dt>Supplier</dt><dd>{job.supplier}</dd></div>}
@@ -95,7 +100,7 @@ function JobDetail({ props, id, canWork, canReview, canCounter }: { props: ViewP
       <div><dt>Remakes</dt><dd>{job.events.filter((event) => event.kind === "remake").length}</dd></div>
       <div><dt>Warranty claims</dt><dd>{job.events.filter((event) => event.kind === "warranty").length}</dd></div>
       {job.amounts && <div><dt>{job.amounts.balance < 0 ? "Credit to reconcile" : "Balance due"}</dt>
-        <dd>{money(Math.abs(job.amounts.balance))}{job.amounts.accountKind ? " · Bill to account" : ""}</dd></div>}
+        <dd>{money(Math.abs(job.amounts.balance))}{job.amounts.accountKind ? ", billed to account" : ""}</dd></div>}
     </dl>
     {job.saleId && (canCounter || props.session.actor.owner) &&
       <button className="link" onClick={() => props.navigate(counterRoute("/sales", props.branchId, { sale: job.saleId! }))}>Open linked sale</button>}
@@ -106,12 +111,12 @@ function JobDetail({ props, id, canWork, canReview, canCounter }: { props: ViewP
           <tbody>{["OD", "OS"].map((eye) => <tr key={eye}><th scope="row">{eye}</th>
             {["Sphere", "Cylinder", "Axis", "Add", "Prism", "Pd", "Segment"].map((field) => <td key={field}>{(field === "Cylinder" ? cylinderText(job.rx ?? {}, eye) : job.rx?.["new" + eye + field]) || "—"}</td>)}
           </tr>)}</tbody></table>
-      </div>{job.rx.newTotalPd && <p>Total PD · {job.rx.newTotalPd} mm</p>}
-      {job.rx.newLens && <p>Lens · {job.rx.newLens}</p>}{job.instructions && <p>{job.instructions}</p>}
+      </div>{job.rx.newTotalPd && <p>Total PD: {job.rx.newTotalPd} mm</p>}
+      {job.rx.newLens && <p>Lens: {job.rx.newLens}</p>}{job.instructions && <p>{job.instructions}</p>}
     </details>}
     {job.instructions && !job.rx && <p>{job.instructions}</p>}
     <h3>Components</h3>
-    <ul>{job.components.map((item) => <li key={item.sku}>{item.sku} · {item.name} × {item.quantity} · {item.issueId ? "Issued" : item.releasedAt ? "Released" : "Reserved"}</li>)}</ul>
+    <ul>{job.components.map((item) => <li key={item.sku}>{item.quantity} × {item.name} <small>{item.sku}, {item.issueId ? "issued" : item.releasedAt ? "released" : "reserved"}</small></li>)}</ul>
     {choices.length > 0 && <form onChange={() => props.setDirty(true)} onSubmit={(event) => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
@@ -135,7 +140,7 @@ function JobDetail({ props, id, canWork, canReview, canCounter }: { props: ViewP
     </form>}
     <h3>History</h3>
     <ol className="event-list">{job.events.map((event) => <li key={event.id}>
-      <strong>{labels[event.kind]}</strong> · {event.actor} · {timestamp(event.createdAt)}
+      <strong>{labels[event.kind]}</strong><p className="muted">{timestamp(event.createdAt)}, {event.actor}</p>
       {event.reason && <p>{event.reason}</p>}
     </li>)}</ol>
   </section>;
@@ -164,15 +169,16 @@ function JobTicket({ props, job, works, reviews }: { props: ViewProps; job: Row;
       `${job.reference} ${step!.done}.`);
   }
   return <article className="job-ticket">
-    <button className="stub" onClick={() => open()} aria-label={"Open " + job.reference}>Job<strong>{job.reference.replace(/^J-/, "")}</strong></button>
+    <button className="stub" onClick={() => open()} aria-label={"Open " + job.reference}><span>Job</span><strong>{job.reference.replace(/^J-/, "")}</strong></button>
     <div><b>{job.patientName || "Name not shared with this branch"}</b>{job.items && <span>{job.items}</span>}
-      <small>{props.session.branches.find((row) => row.id === branch)?.name} · promised {promised.format(new Date(job.promisedOn + "T00:00:00Z"))}
-        {job.balance != null && <> · balance <strong>{money(Math.max(0, job.balance))}</strong></>}{job.accountKind && (job.balance ?? 0) > 0 && " billed to account"}</small>
+      <small><i className="dot" style={{ background: branchColor(props.session.branches, branch) }} />{props.session.branches.find((row) => row.id === branch)?.name}</small>
+      <small>Promised {promised.format(new Date(job.promisedOn + "T00:00:00Z"))}</small>
+      {job.balance != null && <small>{job.balance > 0 ? <>Balance <strong>{money(job.balance)}</strong>{job.accountKind && ", billed to account"}</> : "Fully paid"}</small>}
       {job.daysAtLab !== null && job.daysAtLab >= 5 ? <span className="badge down">{job.daysAtLab} days at lab</span> : job.overdue && <span className="badge down">Past the promised date</span>}
       {["collected", "cancelled"].includes(job.status) && <span className={job.status === "collected" ? "badge" : "badge neutral"}>{labels[job.status]}</span>}
       <RequestMessage error={mutation.error} />
       {step ? <button className={step.action === "collected" ? "" : "secondary"} disabled={mutation.busy} onClick={() => void advance()}>
-        {collects ? `Collect ${money(owed)} and hand over` : step.label}</button>
+        {collects ? "Collect and hand over" : step.label}</button>
         : <button className="secondary" onClick={() => open()}>View job</button>}
       {reviews && ["ready", "at_lab"].includes(job.status) && <button className="link" onClick={() => open("move_back")}>Move back</button>}
     </div>
@@ -212,18 +218,18 @@ export function OpticalJobs(props: ViewProps & { params: URLSearchParams }) {
   const data = loaded?.scope === scope ? loaded : undefined;
   const jobs = data?.data ?? [];
   const open = jobs.filter((job) => !["collected", "cancelled"].includes(job.status)).length;
-  useEffect(() => { if (data?.data) props.setSubtitle(`${open} open · oldest in each column first`); }, [data, open]);
+  useEffect(() => { if (data?.data) props.setSubtitle(`${open} open, oldest in each column first`); }, [data, open]);
   useEffect(() => { if (past || create) props.setSubtitle(past ? "Collected and cancelled jobs, newest first" : "Reserve stock without a sale"); }, [past, create]);
   const back = (label: string) => <div className="toolbar"><button className="secondary" onClick={() => props.navigate(counterRoute("/jobs", props.branchId))}>{label}</button></div>;
   if (create) return <>{back("Back to job orders")}<CreateJob props={props} handoffId={props.params.get("handoff") ?? ""} /></>;
   if (id) return <>{back("Back to job orders")}<JobDetail key={id} props={props} id={id} canWork={works} canReview={works || owner} canCounter={works} /></>;
   const row = (job: Row) => <button key={job.id} className="counter-row" onClick={() => props.navigate(counterRoute("/jobs", job.branchId ?? props.branchId, { job: job.id }))}>
-    <span><strong>{job.reference}{job.patientName && " · " + job.patientName}</strong>{job.items && <small>{job.items}</small>}
-      <small>{job.lab} · promised {shortDate(job.promisedOn)}{job.balance ? " · balance " + money(job.balance) : ""}</small></span>
-    <span className={job.overdue ? "badge down" : job.status === "collected" ? "badge" : "badge neutral"}>{job.overdue ? "Late · " : ""}{labels[job.status]}</span></button>;
+    <span><strong>{job.reference}{job.patientName && ", " + job.patientName}</strong>{job.items && <small>{job.items}</small>}
+      <small>{job.lab}, promised {shortDate(job.promisedOn)}{job.balance ? ", balance " + money(job.balance) : ""}</small></span>
+    <span className={job.overdue ? "badge down" : job.status === "collected" ? "badge" : "badge neutral"}>{labels[job.status]}{job.overdue ? ", late" : ""}</span></button>;
   if (past) return <>{back("Back to job orders")}
     <RequestMessage error={history?.error} loading={!history} />
-    {history?.data?.total === 0 && <p className="notice">No job has been collected or cancelled at this branch yet.</p>}
+    {history?.data?.total === 0 && <p className="empty">No job has been collected or cancelled at this branch yet.</p>}
     <div className="job-rows">{history?.data?.rows.map(row)}</div>
     {history?.data && <Pager page={page} total={history.data.total} navigate={props.navigate}
       href={(next) => counterRoute("/jobs", props.branchId, { view: "history", page: String(next) })} />}</>;
@@ -255,10 +261,12 @@ export function OpticalJobs(props: ViewProps & { params: URLSearchParams }) {
       <button className="link" onClick={() => { setFound(undefined); setSearch(""); }}>Clear search</button></div>
       {found.rows.length ? <div className="job-rows">{found.rows.map(row)}</div> : <p className="muted">No job matches. Check the number or try the patient’s last name.</p>}
       {found.rows.length >= 100 && <p className="muted">Showing the first 100 at each branch. Add more of the name to narrow it down.</p>}</section>}
+    {data?.data && !found && <nav className="job-jump" aria-label="Jump to a stage">{columns.map(([status, title]) => <button key={status} type="button" className="secondary"
+      onClick={() => document.getElementById("stage-" + status)?.scrollIntoView({ block: "start" })}>{title}<b>{jobs.filter((job) => job.status === status).length}</b></button>)}</nav>}
     {data?.data && !found && <div className="job-board">{[...columns, ...(jobs.some((job) => job.status === "cancelled") ? [["cancelled", "Cancelled today"] as const] : [])].map(([status, title]) => {
       const group = jobs.filter((job) => job.status === status).sort((a, b) => (b.daysAtLab ?? b.age) - (a.daysAtLab ?? a.age));
       const shown = expanded.includes(status) ? group : group.slice(0, firstCards);
-      return <section key={status} aria-label={title}><h2>{title}<span>{group.length}</span></h2>
+      return <section key={status} id={"stage-" + status} aria-label={title}><h2>{title}<span>{group.length}</span></h2>
         {shown.map((job) => <JobTicket key={job.id} props={props} job={job} works={worksAt(job.branchId!)} reviews={owner || worksAt(job.branchId!)} />)}
         {group.length > shown.length && <button className="secondary" onClick={() => setExpanded([...expanded, status])}>Show {group.length - shown.length} more</button>}
         {!group.length && <p className="muted">Nothing here.</p>}</section>;
