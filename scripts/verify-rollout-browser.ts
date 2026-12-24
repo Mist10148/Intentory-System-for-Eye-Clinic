@@ -32,7 +32,7 @@ export async function verifyRolloutBrowser(browser: Browser, origin: string, db:
       await page.goto(origin + "/booking");
       await page.locator("select").selectOption(slot.id);
       await page.getByLabel("Name", { exact: true }).fill("Synthetic Rollout Booking");
-      await page.getByLabel("Contact number").fill("09000000000");
+      await page.getByLabel("Contact number").fill("0900000" + String(width).padStart(4, "0"));
       await page.getByRole("button", { name: "Confirm appointment" }).focus();
       await page.keyboard.press("Enter");
       await page.getByRole("heading", { name: "Appointment confirmed" }).waitFor();
@@ -56,6 +56,11 @@ export async function verifyRolloutBrowser(browser: Browser, origin: string, db:
       await page.getByLabel("Visit type").selectOption("New exam");
       await page.getByLabel("Chief complaint").fill("Synthetic rollout " + width);
       await reflows(page);
+      // A closed tab keeps the entry. It comes back when the exam is opened again.
+      await page.getByText(/^Entry kept at/).waitFor();
+      await page.reload();
+      await page.getByText(/^Your unsaved entry from/).waitFor();
+      assert.equal(await page.locator("#exam-newODSphere").inputValue(), "-1.25");
       await page.getByRole("button", { name: "Save exam", exact: true }).click();
       await page.getByRole("button", { name: "Sign and issue prescription", exact: true }).waitFor();
       const visit = new URL(page.url()).searchParams.get("visit");
