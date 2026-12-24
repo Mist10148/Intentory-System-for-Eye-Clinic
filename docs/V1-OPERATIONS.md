@@ -1,6 +1,12 @@
 # Additional V1 operations
 
-The [Phase 5 walkthrough](PHASE-5.md) covers V1-05 monthly targets and versioned commission reconciliation and V1-06 synthetic owner delivery. Live commission and outbound delivery remain gated by clinic policy.
+All nine V1 additions are built and tested with synthetic data. The [Phase 5 walkthrough](PHASE-5.md) covers V1-05 targets and commissions and V1-06 owner alerts. [What works offline](OFFLINE-BEHAVIOR.md) covers V1-01.
+
+Still to do before live use:
+
+- **Commissions (V1-05):** the clinic approves the rules, then sets `PHASE5_COMMISSION_ENABLED`.
+- **Owner alerts (V1-06):** alerts show in the app. Email starts once `SMTP_URL` and `MAIL_FROM` are set and an owner turns it on. Delivery through a real provider has not been tried.
+- **Booking (V1-09):** the host adds a rate limit to the public page.
 
 Source: Additional Features.pdf, pages 3–4. The nine additions required in V1 are V1-01–09. V1-10 records the PDF's conditional future project. See [implementation phases](PHASES.md) and [PDF coverage](ADDITIONAL-FEATURES.md).
 
