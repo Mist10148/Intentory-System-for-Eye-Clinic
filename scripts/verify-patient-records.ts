@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import type pg from "pg";
 
-type Method = "GET" | "POST" | "PUT";
-type Setup = { pool: pg.Pool; base: string; branches: { city: string; pavia: string };
+type Method = "GET" | "POST" | "PUT" | "DELETE";
+export type PatientSetup = { pool: pg.Pool; base: string; branches: { city: string; pavia: string };
   tokens: Record<"owner" | "clinician" | "cashier" | "remote", string>;
   send: (method: Method, path: string, token?: string, payload?: object) => PromiseLike<{ statusCode: number; body: string; headers: object; rawPayload: Buffer; json: () => any }> };
 
 // Duplicate warnings, merges, guardians, consent, photos and the per-patient export, all on made-up people.
-export async function verifyPatientRecords({ pool, base, branches, tokens, send }: Setup) {
+export async function verifyPatientRecords({ pool, base, branches, tokens, send }: PatientSetup) {
   const { owner, clinician, cashier, remote } = tokens;
   async function call(method: Method, path: string, token: string, payload?: object, status = 200) {
     const result = await send(method, path, token, payload);
@@ -72,7 +72,7 @@ export async function verifyPatientRecords({ pool, base, branches, tokens, send 
   const { rows: links } = await pool.query(`SELECT c.conrelid::regclass::text||'.'||a.attname AS link FROM pg_constraint c
     JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=ANY(c.conkey) WHERE c.contype='f' AND c.confrelid='ops.patients'::regclass ORDER BY 1`);
   assert.deepEqual(links.map((row) => row.link), ["clinical_documents.patient_id", "counter_sales.patient_id", "counter_sales.referral_patient_id",
-    "dispensing_handoffs.patient_id", "encounters.patient_id", "optical_jobs.patient_id", "patient_audit.patient_id", "patient_consents.patient_id",
+    "dispensing_handoffs.patient_id", "encounters.patient_id", "exam_drafts.patient_id", "optical_jobs.patient_id", "patient_audit.patient_id", "patient_consents.patient_id",
     "patient_grants.patient_id", "patient_relationships.patient_id", "patient_relationships.related_id", "patients.merged_into",
     "prescriptions.patient_id", "recalls.patient_id"].map((name) => "ops." + name));
 

@@ -10,6 +10,7 @@ import { Purchasing } from "./purchasing";
 import { Transfers } from "./transfers";
 import { ClinicalAdmin, Handoffs, Patients } from "./clinical";
 import { Appointments } from "./clinical-appointments";
+import { Recalls } from "./clinical-recalls";
 import { Checkout } from "./checkout";
 import { PriceSettings, StockCounts, SyncQueue } from "./operations";
 import { useOfflineSync } from "./offline-sync";
@@ -194,7 +195,7 @@ export function Workspace({ token, seedSession, signOut }: {
     "/analytics": "Analytics", "/performance": "Targets and commissions", "/owner-alerts": "Owner alerts", "/activity": "Activity log",
     "/branches": "Branches", "/inventory": "Inventory", "/ledger": "Stock ledger",
     "/purchasing": "Purchasing", "/transfers": "Stock transfers",
-    "/patients": "Patient records", "/handoffs": "Prescription handoffs", "/appointments": "Appointments", "/clinical-admin": "Clinical settings",
+    "/patients": "Patient records", "/handoffs": "Prescription handoffs", "/appointments": "Appointments", "/reminders": "Exam reminders", "/clinical-admin": "Clinical settings",
     "/checkout": "New sale", "/stock-counts": "Physical stock counts", "/sync": "Sync queue", "/prices": "Checkout prices",
     "/jobs": "Job orders", "/sales": "Sales and balances", "/shifts": "Close shift", "/counter-settings": "Counter setup",
   };
@@ -207,6 +208,7 @@ export function Workspace({ token, seedSession, signOut }: {
     [true,"/branches","Branches"], [canReadStock,"/inventory","Inventory"], [canReadStock,"/purchasing","Purchasing"],
     [canReadStock,"/transfers","Transfers"], [canReadStock,"/ledger","Stock ledger"], [canFindPatients,"/patients","Patients"],
     [owner || hasRole(["optometrist"]),"/eye-exams","Eye exams"], [canHandOff,"/handoffs","Prescription handoffs"], [canSchedule,"/appointments","Appointments"],
+    [hasRole(["optometrist"]),"/reminders","Exam reminders"],
     [owner,"/clinical-admin","Clinical settings"], [canCheckout,"/checkout","Sales"],
     [canUseJobs,"/jobs","Job orders"], [canReviewSales,"/sales","Sales and balances"],
     [canReviewSales,"/shifts","Close shift"], [owner,"/counter-settings","Counter setup"],
@@ -288,6 +290,7 @@ export function Workspace({ token, seedSession, signOut }: {
           : section === "/ledger" && canReadStock ? <Ledger key={route.href} {...props} params={route.searchParams} />
           : section === "/patients" && canFindPatients ? <Patients {...props} params={route.searchParams} />
           : section === "/handoffs" && canHandOff ? <Handoffs key={route.href} {...props} params={route.searchParams} />
+          : section === "/reminders" && hasRole(["optometrist"]) ? <Recalls key={route.href} {...props} />
           : section === "/appointments" && canSchedule ? <Appointments key={route.href} {...props} />
           : section === "/clinical-admin" && owner ? <ClinicalAdmin key={route.href} {...props} />
           : section === "/checkout" && canCheckout ? <Checkout key={route.href} {...props} sync={sync} handoffId={route.searchParams.get("handoff") ?? undefined}

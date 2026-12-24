@@ -1,12 +1,25 @@
 import { Brand } from "./brand";
 import { useEffect, useRef, useState } from "react";
-import { api, ApiError, useData, write } from "./api";
+import { api, ApiError, query, useData, write } from "./api";
+import { ChooseBranch } from "./counter-forms";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 
-type Slot = { id: string; branch: string; startsAt: string; remaining: number; capacity: number;
-  bookings: { id: string; name: string; phone: string }[] };
+type Slot = { id: string; branchId: string; branch: string; startsAt: string; remaining: number; capacity: number;
+  closed: boolean;
+  bookings: { id: string; name: string; phone: string; cancelled: string | null }[] };
 type Confirmation = { id: string; branch: string; startsAt: string };
 export const manilaTime = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" });
+const manilaDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" });
+const slotTime = new Intl.DateTimeFormat("en-PH", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" });
+const dayName = new Intl.DateTimeFormat("en-PH", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+function byDay(slots: Slot[]) {
+  const days = new Map<string, Slot[]>();
+  for (const slot of slots) {
+    const day = manilaDay.format(new Date(slot.startsAt));
+    days.set(day, [...(days.get(day) ?? []), slot]);
+  }
+  return days;
+}
 
 export function Booking() {
   useEffect(() => { document.title = "Book an eye appointment · Your Optical Co."; }, []);
@@ -17,10 +30,14 @@ export function Booking() {
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const slots = useData<Slot[]>("/public/appointments/slots", "", revision);
+  const [branch, setBranch] = useState(new URLSearchParams(window.location.search).get("branch") ?? "");
+  const branches = [...new Map(slots?.data?.map((item) => [item.branchId, item.branch]))];
+  const open = slots?.data?.filter((item) => !branches.some(([id]) => id === branch) || item.branchId === branch) ?? [];
+  const days = [...byDay(open)];
   return <main className="login-wrap">
     <Brand /><div className="login-heading"><h1>Book an eye appointment</h1></div>
     {confirmed ? <section className="panel" role="status"><h2>Appointment confirmed</h2>
-      <p>{confirmed.branch} · {manilaTime.format(new Date(confirmed.startsAt))}</p><p>Booking reference {confirmed.id}</p>
+      <p>{confirmed.branch} · {manilaTime.format(new Date(confirmed.startsAt))}</p><p>Booking reference {confirmed.id.slice(0, 8).toUpperCase()}. Call the clinic if you need to change or cancel.</p>
     </section> : <section className="panel editor">
       <RequestMessage error={slots?.error} loading={!slots} />
       {slots?.data?.length === 0 && <p className="notice">No appointments are available right now.</p>}
@@ -53,14 +70,16 @@ export function Booking() {
         }
       }}>
         <div className="field-grid">
+          {branches.length > 1 && <label className="full">Branch<select value={branches.some(([id]) => id === branch) ? branch : ""} onChange={(event) => { setBranch(event.target.value); setSlot(""); }}>
+            <option value="">All branches</option>{branches.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>}
           <label className="full">Appointment time<select value={slot} required onChange={(event) => setSlot(event.target.value)}>
-            <option value="">Choose a slot</option>{slots?.data?.map((item) =>
-              <option key={item.id} value={item.id}>{item.branch} · {manilaTime.format(new Date(item.startsAt))}</option>)}
-          </select><small>Times are shown in Asia/Manila.</small></label>
+            <option value="">Choose a slot</option>{days.map(([day, times]) => <optgroup key={day} label={dayName.format(new Date(day + "T00:00:00Z"))}>{times.map((item) =>
+              <option key={item.id} value={item.id}>{slotTime.format(new Date(item.startsAt))}{branches.length > 1 ? " · " + item.branch : ""}</option>)}</optgroup>)}
+          </select><small>Times are in Philippine time.</small></label>
           <label>Name<input name="name" autoComplete="name" maxLength={120} required /></label>
           <label>Contact number<input name="phone" type="tel" autoComplete="tel" minLength={7} maxLength={32} required /></label>
         </div>
-        <p className="muted">The clinic uses these details to manage this appointment.</p>
+        <p className="muted">The clinic uses your name and number only to manage this appointment.</p>
         <RequestMessage error={error} />
         <div className="actions"><button disabled={busy}>Confirm appointment</button></div>
       </form>}
@@ -68,40 +87,68 @@ export function Booking() {
   </main>;
 }
 
+function Bookings({ props, base, slot }: { props: ViewProps; base: string; slot: Slot }) {
+  const mutation = useSave(props);
+  const [cancelling, setCancelling] = useState("");
+  const past = new Date(slot.startsAt) < new Date();
+  return <><ul className="booking-list">{slot.bookings.map((booking) => <li key={booking.id}>
+    <div><strong>{booking.name}</strong> · {booking.phone}{booking.cancelled && <span className="muted"> · Cancelled: {booking.cancelled}</span>}</div>
+    {!booking.cancelled && <div className="actions">
+      <button className="link" onClick={() => props.navigate("/patients?" + query({ branch: props.branchId, find: booking.phone }))}>Find patient</button>
+      {!past && <button className="link" onClick={() => setCancelling(cancelling === booking.id ? "" : booking.id)}>Cancel booking</button>}</div>}
+    {cancelling === booking.id && <form className="toolbar" onSubmit={(event) => {
+      event.preventDefault();
+      void mutation.save(`${base}/${booking.id}/cancel`, "POST", { reason: new FormData(event.currentTarget).get("reason") }, "Booking cancelled. The place is open again.");
+    }}><label>Reason for cancelling<input name="reason" maxLength={240} required /></label><button disabled={mutation.busy}>Cancel {booking.name}&apos;s booking</button></form>}
+  </li>)}</ul><RequestMessage error={mutation.error} /></>;
+}
+
 export function Appointments(props: ViewProps) {
   const base = `/clinical/${props.branchId}/appointments`;
   const slots = useData<Slot[]>(props.branchId ? base : null, props.token, props.revision);
   const mutation = useSave(props);
-  if (!props.branchId) return <p className="notice">Select an assigned branch to open its calendar.</p>;
+  const [several, setSeveral] = useState(false);
+  const [earlier, setEarlier] = useState(false);
+  if (!props.branchId) return <ChooseBranch props={props} title="Which branch's calendar?" route="/appointments" counterOnly={false} />;
   const active = props.session.branches.find((branch) => branch.id === props.branchId)?.active;
+  const today = manilaDay.format(new Date());
+  const shown = slots?.data?.filter((slot) => manilaDay.format(new Date(slot.startsAt)) < today === earlier) ?? [];
+  const days = [...byDay(earlier ? shown.reverse() : shown)];
   return <>
-    <div className="toolbar"><a className="button-link secondary" href="/booking" target="_blank" rel="noreferrer">Open public booking</a></div>
-    {active && <section className="panel editor">
-      <h2>Add appointment slot</h2>
+    <div className="toolbar"><a className="button-link secondary" href={"/booking?" + query({ branch: props.branchId })} target="_blank" rel="noreferrer">Open this branch&apos;s booking page</a>
+      <button className="secondary" aria-pressed={earlier} onClick={() => setEarlier(!earlier)}>{earlier ? "Show upcoming" : "Show past 30 days"}</button></div>
+    {active && !earlier && <section className="panel editor">
+      <h2>Open appointment times</h2>
       <form onChange={() => props.setDirty(true)} onSubmit={(event) => {
         event.preventDefault();
         const form = event.currentTarget;
         const fields = new FormData(form);
-        void mutation.save(base + "/slots", "POST", {
+        void mutation.save<{ added: number }>(base + "/slots", "POST", {
           localStart: fields.get("start"), capacity: Number(fields.get("capacity")),
-        }, "Appointment slot published.", () => form.reset());
+          ...(several ? { until: fields.get("until"), minutes: Number(fields.get("minutes")) } : {}),
+        }, ({ added }) => added === 1 ? "Appointment time opened." : `${added} appointment times opened.`, () => form.reset());
       }}>
         <div className="field-grid">
-          <label>Start time (Manila)<input name="start" type="datetime-local" required /></label>
-          <label>Capacity<input name="capacity" type="number" min={1} max={20} defaultValue={1} required /></label>
+          <label>Start time<input name="start" type="datetime-local" required /></label>
+          <label>Patients per time<input name="capacity" type="number" min={1} max={20} defaultValue={1} required /></label>
+          <label className="check"><input type="checkbox" checked={several} onChange={(event) => setSeveral(event.target.checked)} />Fill the rest of that day</label>
+          {several && <><label>Last time ends at<input name="until" type="time" defaultValue="17:00" required /></label>
+            <label>Minutes each<input name="minutes" type="number" min={10} max={240} step={5} defaultValue={30} required /></label></>}
         </div>
+        <p className="muted">Times are in Philippine time. Times already open are left as they are.</p>
         <RequestMessage error={mutation.error} />
-        <div className="actions"><button disabled={mutation.busy}>Publish slot</button></div>
+        <div className="actions"><button disabled={mutation.busy}>Open times</button></div>
       </form>
     </section>}
     <RequestMessage error={slots?.error} loading={!slots} />
-    {slots?.data?.length === 0 && <p className="notice">No appointment slots in this branch.</p>}
-    <div className="document-lines">{slots?.data?.map((slot) => <article className="panel" key={slot.id}>
-      <h2>{manilaTime.format(new Date(slot.startsAt))}</h2>
-      <p>{slot.remaining} of {slot.capacity} spots remaining</p>
-      {slot.bookings.length > 0 && <ul>{slot.bookings.map((booking) => <li key={booking.id}>
-        {booking.name} · {booking.phone} <small>{booking.id}</small>
-      </li>)}</ul>}
-    </article>)}</div>
+    {slots?.data && days.length === 0 && <p className="notice">{earlier ? "No appointments in the past 30 days." : "No appointment times are open in this branch."}</p>}
+    {days.map(([day, times]) => <section className="panel item-detail" key={day}><h2>{dayName.format(new Date(day + "T00:00:00Z"))}</h2>
+      {times.map((slot) => <div className="slot-row" key={slot.id}>
+        <strong className="mono">{slotTime.format(new Date(slot.startsAt))}</strong>
+        <div><span className="muted">{slot.closed ? "Closed to new bookings" : slot.remaining === 0 ? "Full" : `${slot.remaining} of ${slot.capacity} open`}</span>
+          {slot.bookings.length > 0 && <Bookings props={props} base={base} slot={slot} />}</div>
+        {active && !earlier && <button className="link" disabled={mutation.busy} onClick={() => void mutation.save(`${base}/slots/${slot.id}`, "PUT", { closed: !slot.closed },
+          slot.closed ? "Time open for booking." : "Time closed. Existing bookings are kept.")}>{slot.closed ? "Open again" : "Close"}</button>}
+      </div>)}</section>)}
   </>;
 }

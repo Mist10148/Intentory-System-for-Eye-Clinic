@@ -5,13 +5,15 @@ import { buildApp } from "../src/api/app.ts";
 import { verifyPrescriptionValues } from "./verify-prescription-values.ts";
 import { examSections, type ExamValues } from "../src/api/ops/exam-fields.ts";
 
+import { verifyExamRecords, verifyAcuity } from "./verify-exam-records.ts";
 import { verifyPatientRecords } from "./verify-patient-records.ts";
 
 export async function verifyPhase3(connectionString: string) {
   verifyPrescriptionValues();
+  verifyAcuity();
   const pool = new pg.Pool({ connectionString });
   const app = buildApp(pool, undefined, { mode: "demo" });
-  function call(method: "GET" | "POST" | "PUT", path: string, token?: string, payload?: object) {
+  function call(method: "GET" | "POST" | "PUT" | "DELETE", path: string, token?: string, payload?: object) {
     return app.inject({ method, url: "/api" + path, headers: token ? { authorization: `Bearer ${token}` } : {}, payload });
   }
   async function expect(response: ReturnType<typeof call>, status = 200) {
@@ -117,7 +119,7 @@ export async function verifyPhase3(connectionString: string) {
     const myopia = diagnoses.find((item: { name: string }) => item.name === "Myopia");
     const values: ExamValues = Object.fromEntries(examSections.flatMap((section) => section.fields).map((field) => [field.key,
       field.kind === "diopter" ? "-0.50" : field.kind === "axis" ? "90" : field.kind === "select" ? field.choices![0]
-        : field.kind === "number" ? "31.5" : field.kind === "check" ? true : "Synthetic finding",
+        : field.kind === "number" ? "31.5" : field.kind === "acuity" ? "6/9" : field.kind === "check" ? true : "Synthetic finding",
     ]));
     delete values.newTotalPd;
     const exam = { values, diagnoses: [{ diagnosisId: myopia.id, eye: "OD", notes: "" },
@@ -251,6 +253,8 @@ export async function verifyPhase3(connectionString: string) {
     assert.equal((await expect(call("GET", recallPath, clinician))).recalls[0].events.length, 3);
     await expect(call("POST", base + patientPath + "/consents", clinician, { ...consent, recallAllowed: false }));
     await expect(call("POST", recallPath, clinician), 409);
+
+    await verifyExamRecords({ pool, base, branches: { city, pavia }, send: call, tokens: { owner, clinician, cashier, remote: alternate } });
 
     const future = new Date(Date.now() + 4 * 86400000).toISOString().slice(0, 10);
     const slot = await expect(call("POST", base + "/appointments/slots", cashier, { localStart: future + "T10:30", capacity: 1 }));
