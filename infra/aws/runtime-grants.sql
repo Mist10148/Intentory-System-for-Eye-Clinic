@@ -26,7 +26,9 @@ GRANT UPDATE ON ops.patients, ops.patient_grants, ops.patient_relationships,
   ops.clinical_issuers, ops.diagnoses, ops.clinical_settings TO optical_runtime;
 GRANT UPDATE (status, version, visit_date) ON ops.encounters TO optical_runtime;
 GRANT UPDATE (status) ON ops.recalls TO optical_runtime;
-GRANT UPDATE (capacity) ON ops.appointment_slots TO optical_runtime;
+GRANT UPDATE (capacity, closed_at) ON ops.appointment_slots TO optical_runtime;
+GRANT UPDATE (cancelled_at, cancelled_by, cancel_reason) ON ops.appointments TO optical_runtime;
+GRANT SELECT, INSERT, DELETE ON ops.exam_drafts TO optical_runtime;
 GRANT SELECT, INSERT ON ops.checkout_prices, ops.counter_shifts,
   ops.offline_leases, ops.retail_sales, ops.retail_sale_lines, ops.retail_cash_payments,
   ops.offline_counts, ops.count_reviews, ops.offline_commands, ops.offline_resolutions TO optical_runtime;

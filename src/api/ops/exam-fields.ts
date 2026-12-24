@@ -1,4 +1,4 @@
-export type ExamField = { key: string; label: string; kind?: "diopter" | "axis" | "number" | "check" | "select"; choices?: string[] };
+export type ExamField = { key: string; label: string; kind?: "diopter" | "axis" | "number" | "check" | "select" | "acuity"; choices?: string[] };
 export const symptoms = ["Blur", "Headache", "Eye strain", "Redness", "Itching", "Floaters", "Night glare"];
 export const visitTypes = ["New exam", "Follow-up", "Contact lens fitting", "Frame adjustment"];
 const eyes = ["OD", "OS"];
@@ -13,10 +13,10 @@ export const examSections: { title: string; fields: ExamField[] }[] = [
   { title: "Visit", fields: [{ key: "visitType", label: "Visit type", kind: "select", choices: visitTypes }] },
   { title: "Complaints", fields: [{ key: "complaint", label: "Chief complaint" }, { key: "duration", label: "Duration" },
     { key: "screenUse", label: "Screen use" }, ...symptoms.map((label, index): ExamField => ({ key: "symptom" + index, label, kind: "check" }))] },
-  { title: "Old correction", fields: [...refraction("old", true), ...eyes.map((eye) => ({ key: "old" + eye + "Acuity", label: eye + " acuity with old correction" })),
+  { title: "Old correction", fields: [...refraction("old", true), ...eyes.map((eye) => ({ key: "old" + eye + "Acuity", label: eye + " acuity with old correction", kind: "acuity" as const })),
     { key: "oldSource", label: "Source", kind: "select", choices: ["Lensometer", "Last prescription"] }, { key: "oldAge", label: "Age of glasses" }] },
   { title: "Visual acuity", fields: ["Distance", "Near"].flatMap((distance) => ["Unaided", "Old correction", "Best corrected"].flatMap((mode) =>
-    [...eyes, "OU"].map((eye) => ({ key: "va" + distance + mode.replaceAll(" ", "") + eye, label: distance + " · " + mode + " · " + eye })))) },
+    [...eyes, "OU"].map((eye) => ({ key: "va" + distance + mode.replaceAll(" ", "") + eye, label: distance + " · " + mode + " · " + eye, kind: "acuity" as const })))) },
   { title: "Refraction", fields: [{ key: "objectiveSource", label: "Objective method", kind: "select", choices: ["Autorefractor", "Retinoscopy"] },
     ...refraction("objective").map((field) => ({ ...field, label: "Objective " + field.label })),
     ...refraction("subjective").map((field) => ({ ...field, label: "Subjective " + field.label }))] },

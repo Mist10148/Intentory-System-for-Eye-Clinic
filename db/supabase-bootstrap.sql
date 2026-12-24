@@ -1303,6 +1303,32 @@ ALTER TABLE ops.patient_consents
 INSERT INTO phase0.schema_migrations (name, checksum)
 VALUES ('0023_consent_source.sql', 'f30185e243d0e11d85ce57d7685698e3a3c9443700dedc8acf57fa5e69ada6f2');
 
+-- 0024_exam_drafts_and_bookings.sql
+-- What an optometrist has typed but not saved. One copy per person, patient and exam; it is not part of the record.
+CREATE TABLE ops.exam_drafts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  staff_id uuid NOT NULL REFERENCES ops.staff(id),
+  branch_id uuid NOT NULL REFERENCES ops.branches(id),
+  patient_id uuid NOT NULL REFERENCES ops.patients(id),
+  encounter_id uuid REFERENCES ops.encounters(id),
+  base_version integer,
+  content jsonb NOT NULL,
+  saved_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  UNIQUE NULLS NOT DISTINCT (staff_id,branch_id,patient_id,encounter_id),
+  CHECK ((encounter_id IS NULL) = (base_version IS NULL))
+);
+
+ALTER TABLE ops.appointments
+  ADD COLUMN cancelled_at timestamptz,
+  ADD COLUMN cancelled_by uuid REFERENCES ops.staff(id),
+  ADD COLUMN cancel_reason text,
+  ADD CONSTRAINT appointments_cancelled CHECK ((cancelled_at IS NULL) = (cancelled_by IS NULL) AND (cancelled_at IS NULL) = (cancel_reason IS NULL));
+CREATE INDEX appointments_contact ON ops.appointments(contact_number) WHERE cancelled_at IS NULL;
+ALTER TABLE ops.appointment_slots ADD COLUMN closed_at timestamptz;
+
+INSERT INTO phase0.schema_migrations (name, checksum)
+VALUES ('0024_exam_drafts_and_bookings.sql', 'f06864aa411eef7e1a16facd99dc2fbebfabc3b770ee6892c8df8cd52f8bdc9c');
+
 -- Start of Supabase access controls. Application identities are checked by Fastify.
 CREATE ROLE optical_runtime NOLOGIN NOINHERIT;
 DO $runtime_connect$
@@ -1369,7 +1395,9 @@ GRANT UPDATE ON ops.patients, ops.patient_grants, ops.patient_relationships,
   ops.clinical_issuers, ops.diagnoses, ops.clinical_settings TO optical_runtime;
 GRANT UPDATE (status, version, visit_date) ON ops.encounters TO optical_runtime;
 GRANT UPDATE (status) ON ops.recalls TO optical_runtime;
-GRANT UPDATE (capacity) ON ops.appointment_slots TO optical_runtime;
+GRANT UPDATE (capacity, closed_at) ON ops.appointment_slots TO optical_runtime;
+GRANT UPDATE (cancelled_at, cancelled_by, cancel_reason) ON ops.appointments TO optical_runtime;
+GRANT SELECT, INSERT, DELETE ON ops.exam_drafts TO optical_runtime;
 GRANT SELECT, INSERT ON ops.checkout_prices, ops.counter_shifts,
   ops.offline_leases, ops.retail_sales, ops.retail_sale_lines, ops.retail_cash_payments,
   ops.offline_counts, ops.count_reviews, ops.offline_commands, ops.offline_resolutions TO optical_runtime;
