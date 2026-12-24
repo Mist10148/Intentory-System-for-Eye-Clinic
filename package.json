@@ -61,7 +61,6 @@
     "playwright": "1.66.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "read-excel-file": "9.3.24",
     "typescript": "5.9.3",
     "vite": "8.4.5"
   }
