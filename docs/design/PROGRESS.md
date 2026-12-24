@@ -5,7 +5,7 @@ Read this first when a session starts or restarts. Update it after every branch.
 ## Now
 
 - **Stage:** 3, build
-- **Current branch:** `design/inventory-transfers`
+- **Current branch:** `design/purchasing`
 - **Next step:** build in the order of the [branch plan](BRANCH-PLAN.md)
 - **Waiting for the owner:** nothing
 
@@ -31,6 +31,7 @@ Read this first when a session starts or restarts. Update it after every branch.
 | `design/dashboard-analytics` | Dashboard, Dates and more figures, Analytics, targets, the two new comparisons | Build, screens (all report checks and dashboard widths) | Yes |
 | `design/navigation` | Theme choice, one-row phone header, Sign out under More on phones | Build, screens, offline browser | Yes |
 | `design/sales` | New sale, sales records, balances, collections, branch chooser | Build, screens, offline browser | Yes |
+| `design/inventory-transfers` | Inventory, item page, prices, movements, transfers | Build, screens | Yes |
 
 ## Problems and things not verified
 

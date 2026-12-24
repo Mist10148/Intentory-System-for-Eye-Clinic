@@ -43,6 +43,8 @@ This file records what has been decided for the redesign and why. Read it before
 | D-29 | 2026-12-24 | On phones, Sign out and New sale leave the header | Sign out is in More, and the Sales tab opens a new sale. The branch, connection, demo label and alerts stay in one row | Claude | Active |
 | D-30 | 2026-12-24 | New sale on phones has two steps | Eight products show first, then the order and payment. Scanning, search and Show all still reach every product | Claude | Active |
 | D-31 | 2026-12-24 | Dates read like 24 Dec 2026, 3:43 PM everywhere | Two styles were mixed before | Claude | Active |
+| D-32 | 2026-12-24 | On phones each stock item is a small card with a Sort by menu | The table needed sideways scrolling, and only one branch was visible | Claude | Active |
+| D-33 | 2026-12-24 | Stock bars use each item's own scale | One shared scale made small reorder levels impossible to read | Claude | Active |
 
 The current [DESIGN.md](../../DESIGN.md) records the look before the redesign. It is a reference, not a rule. Replace it once a direction is chosen.
 
