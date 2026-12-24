@@ -1,7 +1,8 @@
 // Runs a private PostgreSQL cluster for synthetic development data in .local/postgres.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { pgTool } from "./pg-tools.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const local = join(root, ".local");
@@ -24,25 +25,10 @@ function target() {
   return { port: url.port || "5432", user: decodeURIComponent(url.username), password: decodeURIComponent(url.password) };
 }
 
-function binaries() {
-  const candidates = [process.env.PG_BIN];
-  if (process.platform === "win32") {
-    const base = join(process.env.ProgramFiles ?? "C:\\Program Files", "PostgreSQL");
-    if (existsSync(base)) {
-      const versions = readdirSync(base).filter((name) => Number(name) >= 16).sort((a, b) => Number(b) - Number(a));
-      candidates.push(...versions.map((version) => join(base, version, "bin")));
-    }
-  }
-  const suffix = process.platform === "win32" ? ".exe" : "";
-  return candidates.find((folder) => folder && existsSync(join(folder, `initdb${suffix}`))) ?? "";
-}
-
 const settings = target();
-const bin = binaries();
 
 function run(name: string, args: string[], quiet = false) {
-  const executable = bin ? join(bin, name) : name;
-  const result = spawnSync(executable, args, {
+  const result = spawnSync(pgTool(name), args, {
     env: { ...process.env, PGPASSWORD: settings.password },
     stdio: quiet ? "ignore" : "inherit",
   });
