@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
-import { inTransaction, requireOwner } from "./access.ts";
+import { inTransaction, requireOwner, writeQuery } from "./access.ts";
 import { dateField, validDate } from "./clinical-access.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
 import { filterFields, manila, monthlySalesEvents, monthlyTargets, reportContext } from "./reporting.ts";
@@ -65,7 +65,7 @@ export function registerPerformance(app: FastifyInstance, pool: Pool, currentAct
     const actor = await currentActor(request);
     requireOwner(actor);
     const command = request.body;
-    const { rowCount } = await pool.query(`INSERT INTO ops.sales_targets (branch_id,staff_id,month,target,actor_id)
+    const { rowCount } = await writeQuery(pool, `INSERT INTO ops.sales_targets (branch_id,staff_id,month,target,actor_id)
       SELECT b.id,$2,$3,$4,$5 FROM ops.branches b WHERE b.id=$1 AND b.active AND ($2::uuid IS NULL OR EXISTS
         (SELECT 1 FROM ops.memberships m JOIN ops.staff s ON s.id=m.staff_id WHERE m.branch_id=b.id
           AND m.staff_id=$2 AND m.role='counter' AND s.active))

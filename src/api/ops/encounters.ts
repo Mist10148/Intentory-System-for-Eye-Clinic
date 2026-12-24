@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
-import { inTransaction, requireOwner } from "./access.ts";
+import { inTransaction, requireOwner, writeQuery } from "./access.ts";
 import { auditPatient, branchParams, branchRole, clinicalParams, clinicalRoles, dateField, patientFor, validDate,
   type ClinicalParams, type Db } from "./clinical-access.ts";
 import { examSections, newCorrection, type ExamData } from "./exam-fields.ts";
@@ -110,7 +110,7 @@ export function registerEncounters(app: FastifyInstance, pool: Pool, currentActo
   const diagnosisFields = { name: text(120, 1), active: { type: "boolean" } };
   app.post<{ Body: { name: string; active: boolean } }>("/api/clinical-admin/diagnoses", { schema: body(diagnosisFields) }, async (request) => {
     requireOwner(await currentActor(request));
-    const { rows } = await pool.query(
+    const { rows } = await writeQuery(pool,
       "INSERT INTO ops.diagnoses (name,active) VALUES ($1,$2) ON CONFLICT (lower(name)) DO NOTHING RETURNING id",
       [requiredText(request.body.name, "Diagnosis"), request.body.active],
     );
@@ -120,7 +120,7 @@ export function registerEncounters(app: FastifyInstance, pool: Pool, currentActo
   app.put<{ Params: { id: string }; Body: { name: string; active: boolean } }>("/api/clinical-admin/diagnoses/:id",
     { schema: { ...idParams, ...body(diagnosisFields) } }, async (request) => {
       requireOwner(await currentActor(request));
-      const result = await pool.query(
+      const result = await writeQuery(pool,
         `UPDATE ops.diagnoses SET name=$2,active=$3 WHERE id=$1 AND NOT EXISTS (
            SELECT 1 FROM ops.diagnoses WHERE id<>$1 AND lower(name)=lower($2)
          ) RETURNING id`, [request.params.id, requiredText(request.body.name, "Diagnosis"), request.body.active],
@@ -131,7 +131,7 @@ export function registerEncounters(app: FastifyInstance, pool: Pool, currentActo
   app.put<{ Params: { id: string }; Body: { license: string } }>("/api/clinical-admin/issuers/:id",
     { schema: { ...idParams, ...body({ license: text(80, 1) }) } }, async (request) => {
       requireOwner(await currentActor(request));
-      const { rowCount } = await pool.query(
+      const { rowCount } = await writeQuery(pool,
         `INSERT INTO ops.clinical_issuers (staff_id,license)
          SELECT s.id,$2 FROM ops.staff s WHERE s.id=$1 AND s.active AND EXISTS (
            SELECT 1 FROM ops.memberships m WHERE m.staff_id=s.id AND m.role='optometrist'
@@ -174,7 +174,7 @@ export function registerEncounters(app: FastifyInstance, pool: Pool, currentActo
     { schema: { ...branchParams, ...body({ threshold: { type: "number", minimum: 0.01, maximum: 99.99 } }) } }, async (request) => {
       const { branchId } = request.params;
       await branchRole(pool, await currentActor(request), branchId, clinicalRoles, true);
-      await pool.query(
+      await writeQuery(pool,
         `INSERT INTO ops.clinical_settings (branch_id,comparison_threshold) VALUES ($1,$2)
          ON CONFLICT (branch_id) DO UPDATE SET comparison_threshold=excluded.comparison_threshold`, [branchId, request.body.threshold],
       );

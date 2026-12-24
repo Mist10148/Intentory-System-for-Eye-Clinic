@@ -1,4 +1,5 @@
 import { registerAccounts, requestAccess } from "./accounts.ts";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomBytes } from "node:crypto";
 import { CognitoJwtVerifier } from "aws-jwt-verify";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -7,6 +8,8 @@ import { requireSyntheticDatabase } from "../db/pool.ts";
 import { body, text, uuid } from "./validation.ts";
 
 export type Actor = { id: string; name: string; owner: boolean };
+// Holds the signed-in person for the length of one request.
+export const requestActor = new AsyncLocalStorage<{ id?: string }>();
 export class OperationError extends Error {
   statusCode: number;
   constructor(statusCode: number, message: string) {
@@ -148,7 +151,14 @@ export function registerIdentity(app: FastifyInstance, pool: Pool, identity: Ide
     });
   }
 
-  async function currentActor(request: FastifyRequest): Promise<Actor> {
+  async function currentActor(request: FastifyRequest) {
+    const actor = await resolveActor(request);
+    const store = requestActor.getStore();
+    if (store) store.id = actor.id;
+    return actor;
+  }
+
+  async function resolveActor(request: FastifyRequest): Promise<Actor> {
     if (identity.mode === "disabled") throw new OperationError(401, "Staff sign-in is unavailable.");
     const token = bearer(request);
     if (identity.mode === "demo") {

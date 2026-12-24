@@ -1,7 +1,7 @@
 import Fastify, { LogController } from "fastify";
 import type { Pool } from "pg";
 import { registerBranches } from "./ops/branches.ts";
-import { OperationError, registerIdentity, type Identity } from "./ops/identity.ts";
+import { OperationError, registerIdentity, requestActor, type Identity } from "./ops/identity.ts";
 import { registerInventory } from "./ops/inventory.ts";
 import { registerPurchasing } from "./ops/purchasing.ts";
 import { registerTransfers } from "./ops/transfers.ts";
@@ -20,6 +20,7 @@ import { registerStaffDocuments } from "./ops/staff-documents.ts";
 import { registerStaffOperations } from "./ops/staff-operations.ts";
 import { registerPerformance } from "./ops/performance.ts";
 import { registerOwnerAlerts } from "./ops/owner-alerts.ts";
+import { registerActivity } from "./ops/activity.ts";
 import { registerAnalytics } from "./ops/analytics.ts";
 
 // Names the value a person can change. Constraints that only guard against repeat posting use the fallback.
@@ -50,6 +51,7 @@ export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { 
         ...trace, ...(reply.statusCode >= 500 && trace ? { outcome: "unexpected" } : {}) }, "Operations request");
     }
   });
+  app.addHook("onRequest", (_request, _reply, done) => requestActor.run({}, done));
   app.addHook("onRequest", async (_request, reply) => {
     reply.header("Cache-Control", "no-store");
   });
@@ -111,6 +113,7 @@ export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { 
           AND COALESCE(has_table_privilege(to_regclass('ops.staff_records'), 'SELECT'), false)
           AND COALESCE(has_table_privilege(to_regclass('ops.owner_alerts'), 'SELECT'), false)
           AND COALESCE(has_table_privilege(to_regclass('ops.access_requests'), 'SELECT'), false)
+          AND COALESCE(has_table_privilege(to_regclass('ops.audit_log'), 'SELECT'), false)
           AND COALESCE(has_table_privilege(to_regclass('ops.report_snapshots'), 'SELECT'), false) AS ready`,
       );
       if (rows[0]?.ready) return { status: "ready" };
@@ -142,6 +145,7 @@ export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { 
   registerPerformance(app, pool, currentActor, identity.mode === "demo");
   registerOwnerAlerts(app, pool, currentActor, identity.mode);
   registerAnalytics(app, pool, currentActor);
+  registerActivity(app, pool, currentActor);
 
   return app;
 }
