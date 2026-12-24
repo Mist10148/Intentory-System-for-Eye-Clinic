@@ -23,9 +23,23 @@ npm ci
 npm run db:local:setup
 npm run db:migrate
 npm run db:seed
+npm run db:seed:demo
 ```
 
 `db:local:setup` creates the database in the ignored `.local/` folder and listens on `127.0.0.1:5433`. It does not touch a PostgreSQL service that is already installed, and it needs no administrator access.
+
+`db:seed` adds the small fixture and the demo accounts. `db:seed:demo` adds four branches, 2,400 invented patients, stock, and 30 days of sales and jobs, so every screen has something to show.
+
+## Start again with fresh demo data
+
+The demo data is dated from the day you load it. This command **deletes everything in the local `optical_dev` database**, then you load it again:
+
+```powershell
+npm run db:local:reset -- --yes
+npm run db:migrate
+npm run db:seed
+npm run db:seed:demo
+```
 
 ## Every day
 
@@ -56,7 +70,7 @@ npm run check:accounts
 npm run check:phase7
 ```
 
-The checks copy the local database, test the copy, then remove it. Set `PG_BIN` in `.env` to the PostgreSQL `bin` folder if `pg_dump` is not on your PATH, for example `PG_BIN="C:/Program Files/PostgreSQL/16/bin"`.
+The checks use a separate `optical_test` database, so your demo data is safe. They copy it, test the copy, then remove the copy. Set `PG_BIN` in `.env` to the PostgreSQL `bin` folder if `pg_dump` is not on your PATH, for example `PG_BIN="C:/Program Files/PostgreSQL/16/bin"`.
 
 `check:phase7` runs everything in one pass. `npm run check:api`, `npm run check:offline-browser` and `npm run check:screens` cover the same checks in three parts that can run at the same time in separate terminals.
 

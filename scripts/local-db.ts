@@ -85,9 +85,18 @@ function setup() {
 
 if (action === "setup") setup();
 else if (action === "start") start();
+else if (action === "reset") {
+  if (!process.argv.includes("--yes")) fail("This deletes everything in the local optical_dev database. To continue, run: npm run db:local:reset -- --yes");
+  if (!running()) start();
+  const connection = ["-h", "127.0.0.1", "-p", settings.port, "-U", settings.user];
+  if (run("dropdb", [...connection, "--force", "--if-exists", "optical_dev"]) !== 0 || run("createdb", [...connection, "optical_dev"]) !== 0) {
+    fail("The local database could not be reset.");
+  }
+  console.log("optical_dev is empty. Next: npm run db:migrate, npm run db:seed, then npm run db:seed:demo.");
+}
 else if (action === "stop") {
   if (!running()) console.log("Local database is not running.");
   else if (run("pg_ctl", ["stop", "-w", "-m", "fast", "-D", data], true) !== 0) fail("The local database did not stop.");
   else console.log("Local database stopped.");
 } else if (action === "status") console.log(running() ? "Local database is running." : "Local database is not running.");
-else fail("Use setup, start, stop or status.");
+else fail("Use setup, start, stop, status or reset.");
