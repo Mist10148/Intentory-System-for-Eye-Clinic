@@ -135,7 +135,7 @@ export function PatientSearch({ props, base, clinical, canEdit, selected, exam }
     </form>
     <RequestMessage error={error} loading={loading} />
     {adding && <ProfileForm props={props} base={base} clinical={clinical} close={() => {
-      if (props.canDiscard()) { props.setDirty(false); setAdding(false); }
+      props.discard(() => { setAdding(false); });
     }} />}
     {rows?.length === 0 && <p className="notice">No matching patients in this branch.</p>}
     <div className="patient-list">{rows?.map(row => <button key={row.id} type="button" className="patient-choice"
@@ -305,7 +305,7 @@ export function PatientOverview(args: PatientProps & { editable: boolean }) {
     </div>
     <RequestMessage error={downloadError} />
     {editing ? <ProfileForm props={props} base={base} patient={patient} clinical={patient.clinical}
-      close={() => { if (props.canDiscard()) { props.setDirty(false); setEditing(false); } }} /> :
+      close={() => { props.discard(() => { setEditing(false); }); }} /> :
       <div className="cards">{visibleGroups.map(([name, fields]) => {
         const present = fields.filter(([key]) => patient.profile[key] !== undefined && patient.profile[key] !== "");
         return present.length > 0 && <section className="panel record-card" key={name}><h2>{name}</h2>

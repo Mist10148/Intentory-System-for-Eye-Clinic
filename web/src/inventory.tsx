@@ -127,7 +127,7 @@ export function Inventory(props: InventoryProps) {
         <div className="record-header"><div><p className="eyebrow">{item.sku}{item.barcode && ` · ${item.barcode}`}</p><h2>{item.name}</h2>
           <p className="muted">{item.category}{item.variant && ` · ${item.variant}`}</p></div>
           {props.session.actor.owner && !editing && <button className="secondary" onClick={() => {
-            if (props.canDiscard()) { props.setDirty(false); setEditing(true); }
+            props.discard(() => { setEditing(true); });
           }}>Edit variant</button>}
         </div>
         <StockTable rows={detail.data!} onSelect={selectPosition} />

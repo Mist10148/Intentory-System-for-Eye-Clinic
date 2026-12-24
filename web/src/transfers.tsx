@@ -177,7 +177,7 @@ function TransferView({ props, id }: { props: ViewProps; id: string }) {
   const canReceive = allowed.some((branch) => branch.id === transfer?.destinationId && branch.active);
   return <>
     <div className="toolbar"><button className="secondary" onClick={() => props.navigate(transferPath(props.branchId))}>Back to transfers</button>
-      <button className="secondary" onClick={() => { if (props.canDiscard()) { props.setDirty(false); props.refresh(""); } }}>Refresh transfer</button></div>
+      <button className="secondary" onClick={() => { props.discard(() => { props.refresh(""); }); }}>Refresh transfer</button></div>
     <RequestMessage error={result?.error} loading={!result} />
     {transfer && <>
       <section className="panel item-detail">
@@ -227,7 +227,7 @@ export function Transfers(props: ViewProps & Params) {
   const rows = result?.data?.filter((transfer) => !filter || transfer.status === filter);
   return <div className="transfer-page">
     {editing && <TransferForm props={props} close={() => {
-      if (props.canDiscard()) { props.setDirty(false); setAdding(false); setClosed(true); }
+      props.discard(() => { setAdding(false); setClosed(true); });
     }} />}
     <section className="panel transfer-history"><h2>Recent movements</h2>
     <div className="toolbar">

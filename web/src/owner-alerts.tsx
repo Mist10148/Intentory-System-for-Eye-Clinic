@@ -1,5 +1,5 @@
 import { useData } from "./api";
-import { manilaTime, ReportLink, ReportTable } from "./reporting";
+import { manilaTime, Pager, ReportLink, ReportTable } from "./reporting";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 
 type Alerts = { synthetic: boolean; page: number; total: number; rows: {
@@ -23,10 +23,10 @@ export function OwnerAlerts({ params, ...props }: ViewProps & { params: URLSearc
     <RequestMessage error={result?.error || save.error} loading={!result} />
     {alerts && <section className="panel">
       {alerts.synthetic && <div className="report-filters">
-        <p>Synthetic delivery</p><button disabled={save.busy} onClick={() =>
+        <p>Alerts stay in this inbox. The demo sends no messages.</p><button disabled={save.busy} onClick={() =>
           void save.save(path + "/sweep", "POST", undefined, "Alert check complete.")}>Check for alerts</button>
       </div>}
-      {!alerts.synthetic && <p>Outbound delivery is pending clinic activation. Alerts are available in this inbox.</p>}
+      {!alerts.synthetic && <p>Alerts appear in this inbox. Messages outside the app are not set up yet.</p>}
       <ReportTable title="Owner alerts" headings={["Alert", "Branch", "Created (Manila)", "Delivery", "Attempts", "Last attempt (Manila)"]}
         rows={alerts.rows.map((alert) => [
           <><ReportLink to={alert.link} navigate={props.navigate}>{alert.title}</ReportLink><p>{alert.detail}</p></>,
@@ -35,10 +35,7 @@ export function OwnerAlerts({ params, ...props }: ViewProps & { params: URLSearc
             onClick={() => void save.save(`${path}/${alert.id}/retry`, "POST", undefined, "Delivery retry checked.")}>Retry</button>}</>,
           alert.attempts, alert.lastAttemptAt ? manilaTime(alert.lastAttemptAt) : "—",
         ])} />
-      <div className="report-filters">
-        {alerts.page > 1 && <ReportLink to={local(alerts.page-1)} navigate={props.navigate}>Previous page</ReportLink>}
-        {alerts.page*25 < alerts.total && <ReportLink to={local(alerts.page+1)} navigate={props.navigate}>Next page</ReportLink>}
-      </div>
+      <Pager page={alerts.page} total={alerts.total} href={local} navigate={props.navigate} />
     </section>}
   </>;
 }

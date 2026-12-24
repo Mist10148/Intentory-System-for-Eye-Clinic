@@ -1,5 +1,5 @@
 import { query, useData } from "./api";
-import { manilaTime, ReportLink, ReportTable } from "./reporting";
+import { manilaTime, Pager, ReportTable } from "./reporting";
 import { RequestMessage, type ViewProps } from "./workspace";
 
 type Values = Record<string, unknown>;
@@ -60,11 +60,7 @@ export function ActivityLog({ params, ...props }: ViewProps & { params: URLSearc
           row.actor ?? "System setup", row.branch ?? "All branches", manilaTime(row.createdAt),
         ];
       })} />
-      <div className="report-filters">
-        <span>{log.total} {log.total === 1 ? "entry" : "entries"}</span>
-        {page > 1 && <ReportLink to={local({ page: String(page - 1) })} navigate={props.navigate}>Previous page</ReportLink>}
-        {page * log.pageSize < log.total && <ReportLink to={local({ page: String(page + 1) })} navigate={props.navigate}>Next page</ReportLink>}
-      </div>
+      <Pager page={page} pageSize={log.pageSize} total={log.total} href={(next) => local({ page: String(next) })} navigate={props.navigate} />
     </>}
   </section>;
 }

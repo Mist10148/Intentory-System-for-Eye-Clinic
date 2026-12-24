@@ -70,6 +70,13 @@ export async function verifyRolloutBrowser(browser: Browser, origin: string, db:
       await page.locator(`input[name="${product}"]`).fill("1");
       await page.getByLabel(/Delivery reference/).fill("P7-BROWSER-" + width);
       await reflows(page);
+      await page.getByRole("button", { name: "Sign out", exact: true }).click();
+      const question = page.getByRole("dialog", { name: "Discard unsaved changes?" });
+      await question.waitFor();
+      await reflows(page);
+      await page.keyboard.press("Escape");
+      await question.waitFor({ state: "detached" });
+      assert.equal(await page.getByLabel(/Delivery reference/).inputValue(), "P7-BROWSER-" + width, "Escape keeps the typed form");
       await page.getByRole("button", { name: "Post receipt" }).click();
       await page.getByText("Delivery posted.", { exact: true }).waitFor();
       assert.equal((await db.query("SELECT sum(quantity)::int AS units FROM ops.purchase_receipt_lines WHERE order_id=$1",

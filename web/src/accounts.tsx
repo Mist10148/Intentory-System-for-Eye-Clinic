@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, roleNames, useData, write } from "./api";
+import { confirmAction } from "./dialog";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 
 type Flow = "login" | "register" | "forgot" | "code" | "invite" | "signup" | "recovery";
@@ -103,6 +104,7 @@ type Applicant = {subject:string;email:string;requestedAt:string};
 export function AccessManagement(props:ViewProps) {
   const list = useData<{requests:Applicant[];canInvite:boolean}>("/auth/access",props.token,props.revision);
   const mutation = useSave(props);
+  const [missing, setMissing] = useState("");
   function editor(applicant?:Applicant) {
     return <form key={applicant?.subject || "invite"} className="panel auth-fields" onChange={() => props.setDirty(true)}
       onSubmit={event => {
@@ -112,7 +114,8 @@ export function AccessManagement(props:ViewProps) {
           const [branch,role] = String(value).split(":");
           return {branch,role};
         });
-        if (!grants.length) { window.alert("Select at least one branch role."); return; }
+        if (!grants.length) { setMissing(applicant?.subject ?? "invite"); return; }
+        setMissing("");
         void mutation.save("/auth/access","POST",{
           ...(applicant ? {action:"approve",subject:applicant.subject} : {action:"invite",email:form.get("email")}),
           name:form.get("name"),grants,
@@ -127,10 +130,12 @@ export function AccessManagement(props:ViewProps) {
         {Object.entries(roleNames).filter(([role]) => role !== "owner").map(([role,label]) =>
           <label key={role} className="check"><input type="checkbox" name="grant" value={branch.id+":"+role} />{label}</label>)}
       </fieldset>)}
+      {missing === (applicant?.subject ?? "invite") && <p className="notice error" role="alert">Select at least one branch role.</p>}
       <div className="actions"><button disabled={mutation.busy}>{applicant ? "Approve access" : "Send invitation"}</button>
         {applicant && <button type="button" className="secondary" disabled={mutation.busy} onClick={() => {
-          if (window.confirm("Decline access for "+applicant.email+"?")) void mutation.save("/auth/access","POST",
-            {action:"decline",subject:applicant.subject},"Request declined.");
+          void confirmAction({title:"Decline access for "+applicant.email+"?",action:"Decline request"}).then(agreed => {
+            if (agreed) void mutation.save("/auth/access","POST",{action:"decline",subject:applicant.subject},"Request declined.");
+          });
         }}>Decline</button>}
       </div>
     </form>;
