@@ -1,4 +1,4 @@
-import "./use-test-database.ts";
+import { removeOwnDatabase } from "./use-own-database.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -129,9 +129,6 @@ try {
 } finally {
   globalThis.fetch = original;
   await browser.close();
-  const subjects = [owner,applicant,invite,denied];
-  await pool.query("DELETE FROM ops.access_requests WHERE subject=ANY($1::uuid[])",[subjects]);
-  await pool.query("DELETE FROM ops.memberships WHERE staff_id IN (SELECT id FROM ops.staff WHERE subject=ANY($1))",[subjects]);
-  await pool.query("DELETE FROM ops.staff WHERE subject=ANY($1)",[subjects]);
   await app.close();
+  await removeOwnDatabase();
 }
