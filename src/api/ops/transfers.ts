@@ -21,7 +21,7 @@ const summary = `
   CROSS JOIN LATERAL (SELECT sum(quantity)::int AS units FROM ops.transfer_lines WHERE transfer_id=t.id) l`;
 
 async function findTransfer(db: PoolClient, actor: Actor, id: string) {
-  const ids = await scopeStock(db, actor, undefined, true);
+  const ids = await scopeStock(db, actor);
   const { rows } = await db.query<Transfer>(
     `${summary} WHERE t.id=$1 AND (t.source_id=ANY($2::uuid[]) OR t.destination_id=ANY($2::uuid[]))`, [id, ids],
   );
@@ -70,7 +70,7 @@ async function recordEvent(db: PoolClient, actor: Actor, transfer: Transfer,
 
 export function registerTransfers(app: FastifyInstance, pool: Pool, currentActor: CurrentActor) {
   app.get<{ Querystring: Scope }>("/api/transfers", { schema: scopeQuery }, async (request) => {
-    const ids = await scopeStock(pool, await currentActor(request), request.query.branchId, true);
+    const ids = await scopeStock(pool, await currentActor(request), request.query.branchId);
     return (await pool.query(
       `${summary} WHERE t.source_id=ANY($1::uuid[]) OR t.destination_id=ANY($1::uuid[]) ORDER BY t.created_at DESC,t.id`, [ids],
     )).rows;
@@ -103,7 +103,7 @@ export function registerTransfers(app: FastifyInstance, pool: Pool, currentActor
       destinationId: request.body.destinationId.toLowerCase(), lines: sortedLines(request.body.lines) };
     if (input.sourceId === input.destinationId) throw new OperationError(400, "Choose different source and destination branches.");
     return inTransaction(pool, async (db) => {
-      await scopeStock(db, actor, input.destinationId, true);
+      await scopeStock(db, actor, input.destinationId);
       return runCommand(db, actor, input.sourceId, "transfer draft", input, async () => {
         await lockBranch(db, actor, input.destinationId);
         await checkProducts(db, input.lines);

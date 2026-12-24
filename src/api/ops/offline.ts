@@ -308,7 +308,7 @@ export function registerOffline(app: FastifyInstance, pool: Pool, currentActor: 
   }, async (request) => {
     const actor = await currentActor(request);
     const { branchId } = request.params;
-    if (!actor.owner) await branchRole(pool, actor, branchId, ["stock"]);
+    if (!actor.owner) await branchRole(pool, actor, branchId, ["counter"]);
     return (await pool.query(
       `SELECT c.id,c.observed_at AS "observedAt",c.counted,c.baseline,c.reason,
          c.baseline_revision::text AS "baselineRevision",COALESCE(s.revision,0)::text AS revision,

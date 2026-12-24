@@ -96,7 +96,7 @@ export function registerClinicalOutput(app: FastifyInstance, pool: Pool, current
   app.get<{ Params: { branchId: string } }>("/api/clinical/:branchId/handoffs", { schema: branchParams }, async (request) => {
     const { branchId } = request.params;
     const actor = await currentActor(request);
-    await branchRole(pool, actor, branchId, ["counter", "dispensing", "optometrist"]);
+    await branchRole(pool, actor, branchId, ["counter", "optometrist"]);
     return (await pool.query(
       `SELECT h.id,h.created_at AS "createdAt",r.version,h.prescription_id AS "prescriptionId",
          patient."patientName",patient."patientNumber"
@@ -115,7 +115,7 @@ export function registerClinicalOutput(app: FastifyInstance, pool: Pool, current
     const { branchId, id } = request.params;
     const actor = await currentActor(request);
     return inTransaction(pool, async (db) => {
-      const roles = await branchRole(db, actor, branchId, ["counter", "dispensing", "optometrist"]);
+      await branchRole(db, actor, branchId, ["counter", "optometrist"]);
       const { rows } = await db.query<{ patientId: string; prescriptionId: string }>(
         `SELECT patient_id AS "patientId",prescription_id AS "prescriptionId"
          FROM ops.dispensing_handoffs WHERE id=$1 AND branch_id=$2`, [id, branchId],
@@ -130,7 +130,7 @@ export function registerClinicalOutput(app: FastifyInstance, pool: Pool, current
       );
       await auditPatient(db, patient.id, branchId, actor, "handoff_view", { prescriptionId: rx.id });
       return { id, patientId: patient.id, prescriptionId: rx.id, version: rx.version, valid: await currentPrescription(db, rx), ...details.rows[0],
-        ...(roles.includes("dispensing") || roles.includes("optometrist") ? { snapshot: rx.snapshot } : {}) };
+        snapshot: rx.snapshot };
     });
   });
 

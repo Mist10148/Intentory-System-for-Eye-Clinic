@@ -139,7 +139,7 @@ export async function offlineSession(): Promise<Session | undefined> {
   for (const scope of active) {
     const branch = scope.session.branches.find((item) => item.id === scope.branchId);
     if (!branch) continue;
-    const role = scope.mode === "sale" ? "counter" : "stock";
+    const role = "counter";
     const roles = [...new Set([...(branches.get(branch.id)?.roles ?? []), role])];
     branches.set(branch.id, { ...branch, roles });
   }

@@ -93,7 +93,7 @@ function JobDetail({ props, id, canWork, canReview, canCounter }: { props: ViewP
       {job.amounts && <div><dt>{job.amounts.balance < 0 ? "Credit to reconcile" : "Balance due"}</dt>
         <dd>{money(Math.abs(job.amounts.balance))}{job.amounts.accountKind ? " · Bill to account" : ""}</dd></div>}
     </dl>
-    {job.saleId && (canCounter || props.session.actor.owner || props.session.branches.find((branch) => branch.id === props.branchId)?.roles.includes("manager")) &&
+    {job.saleId && (canCounter || props.session.actor.owner) &&
       <button className="link" onClick={() => props.navigate(counterRoute("/sales", props.branchId, { sale: job.saleId! }))}>Open linked sale</button>}
     {job.rxVersion && <p>Prescription version {job.rxVersion}</p>}
     {job.rx && <details className="document-action"><summary>Production measurements</summary>
@@ -147,10 +147,10 @@ export function OpticalJobs(props: ViewProps & { params: URLSearchParams }) {
   const [error, setError] = useState("");
   const role = props.session.branches.find((branch) => branch.id === props.branchId)?.roles ?? [];
   const canCounter = role.includes("counter");
-  const canWork = canCounter || role.includes("dispensing");
-  const canReview = Boolean(props.branchId) && (canWork || role.includes("manager") || props.session.actor.owner);
+  const canWork = canCounter;
+  const canReview = Boolean(props.branchId) && (canWork || props.session.actor.owner);
   const path = counterPath(props.branchId) + "/jobs";
-  const branches = props.session.branches.filter(b=>props.session.actor.owner || b.roles.some(r=>["manager","counter","dispensing"].includes(r)));
+  const branches = props.session.branches.filter(b=>props.session.actor.owner || b.roles.some(r=>["counter","optometrist"].includes(r)));
   const scope = JSON.stringify(branches.map(b=>b.id));
   const single = useData<Row[]>(props.branchId ? path : null, props.token, props.revision);
   const [combined,setCombined] = useState<{scope:string;data?:Row[];error?:string}>();

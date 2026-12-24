@@ -23,7 +23,8 @@ export async function verifyOffline(connectionString: string) {
   try {
     const owner = await signIn("Demo Owner");
     const cashier = await signIn("Demo Cashier");
-    const stock = await signIn("Demo Stock Clerk");
+    const stock = await signIn("Demo Counter Staff");
+    const clinician = await signIn("Demo Optometrist");
     const branches = await check(call("GET","/branches",owner));
     const city = branches.find((branch: {code:string}) => branch.code === "ILOILO-CITY-DEMO").id;
     const pavia = branches.find((branch: {code:string}) => branch.code === "PAVIA-DEMO").id;
@@ -123,7 +124,7 @@ export async function verifyOffline(connectionString: string) {
     assert.deepEqual(captured[0],captured[1]);
     assert.equal((await position(city)).onHand,3);
     const secondObservation = await check(call("POST",api(city)+"/counts",stock,{...count,...op(),reason:"Another simultaneous observation"}));
-    await check(call("GET",api(city)+"/counts?ids="+secondObservation.id,cashier),403);
+    await check(call("GET",api(city)+"/counts?ids="+secondObservation.id,clinician),403);
     assert.deepEqual(await check(call("GET",api(pavia)+"/counts?ids="+secondObservation.id,stock)),[]);
     await adjust(city,"receipt",1);
     await adjust(city,"issue",1);

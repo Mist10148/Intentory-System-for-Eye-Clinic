@@ -109,7 +109,7 @@ try {
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
   const access = "auth/access";
-  const grants = [{branch:branch.id,role:"stock"}];
+  const grants = [{branch:branch.id,role:"counter"}];
   const approve = {action:"approve",subject:applicant,name:"Synthetic staff",grants};
   assert.equal((await call(access,owner,{...approve,grants:[{branch:branch.id,role:"owner"}]})).statusCode,400);
   assert.equal((await call(access,owner,approve)).statusCode,200);
@@ -123,7 +123,7 @@ try {
   for (const token of [applicant,invite]) {
     const session = (await call("session",token)).json();
     assert.equal(session.actor.owner,false);
-    assert.deepEqual(session.branches.map((b:{roles:string[]})=>b.roles),[["stock"]]);
+    assert.deepEqual(session.branches.map((b:{roles:string[]})=>b.roles),[["counter"]]);
   }
   console.log("Account forms, provider requests, one-time verification, assignments and owner restrictions passed.");
 } finally {

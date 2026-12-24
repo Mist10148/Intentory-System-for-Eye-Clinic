@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { inTransaction, lockPosition } from "./access.ts";
 import { auditPatient, branchParams, clinicalParams, patientFor, type ClinicalParams } from "./clinical-access.ts";
 import { appendJobEvent, checkAvailability, counterAccess, counterCommand, issueStock, jobFields, jobRoles, lockSale, lockShift,
-  managerRoles, manilaDay, nullableId, paymentFields, postPayment, requireActivation, reserveJob, resolveSubject, saleBalance,
+  manilaDay, nullableId, paymentFields, postPayment, requireActivation, reserveJob, resolveSubject, saleBalance,
   type JobInput, type Payment, type Subject } from "./counter.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
 import { checkProducts, checkVersion, linesOf, positiveUnits, requiredText, sortedLines, transitionFields, type Units } from "./procurement.ts";
@@ -14,7 +14,7 @@ type NewJob = Subject & JobInput & { requestKey: string; components: Units[] };
 type Action = "at_lab" | "ready" | "collected" | "cancelled" | "move_back" | "remake" | "warranty";
 type Transition = { requestKey: string; version: number; action: Action; reason: string; shiftId: string | null; payment: Payment | null };
 const base = "/api/counter/:branchId/jobs";
-const readRoles = [...jobRoles, ...managerRoles];
+const readRoles = [...jobRoles, "optometrist"];
 const selectJob = `j.id,'J-'||j.job_no AS reference,j.sale_id AS "saleId",j.status,j.version,
   j.created_at AS "createdAt",j.promised_on::text AS "promisedOn",j.ready_at AS "readyAt",
   j.lab,j.supplier,
@@ -69,9 +69,8 @@ export function registerOpticalJobs(app: FastifyInstance, pool: Pool, currentAct
          FROM ops.optical_jobs j LEFT JOIN ops.prescriptions r ON r.id=j.prescription_id WHERE j.id=$1 AND j.branch_id=$2`, [id, branchId]);
       if (!job) throw new OperationError(404, "Job not found in this branch.");
       const membership = await db.query<{ role: string }>(
-        "SELECT role FROM ops.memberships WHERE branch_id=$1 AND staff_id=$2 AND role=ANY($3::text[])", [branchId, actor.id, jobRoles]);
+        "SELECT role FROM ops.memberships WHERE branch_id=$1 AND staff_id=$2 AND role=ANY($3::text[])", [branchId, actor.id, readRoles]);
       const { patientId, rx, instructions, rxVersion, ...operations } = job;
-      const production = membership.rows.some(({ role }) => role === "dispensing");
       let patientName: string | undefined;
       if (membership.rowCount) {
         try {
@@ -94,7 +93,7 @@ export function registerOpticalJobs(app: FastifyInstance, pool: Pool, currentAct
          ORDER BY e.created_at,e.id`, [id, Boolean(patientName)]);
       const amounts = job.saleId ? await saleBalance(db, job.saleId) : null;
       return { ...operations, patientName, rxVersion: patientName ? rxVersion : undefined,
-        rx: patientName && production ? rx : undefined, instructions: patientName && production ? instructions : undefined,
+        rx: patientName ? rx : undefined, instructions: patientName ? instructions : undefined,
         components, events, amounts };
     });
   });
@@ -131,7 +130,7 @@ export function registerOpticalJobs(app: FastifyInstance, pool: Pool, currentAct
     const command = request.body;
     return inTransaction(pool, async (db) => {
       const reviewAction = command.action === "cancelled" || command.action === "move_back";
-      await counterAccess(db, actor, branchId, reviewAction ? readRoles : jobRoles, true, reviewAction);
+      await counterAccess(db, actor, branchId, jobRoles, true, reviewAction);
       if (command.payment) await counterAccess(db, actor, branchId, ["counter"], true);
       return counterCommand(db, request, actor, branchId, "job_transition", { ...command, id }, async () => {
         requireActivation(demo);

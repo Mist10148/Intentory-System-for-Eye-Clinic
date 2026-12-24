@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import { inTransaction } from "./access.ts";
 import { branchParams, clinicalParams, dateField, patientFor, validDate, type ClinicalParams } from "./clinical-access.ts";
-import { checkAvailability, counterAccess, counterCommand, issueStock, jobFields, lockSale, lockShift, managerRoles, manilaDay,
+import { checkAvailability, counterAccess, counterCommand, issueStock, jobFields, lockSale, lockShift, ownerApproval, manilaDay,
   nullableId, paymentFields, postPayment, requireActivation, reserveJob, resolveSubject, saleBalance,
   type JobInput, type Payment, type Subject } from "./counter.ts";
 import { OperationError, type Actor, type CurrentActor } from "./identity.ts";
@@ -23,7 +23,7 @@ const basketFields = {
   lines: linesOf({ quantity: positiveUnits, unitPrice: { ...unitCost, minimum: 1 }, reserved: { type: "boolean" } }),
 };
 const base = "/api/counter/:branchId";
-const readRoles = ["counter", ...managerRoles];
+const readRoles = ["counter"];
 const policyDefaults = { statutoryBasisPoints: 0, eligibleCategories: [], referralCentavos: 0 };
 
 async function counterSettings(db: Pool | PoolClient, branchId: string) {
@@ -93,12 +93,6 @@ async function quote(db: PoolClient, branchId: string, basket: Basket, subject: 
   return { ...subject, lines, subtotal, discount, total: subtotal - discount, readyTotal, referralPatientId, discountBasis };
 }
 
-export async function canManage(db: Pool | PoolClient, actor: Actor, branchId: string) {
-  if (actor.owner) return true;
-  const role = await db.query("SELECT 1 FROM ops.memberships WHERE staff_id=$1 AND branch_id=$2 AND role='manager'", [actor.id, branchId]);
-  return Boolean(role.rowCount);
-}
-
 export function registerCounterSales(app: FastifyInstance, pool: Pool, currentActor: CurrentActor, demo: boolean) {
   app.get<{ Params: Branch }>(base + "/settings", { schema: branchParams }, async (request) => {
     const actor = await currentActor(request);
@@ -131,7 +125,7 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
     const actor = await currentActor(request);
     const { branchId } = request.params;
     return inTransaction(pool, async (db) => {
-      await counterAccess(db, actor, branchId, managerRoles, true, true);
+      await counterAccess(db, actor, branchId, ownerApproval, true, true);
       return counterCommand(db, request, actor, branchId, "billing_account", request.body, async () => {
         const name = requiredText(request.body.name, "Account name");
         const { rows } = await db.query(`INSERT INTO ops.billing_accounts (branch_id,name,kind) VALUES ($1,$2,$3)
@@ -242,7 +236,7 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
     return inTransaction(pool, async (db) => {
       await db.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
       await counterAccess(db, actor, branchId, readRoles, false, true);
-      const manager = await canManage(db, actor, branchId);
+      const manager = actor.owner;
       const { from, to } = request.query;
       const args = [branchId, manager ? null : actor.id, from ? validDate(from) : null, to ? validDate(to) : null];
       if (from && to && from > to) throw new OperationError(400, "The start date must be before or equal to the end date.");
@@ -295,7 +289,7 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
     const actor = await currentActor(request);
     const { branchId, id } = request.params;
     await counterAccess(pool, actor, branchId, readRoles, false, true);
-    const allowed = await canManage(pool, actor, branchId);
+    const allowed = actor.owner;
     const { rows: [sale] } = await pool.query(
       `SELECT s.id,s.created_at AS "createdAt",s.subtotal::float8 AS subtotal,s.discount::float8 AS discount,
         s.discount_kind AS "discountKind",s.total::float8 AS total,b.name AS branch,a.name AS cashier,
@@ -364,7 +358,7 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
     const actor = await currentActor(request);
     const { branchId, id } = request.params;
     return inTransaction(pool, async (db) => {
-      await counterAccess(db, actor, branchId, ["counter", "dispensing", "optometrist"]);
+      await counterAccess(db, actor, branchId, ["counter", "optometrist"]);
       const patient = await patientFor(db, id, branchId, true);
       return (await db.query(
         `SELECT s.id,j.id AS "jobId",j.status,j.promised_on::text AS "promisedOn",s.created_at AS "createdAt",

@@ -85,7 +85,7 @@ async function createOrder(db: PoolClient, actor: Actor, input: Omit<Order, "req
 }
 
 async function orderFor(pool: Pool | PoolClient, actor: Actor, id: string) {
-  const ids = await scopeStock(pool, actor, undefined, true);
+  const ids = await scopeStock(pool, actor);
   const { rows } = await pool.query<OrderRow>(
     `SELECT id, branch_id AS "branchId", supplier_id AS "supplierId", version FROM ops.purchase_orders
      WHERE id=$1 AND branch_id=ANY($2::uuid[])`, [id, ids],
@@ -96,7 +96,7 @@ async function orderFor(pool: Pool | PoolClient, actor: Actor, id: string) {
 
 export function registerPurchasing(app: FastifyInstance, pool: Pool, currentActor: CurrentActor) {
   app.get<{ Querystring: Scope }>("/api/suppliers", { schema: scopeQuery }, async (request) => {
-    const ids = await scopeStock(pool, await currentActor(request), request.query.branchId, true);
+    const ids = await scopeStock(pool, await currentActor(request), request.query.branchId);
     const { rows } = await pool.query(
       `SELECT s.id, s.branch_id AS "branchId", b.name AS "branchName", s.name, s.contact
        FROM ops.suppliers s JOIN ops.branches b ON b.id=s.branch_id WHERE s.branch_id=ANY($1::uuid[]) ORDER BY s.name, b.name`, [ids],
@@ -133,12 +133,12 @@ export function registerPurchasing(app: FastifyInstance, pool: Pool, currentActo
     });
 
   app.get<{ Querystring: Scope }>("/api/purchase-orders", { schema: scopeQuery }, async (request) => {
-    const ids = await scopeStock(pool, await currentActor(request), request.query.branchId, true);
+    const ids = await scopeStock(pool, await currentActor(request), request.query.branchId);
     return (await pool.query(`${orderSummaries} WHERE o.branch_id=ANY($1::uuid[]) ORDER BY o.created_at DESC, o.id`, [ids])).rows;
   });
 
   app.get<{ Querystring: Scope }>("/api/supplier-payables", { schema: scopeQuery }, async (request) => {
-    const ids = await scopeStock(pool, await currentActor(request), request.query.branchId, true);
+    const ids = await scopeStock(pool, await currentActor(request), request.query.branchId);
     return (await pool.query(
       `SELECT b.id,b.order_id AS "orderId",b.branch_id AS "branchId",o.supplier_name AS supplier,
          branch.name AS "branchName",b.reference,b.due_date::text AS "dueDate",b.amount::float8 AS amount,
@@ -251,7 +251,7 @@ export function registerPurchasing(app: FastifyInstance, pool: Pool, currentActo
       const actor = await currentActor(request);
       const input = { ...request.body, billId: request.params.id };
       return inTransaction(pool, async (db) => {
-        const ids = await scopeStock(db, actor, undefined, true);
+        const ids = await scopeStock(db, actor);
         const { rows } = await db.query<{ branchId: string }>(
           `SELECT branch_id AS "branchId" FROM ops.supplier_bills WHERE id=$1 AND branch_id=ANY($2::uuid[])`, [input.billId, ids],
         );
@@ -278,7 +278,7 @@ export function registerPurchasing(app: FastifyInstance, pool: Pool, currentActo
 
   app.get<{ Querystring: Scope & { productId?: string } }>("/api/reorder-suggestions",
     { schema: { querystring: object(positionFields, []) } }, async (request) => {
-      const ids = await scopeStock(pool, await currentActor(request), request.query.branchId, true);
+      const ids = await scopeStock(pool, await currentActor(request), request.query.branchId);
       return (await pool.query(`${reorderRows} ORDER BY b.name,p.sku`, [ids, request.query.productId ?? null])).rows;
     });
 

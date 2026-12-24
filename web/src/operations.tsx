@@ -463,7 +463,7 @@ export function SyncQueue(props: OperationView & { shiftId?: string }) {
       </details>}
       {item.status === "resolved" && item.message && <p>{item.message}</p>}
       {(item.status === "staged" || item.status === "reviewed") && item.resultId &&
-        props.session.branches.some((branch) => branch.id === item.branchId && (props.session.actor.owner || branch.roles.includes("stock"))) &&
+        props.session.branches.some((branch) => branch.id === item.branchId && (props.session.actor.owner || branch.roles.includes("counter"))) &&
         <button className="link" onClick={() => props.navigate(counterRoute("/stock-counts", item.branchId, { count: item.resultId! }))}>Open count review</button>}
     </article>)}</div>
   </>;

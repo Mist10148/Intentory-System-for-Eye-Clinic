@@ -2,8 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { inTransaction, lockPosition } from "./access.ts";
 import { branchParams, clinicalParams, type ClinicalParams } from "./clinical-access.ts";
-import { canManage } from "./counter-sales.ts";
-import { counterAccess, counterCommand, lockSale, lockShift, managerRoles, paymentReference, requireActivation, saleBalance } from "./counter.ts";
+import { counterAccess, counterCommand, lockSale, lockShift, ownerApproval, paymentReference, requireActivation, saleBalance } from "./counter.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
 import { amount, requiredText } from "./procurement.ts";
 import { body, object, text, uuid } from "./validation.ts";
@@ -22,7 +21,7 @@ export function registerCounterReconciliation(app: FastifyInstance, pool: Pool, 
     const { branchId, id } = request.params;
     const command = request.body;
     return inTransaction(pool, async (db) => {
-      await counterAccess(db, actor, branchId, managerRoles, true, true);
+      await counterAccess(db, actor, branchId, ownerApproval, true, true);
       return counterCommand(db, request, actor, branchId, "sale_correction", { ...command, id }, async () => {
         requireActivation(demo);
         await lockSale(db, id);
@@ -110,8 +109,8 @@ export function registerCounterReconciliation(app: FastifyInstance, pool: Pool, 
   }, async (request) => {
     const actor = await currentActor(request);
     const { branchId } = request.params;
-    await counterAccess(pool, actor, branchId, ["counter", ...managerRoles], false, true);
-    const manager = await canManage(pool, actor, branchId);
+    await counterAccess(pool, actor, branchId, ["counter"], false, true);
+    const manager = actor.owner;
     return (await pool.query(`SELECT sh.id,a.name AS cashier,sh.opened_at AS "openedAt",sh.closed_at AS "closedAt",
       sh.cash_count::float8 AS count,sh.expected_cash::float8 AS expected,(sh.cash_count-sh.expected_cash)::float8 AS variance,
       CASE WHEN sh.closed_at IS NULL AND sh.cashier_id=$2 THEN json_build_object(
@@ -134,8 +133,8 @@ export function registerCounterReconciliation(app: FastifyInstance, pool: Pool, 
   app.get<{ Params: ClinicalParams }>(base + "/shifts/:id/payments", { schema: clinicalParams }, async (request) => {
     const actor = await currentActor(request);
     const { branchId, id } = request.params;
-    await counterAccess(pool, actor, branchId, ["counter", ...managerRoles], false, true);
-    const manager = await canManage(pool, actor, branchId);
+    await counterAccess(pool, actor, branchId, ["counter"], false, true);
+    const manager = actor.owner;
     const shift = await pool.query(`SELECT 1 FROM ops.counter_shifts
       WHERE id=$1 AND branch_id=$2 AND closed_at IS NOT NULL AND ($3 OR cashier_id=$4)`, [id, branchId, manager, actor.id]);
     if (!shift.rowCount) throw new OperationError(404, "Closed shift not found.");
@@ -149,7 +148,7 @@ export function registerCounterReconciliation(app: FastifyInstance, pool: Pool, 
     const actor = await currentActor(request);
     const { branchId, id } = request.params;
     return inTransaction(pool, async (db) => {
-      await counterAccess(db, actor, branchId, managerRoles, true, true);
+      await counterAccess(db, actor, branchId, ownerApproval, true, true);
       return counterCommand(db, request, actor, branchId, "shift_review", { ...request.body, id }, async () => {
         requireActivation(demo);
         const { rowCount } = await db.query(`INSERT INTO ops.shift_reviews (shift_id,actor_id,reason)

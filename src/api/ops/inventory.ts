@@ -108,7 +108,7 @@ export function registerInventory(app: FastifyInstance, pool: Pool, currentActor
   } }, async (request) => {
     const actor = await currentActor(request);
     const { branchId, productId, search, offset = 0 } = request.query;
-    const ids = await scopeStock(pool, actor, branchId, true);
+    const ids = await scopeStock(pool, actor, branchId);
     const { rows } = await pool.query(
       `SELECT m.id, m.branch_id AS "branchId", b.name AS "branchName", m.product_id AS "productId",
          p.sku, p.name, s.name AS actor, m.kind, m.quantity_delta AS delta, m.reason, m.reference,
@@ -145,7 +145,7 @@ export function registerInventory(app: FastifyInstance, pool: Pool, currentActor
           [actor.id, requestKey, payload],
         );
         if (!rows[0]?.matches) throw new OperationError(409, "This request key was already used for a different adjustment.");
-        const authorized = await scopeStock(db, actor, branchId, true);
+        const authorized = await scopeStock(db, actor, branchId);
         if (!authorized.length) throw new OperationError(403, "Stock access is required.");
         return rows[0].result;
       }

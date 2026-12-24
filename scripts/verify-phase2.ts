@@ -24,8 +24,7 @@ export async function verifyPhase2(connectionString: string) {
 
   try {
     const owner = await login("Demo Owner");
-    const stock = await login("Demo Stock Clerk");
-    const counter = await login("Demo Cashier");
+    const stock = await login("Demo Counter Staff");
     const clinician = await login("Demo Optometrist");
     const branches = await expect(call("GET", "/branches", owner));
     const city = branches.find((b: { code: string }) => b.code === "ILOILO-CITY-DEMO").id;
@@ -40,13 +39,13 @@ export async function verifyPhase2(connectionString: string) {
       const { rows } = await pool.query(
         "INSERT INTO ops.staff (provider,subject,name) VALUES ('demo',$1,$2) RETURNING id", [subject, name],
       );
-      await expect(call("PUT", `/branches/${branch}/memberships`, owner, { staffId: rows[0].id, role: "stock" }), 204);
+      await expect(call("PUT", `/branches/${branch}/memberships`, owner, { staffId: rows[0].id, role: "counter" }), 204);
     }
     const source = await login("Source clerk");
     const destination = await login("Destination clerk");
 
     await expect(call("GET", "/purchase-orders"), 401);
-    await expect(call("GET", "/suppliers", counter), 403);
+    await expect(call("GET", "/suppliers", clinician), 403);
     await expect(call("GET", "/supplier-payables", clinician), 403);
     await expect(call("GET", `/suppliers?branchId=${pavia}`, source), 403);
     const vendor = await expect(call("POST", "/suppliers", destination, {
@@ -107,7 +106,7 @@ export async function verifyPhase2(connectionString: string) {
     const payPath = `/supplier-bills/${bill.id}/payments`;
     const payment = { reference: "SYN-PAY-01", amount: 50000, paidDate: "2027-01-16", ...key() };
     await expect(call("POST", payPath, source, payment), 404);
-    await expect(call("POST", payPath, counter, payment), 403);
+    await expect(call("POST", payPath, clinician, payment), 403);
     const paid = await expect(call("POST", payPath, owner, payment));
     assert.equal(paid.outstanding, 76000);
     assert.deepEqual(await expect(call("POST", payPath, owner, payment)), paid);
@@ -129,7 +128,7 @@ export async function verifyPhase2(connectionString: string) {
     assert.deepEqual(await expect(call("POST", "/transfers", stock, draft)), transfer);
     assert.equal((await position(city)).onHand, sourceStart.onHand);
     await expect(call("GET", `/transfers?branchId=${pavia}`, source), 403);
-    await expect(call("GET", transferPath, counter), 403);
+    await expect(call("GET", transferPath, clinician), 403);
     await expect(call("GET", transferPath, destination));
     const dispatch = { version: 1, ...key() };
     await expect(call("POST", transferPath + "/dispatch", destination, dispatch), 403);
@@ -209,7 +208,7 @@ export async function verifyPhase2(connectionString: string) {
     assert.equal((await position(pavia)).onHand, destStart.onHand + 13);
 
     const destinationStaff = await pool.query("SELECT id FROM ops.staff WHERE subject='phase2-pavia'");
-    await expect(call("DELETE", `/branches/${pavia}/memberships/${destinationStaff.rows[0].id}/stock`, owner), 204);
+    await expect(call("DELETE", `/branches/${pavia}/memberships/${destinationStaff.rows[0].id}/counter`, owner), 204);
     await expect(call("POST", transferPath + "/receive", destination, receive), 403);
     console.log("Phase 2 purchasing, payables, transfers, stock reconciliation and branch access checks passed.");
   } finally {

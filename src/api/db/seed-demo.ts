@@ -109,13 +109,13 @@ try {
 
     const { rows: accounts } = await db.query<{ id: string; name: string }>("SELECT id,name FROM ops.staff WHERE provider='demo'");
     const account = (name: string) => accounts.find((entry) => entry.name === name)!.id;
-    const [owner, clerk, optometrist, dispenser] = ["Demo Owner", "Demo Stock Clerk", "Demo Optometrist", "Demo Dispenser"].map(account);
+    const [owner, clerk, optometrist] = ["Demo Owner", "Demo Counter Staff", "Demo Optometrist"].map(account);
     const cashiers = [account("Demo Cashier"), randomUUID(), randomUUID(), randomUUID()];
     // These cashiers post history for the other branches. They are inactive so the sign-in page stays short.
     await insert(db, "staff", "id,provider,subject,name,owner,active", ["Pavia", "Jaro", "Molo"].map((place, index) => ({
       id: cashiers[index + 1], provider: "demo", subject: `demo-history-${place.toLowerCase()}`, name: `${place} cashier`, owner: false, active: false,
     })));
-    for (const [staff, role] of [[clerk, "stock"], [optometrist, "optometrist"]]) {
+    for (const [staff, role] of [[clerk, "counter"], [optometrist, "optometrist"]]) {
       await db.query(`INSERT INTO ops.memberships (staff_id,branch_id,role) SELECT $1,unnest($2::uuid[]),$3 ON CONFLICT DO NOTHING`,
         [staff, branches, role]);
     }
@@ -291,14 +291,14 @@ try {
         version: { reserved: 1, at_lab: 2, ready: 3, collected: 4 }[status], at_lab_at: status === "reserved" ? null : later(1),
         ready_at: status === "ready" || collected ? later(4) : null });
       const reached = ["reserved", "at_lab", "ready", "collected"].slice(0, ["reserved", "at_lab", "ready", "collected"].indexOf(status) + 1);
-      reached.forEach((kind, step) => events.push({ id: randomUUID(), job_id: job, actor_id: step ? dispenser : actor, kind, reason: "",
+      reached.forEach((kind, step) => events.push({ id: randomUUID(), job_id: job, actor_id: step ? clerk : actor, kind, reason: "",
         created_at: step ? later([0, 1, 4, 5][step]!) : at }));
       for (const item of [frame, lens]) {
         const reservation = randomUUID();
         reservations.push({ id: reservation, branch_id, product_id: item.id, reference: job, quantity: 1, released_at: collected ? later(5) : null });
         if (!collected) reserved.set(key(branch_id, item.id), (reserved.get(key(branch_id, item.id)) ?? 0) + 1);
         components.push({ job_id: job, product_id: item.id, reservation_id: reservation,
-          issue_id: collected ? move(branch_id, item.id, dispenser!, "issue", -1, "Job collected", job, later(5)) : null });
+          issue_id: collected ? move(branch_id, item.id, clerk!, "issue", -1, "Job collected", job, later(5)) : null });
         lines.push({ id: randomUUID(), sale_id: id, product_id: item.id, sku: item.sku, name: item.name, quantity: 1, unit_price: item.price, discount: 0, job_id: job });
       }
       if (collected && total > deposit) pay(branch, Math.min(offset + 5, 0), id, total - deposit, later(5));

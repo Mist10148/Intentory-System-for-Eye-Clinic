@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool, PoolClient } from "pg";
-import { allowedBranches, inTransaction } from "./access.ts";
+import { allowedBranches, inTransaction, requireOwner } from "./access.ts";
 import { dateField, validDate } from "./clinical-access.ts";
 import { OperationError, type Actor, type CurrentActor } from "./identity.ts";
 import { object, uuid } from "./validation.ts";
@@ -31,9 +31,10 @@ export async function monthlyTargets(db: PoolClient, branchIds: string[], first:
   return rows;
 }
 export async function reportContext(db: PoolClient, actor: Actor, filter: ReportFilter) {
-  const allowed = await allowedBranches(db, actor, ["manager"]);
+  requireOwner(actor);
+  const allowed = await allowedBranches(db, actor, []);
   const requested = filter.branches?.map((id) => id.toLowerCase()) ?? allowed;
-  if ((!actor.owner && !allowed.length) || requested.some((id) => !allowed.includes(id))) {
+  if (requested.some((id) => !allowed.includes(id))) {
     throw new OperationError(403, "This report is outside your branch access.");
   }
   const from = filter.from ? validDate(filter.from) : null;

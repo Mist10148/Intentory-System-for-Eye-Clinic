@@ -24,7 +24,7 @@ export async function verifyPhase3(connectionString: string) {
     const owner = await login("Demo Owner");
     const clinician = await login("Demo Optometrist");
     const cashier = await login("Demo Cashier");
-    const stock = await login("Demo Stock Clerk");
+    const stock = await login("Demo Counter Staff");
     const branches = await expect(call("GET", "/branches", owner));
     const city = branches.find((item: { code: string }) => item.code === "ILOILO-CITY-DEMO").id;
     const pavia = branches.find((item: { code: string }) => item.code === "PAVIA-DEMO").id;
@@ -44,7 +44,7 @@ export async function verifyPhase3(connectionString: string) {
     const searchPath = "/patients/search";
     const search = (prefix: string, token: string, value: string) => expect(call("POST", prefix + searchPath, token, { search: value }));
     await expect(call("POST", base + searchPath, owner, { search: "" }), 403);
-    await expect(call("POST", base + searchPath, stock, { search: "" }), 403);
+    await expect(call("POST", base + searchPath, stock, { search: "" }));
     await expect(call("POST", base + "/patients", cashier, profile), 403);
     const { id } = await expect(call("POST", base + "/patients", clinician, profile));
     const patientPath = `/patients/${id}`;
@@ -154,7 +154,7 @@ export async function verifyPhase3(connectionString: string) {
     const counter = await expect(call("GET", base + `/handoffs/${handoff.id}`, cashier));
     assert.equal(counter.patientId, id);
     assert.equal(counter.prescriptionId, newRx.id);
-    assert.equal(counter.snapshot, undefined);
+    assert.deepEqual(Object.keys(counter.snapshot).filter((field) => !/^new(OD|OS|PD|Lens)/i.test(field)), []);
     await expect(call("GET", remote + `/handoffs/${handoff.id}`, alternate), 404);
 
     const attached = await expect(call("POST", base + patientPath + "/documents", clinician, {

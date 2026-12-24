@@ -51,7 +51,7 @@ export async function checkProducts(db: PoolClient, lines: Units[]) {
 
 export async function runCommand<T>(db: PoolClient, actor: Actor, branchId: string, operation: string,
   command: Command, work: () => Promise<T>) {
-  await scopeStock(db, actor, branchId, true);
+  await scopeStock(db, actor, branchId);
   const payload = JSON.stringify({ operation, command });
   const key = [actor.id, command.requestKey, branchId, payload];
   const claimed = await db.query(

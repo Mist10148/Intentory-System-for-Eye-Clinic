@@ -6,7 +6,7 @@ export type Db = Pool | PoolClient;
 export type ClinicalParams = { branchId: string; id: string };
 export const branchParams = { params: object({ branchId: uuid }) };
 export const clinicalParams = { params: object({ branchId: uuid, id: uuid }) };
-export const patientRoles = ["optometrist", "counter", "dispensing"];
+export const patientRoles = ["optometrist", "counter"];
 export const clinicalRoles = ["optometrist"];
 export const dateField = { type: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" };
 
@@ -23,7 +23,7 @@ export async function branchRole(db: Db, actor: Actor, branchId: string, permitt
     `SELECT m.role,b.active FROM ops.memberships m JOIN ops.branches b ON b.id=m.branch_id
      WHERE m.staff_id=$1 AND m.branch_id=$2 AND m.role=ANY($3::text[])`, [actor.id, branchId, permitted],
   );
-  if (!rows.length) throw new OperationError(403, "An assigned role at this branch is required.");
+  if (!rows.length) throw new OperationError(403, permitted.length ? "An assigned role at this branch is required." : "Owner access is required.");
   if (write && !rows[0]!.active) throw new OperationError(409, "Archived branches are read-only.");
   return rows.map((row) => row.role);
 }

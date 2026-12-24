@@ -13,7 +13,7 @@ const time = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: 
 export const timestamp = (value: string) => time.format(new Date(value));
 export const today = () => new Intl.DateTimeFormat("en-CA", { dateStyle: "short", timeZone: "Asia/Manila" }).format(new Date());
 export const cents = (value: FormDataEntryValue | string | null) => Math.round(Number(value) * 100);
-export const stockBranches = (session: Session) => session.branches.filter((branch) => session.actor.owner || branch.roles.includes("stock"));
+export const stockBranches = (session: Session) => session.branches.filter((branch) => session.actor.owner || branch.roles.includes("counter"));
 
 export function BranchOptions({ branches }: { branches: Branch[] }) {
   return <>

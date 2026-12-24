@@ -10,7 +10,7 @@ export async function rehearseCutover(connectionString: string) {
   const db = new pg.Client({ connectionString });
   await db.connect();
   try {
-    const { rows: [actor] } = await db.query("SELECT id FROM ops.staff WHERE name='Demo Stock Clerk'");
+    const { rows: [actor] } = await db.query("SELECT id FROM ops.staff WHERE name='Demo Counter Staff'");
     const measure = async () => (await db.query(`SELECT
       (SELECT count(*)::int FROM ops.products) AS products,
       (SELECT count(*)::int FROM ops.movements) AS movements,
