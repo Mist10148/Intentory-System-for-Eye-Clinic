@@ -126,6 +126,20 @@ export async function verifyOfflineBrowser(connectionString: string, rollout = f
               await secondTab.goto(origin + "/sync" + scope);
               await signIn(secondTab, "Demo Cashier");
             }
+            if (width === 390) {
+              const wallet = await context.newPage();
+              await wallet.goto(origin + "/checkout" + scope);
+              await signIn(wallet, "Demo Cashier");
+              await wallet.getByRole("button", { name: "Add " + sku, exact: true }).click();
+              await wallet.getByRole("button", { name: "E-wallet", exact: true }).click();
+              await context.setOffline(true);
+              await wallet.getByText(/You are offline. A sale with a customer/).first().waitFor();
+              await wallet.getByRole("button", { name: "Complete sale" }).click();
+              assert.equal(await wallet.getByText("Saved on this device · Pending sync.", { exact: true }).count(), 0);
+              assert.equal(await wallet.getByLabel("Units · " + sku).inputValue(), "1");
+              await wallet.close();
+              console.log("An e-wallet sale was not taken offline and its cart stayed.");
+            }
             await context.setOffline(true);
             await page.reload({ waitUntil: "domcontentloaded" });
             await page.getByText(/Using branch snapshot from/).waitFor();
@@ -148,6 +162,8 @@ export async function verifyOfflineBrowser(connectionString: string, rollout = f
             }
             await page.getByRole("button", { name: "Complete sale" }).click();
             await page.getByText("Saved on this device · Pending sync.", { exact: true }).waitFor();
+            await page.locator(".sync-indicator").getByText(/Offline · 1 waiting/).waitFor();
+            if (width === 390) await page.getByRole("listitem").filter({ hasText: sku }).getByText(/9 in stock/).first().waitFor();
             await page.goto(origin + "/sync" + scope);
             const card = page.locator("article").filter({ hasText: "Pending sync" });
             await card.getByText("Pending sync", { exact: true }).waitFor();

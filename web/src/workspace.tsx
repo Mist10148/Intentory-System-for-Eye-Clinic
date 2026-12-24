@@ -204,7 +204,8 @@ export function Workspace({ token, seedSession, signOut }: {
     "/jobs": "Job orders", "/sales": "Sales and balances", "/shifts": "Close shift", "/counter-settings": "Counter setup",
   };
   const localRoute = section === "/checkout" || section === "/stock-counts" || section === "/sync";
-  const pending = sync.entries.filter((entry) => entry.status === "pending" || entry.status === "review" || entry.status === "staged").length;
+  const waiting = sync.entries.filter((entry) => entry.status === "pending" || entry.status === "staged").length;
+  const failed = sync.entries.filter((entry) => entry.status === "review").length;
   const secondary = [
     [owner,"/dashboard","Dashboard"],
     [owner,"/staff-records","Staff records"], [manageAccess,"/access","Access management"],
@@ -255,7 +256,7 @@ export function Workspace({ token, seedSession, signOut }: {
           {session.demo && <span className="brand demo-tag">Demo data</span>}
           <div className="sync-indicator" data-online={sync.connection === "online"} role="status">
         {sync.connection === "online" ? "Online" : sync.connection === "sign-in" ? "Sign in to sync" : sync.connection === "checking" ? "Checking connection" : "Offline"}
-        {pending > 0 && ` · ${pending} to sync or review`}
+        {waiting > 0 && ` · ${waiting} waiting`}{failed > 0 && <> · <button className="link" onClick={() => navigate("/sync")}>{failed} need{failed === 1 ? "s" : ""} review</button></>}
       </div>
           <span className="role-tag">{owner ? "Owner" : labels.join(", ") || "Staff"}</span>
           <select aria-label="Active branch" value={selected?.id || ""} onChange={(event) => {

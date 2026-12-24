@@ -161,6 +161,18 @@ export async function verifyOffline(connectionString: string) {
     assert.equal(reviewed.reviewedQuantity,2);
     await check(call("POST",api(city)+`/enrollment/${countGrant.id}/revoke`,stock));
     await check(call("POST",api(city)+"/counts",stock,{...count,...op()}),409);
+    await check(call("GET","/offline-devices",cashier),403);
+    const devices = await check(call("GET","/offline-devices?branch="+city,owner)) as { deviceId: string; staffId: string; uses: string[] }[];
+    const device = devices.find((row) => row.deviceId === a.deviceId)!;
+    assert.deepEqual(device.uses,["sale"]);
+    assert(!devices.some((row) => row.deviceId === c.deviceId || row.deviceId === countGrant.deviceId));
+    const lost = { deviceId:device.deviceId,branchId:city,staffId:device.staffId };
+    await check(call("POST","/offline-devices/stop",cashier,lost),403);
+    await check(call("POST","/offline-devices/stop",owner,lost));
+    await check(call("POST","/offline-devices/stop",owner,lost),409);
+    assert.match((await check(call("POST",api(city)+"/sales",cashier,sale(a,shiftA)),409)).message,/grant is inactive/);
+    const stops = await pool.query("SELECT 1 FROM ops.audit_log WHERE entity='offline_leases' AND actor_id=(SELECT id FROM ops.staff WHERE name='Demo Owner')");
+    assert(stops.rowCount);
     console.log("Offline API checks passed for concurrent checkout, branch and device scope, review, and duplicate stock and cash posting.");
   } finally { await app.close(); }
 }

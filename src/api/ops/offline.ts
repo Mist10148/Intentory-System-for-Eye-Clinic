@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool, PoolClient } from "pg";
-import { allowedBranches, inTransaction, lockBranch, lockPosition, requireOwner } from "./access.ts";
+import { allowedBranches, inTransaction, lockBranch, lockPosition, requireOwner, writeQuery } from "./access.ts";
 import { addedTax, currentTax, lineTax, noTax, type TaxRate } from "./tax.ts";
 import { branchParams, branchRole, clinicalParams, type ClinicalParams } from "./clinical-access.ts";
 import { OperationError, type Actor, type CurrentActor } from "./identity.ts";
@@ -234,10 +234,29 @@ export function registerOffline(app: FastifyInstance, pool: Pool, currentActor: 
   app.post<{ Params: ClinicalParams }>("/api/operations/:branchId/enrollment/:id/revoke", { schema: clinicalParams }, async (request) => {
     const actor = await currentActor(request);
     const { branchId, id } = request.params;
-    const result = await pool.query(`UPDATE ops.offline_leases SET revoked_at=COALESCE(revoked_at,now())
+    const result = await writeQuery(pool, `UPDATE ops.offline_leases SET revoked_at=COALESCE(revoked_at,now())
       WHERE id=$1 AND branch_id=$2 AND (staff_id=$3 OR $4) RETURNING id`, [id, branchId, actor.id, actor.owner]);
     if (!result.rowCount) throw new OperationError(404, "Device grant not found.");
     return { revoked: true };
+  });
+
+  app.get<{ Querystring: { branch?: string } }>("/api/offline-devices", { schema: { querystring: object({ branch: uuid }, []) } }, async (request) => {
+    requireOwner(await currentActor(request));
+    return (await pool.query(`SELECT l.device_id AS "deviceId",l.branch_id AS "branchId",b.name AS branch,l.staff_id AS "staffId",s.name AS staff,
+        min(l.prepared_at) AS "preparedAt",max(l.expires_at) AS "expiresAt",array_agg(DISTINCT l.capability) AS uses
+      FROM ops.offline_leases l JOIN ops.branches b ON b.id=l.branch_id JOIN ops.staff s ON s.id=l.staff_id
+      WHERE l.revoked_at IS NULL AND l.expires_at>now() AND ($1::uuid IS NULL OR l.branch_id=$1)
+      GROUP BY l.device_id,l.branch_id,b.name,l.staff_id,s.name ORDER BY max(l.expires_at) DESC LIMIT 200`, [request.query.branch ?? null])).rows;
+  });
+  app.post<{ Body: { deviceId: string; branchId: string; staffId: string } }>("/api/offline-devices/stop", {
+    schema: body({ deviceId: uuid, branchId: uuid, staffId: uuid }),
+  }, async (request) => {
+    requireOwner(await currentActor(request));
+    const { deviceId, branchId, staffId } = request.body;
+    const { rowCount } = await writeQuery(pool, `UPDATE ops.offline_leases SET revoked_at=now() WHERE device_id=$1 AND branch_id=$2 AND staff_id=$3
+      AND revoked_at IS NULL AND expires_at>now()`, [deviceId, branchId, staffId]);
+    if (!rowCount) throw new OperationError(409, "That device can no longer work offline.");
+    return { stopped: rowCount };
   });
 
   app.post<{ Params: Branch; Body: Sale }>("/api/operations/:branchId/sales", { schema: { ...branchParams, body: object({

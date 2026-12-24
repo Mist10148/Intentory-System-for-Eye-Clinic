@@ -9,7 +9,7 @@ export type Shift = { id: string; openedAt: string };
 export type CaptureScope = { key: string; id: string; expiresAt: string; capturedAt: string; products: CatalogItem[];
   actorId: string; branchId: string; mode: Mode; deviceId: string; shift: Shift | null; session: Session; tax?: TaxRate };
 export type Intent = { key: string; actorId: string; branchId: string; mode: Mode; createdAt: string; label: string;
-  payload: { deviceId?: string | null; shiftId?: string; lines?: { quantity: number; unitPrice: number }[] };
+  payload: { deviceId?: string | null; shiftId?: string; lines?: { productId?: string; quantity: number; unitPrice: number }[] };
   details?: string[]; status: "pending" | "synced" | "review" | "staged" | "reviewed" | "resolved";
   message?: string; resultId?: string; attemptedAt?: string;
   reviewedAt?: string; reviewedQuantity?: number; movementId?: string | null };
@@ -76,6 +76,25 @@ export async function clearCapturedShift(actorId: string, branchId: string, shif
 export function pendingShiftSales(entries: Intent[], branchId: string, shiftId?: string) {
   return entries.filter((entry) => shiftId && entry.mode === "sale" && entry.branchId === branchId &&
     entry.payload.shiftId === shiftId && (entry.status === "pending" || entry.status === "review"));
+}
+
+// Units already promised by sales this device has not posted yet.
+export function unsentUnits(entries: Intent[], branchId: string) {
+  const units = new Map<string, number>();
+  for (const entry of entries) {
+    if (entry.mode !== "sale" || entry.branchId !== branchId || (entry.status !== "pending" && entry.status !== "review")) continue;
+    for (const line of entry.payload.lines ?? []) if (line.productId) units.set(line.productId, (units.get(line.productId) ?? 0) + line.quantity);
+  }
+  return units;
+}
+
+// Finished records leave the device after 30 days. Anything waiting or under review stays until someone settles it.
+export async function forgetFinished(actorId: string) {
+  const before = Date.now() - 30 * 86_400_000;
+  for (const entry of await readIntents(actorId)) {
+    if (!["synced", "reviewed", "resolved"].includes(entry.status) || Date.parse(entry.createdAt) > before) continue;
+    await transaction("intents", "readwrite", (store) => store.delete(entry.key));
+  }
 }
 
 export async function updateIntent(key: string, next: Partial<Intent>, allowed: Intent["status"][]) {

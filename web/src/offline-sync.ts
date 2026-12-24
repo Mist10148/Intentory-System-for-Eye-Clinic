@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api, write } from "./api";
-import { currentDevice, readIntents, updateIntent, type Intent } from "./offline-store";
+import { currentDevice, forgetFinished, readIntents, updateIntent, type Intent } from "./offline-store";
 
 type CountStatus = { id: string; reviewedAt: string | null; reviewedQuantity: number | null; movementId: string | null };
 
@@ -147,7 +147,7 @@ export function useOfflineSync(actorId: string, token: string, confirmed: () => 
     window.addEventListener("focus", wake);
     document.addEventListener("visibilitychange", onVisibility);
     const interval = window.setInterval(() => { if (!document.hidden) void sync(); }, 5000);
-    void sync();
+    void forgetFinished(actorId).catch(() => undefined).then(() => sync());
     return () => {
       alive = false;
       abort.abort();
