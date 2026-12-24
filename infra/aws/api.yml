@@ -16,6 +16,14 @@ Parameters:
   DataEncryptionKeysSecretArn:
     Type: String
     Description: Secrets Manager ARN containing DATA_ENCRYPTION_KEYS as a plain secret string
+  SmtpUrlSecretArn:
+    Type: String
+    Default: ""
+    Description: Optional Secrets Manager ARN containing SMTP_URL as a plain secret string. Leave empty to send no email
+  MailFrom:
+    Type: String
+    Default: ""
+    Description: Sender address for owner alerts. Required with SmtpUrlSecretArn
   MigrationDatabaseSecretArn:
     Type: String
     Description: Secrets Manager ARN containing the migration PostgreSQL URL as a plain secret string
@@ -56,6 +64,15 @@ Parameters:
     Type: Number
     Default: 0
     MinValue: 0
+Rules:
+  EmailSettingsTogether:
+    Assertions:
+      - Assert: !Or
+          - !And [!Equals [!Ref SmtpUrlSecretArn, ""], !Equals [!Ref MailFrom, ""]]
+          - !And [!Not [!Equals [!Ref SmtpUrlSecretArn, ""]], !Not [!Equals [!Ref MailFrom, ""]]]
+        AssertDescription: Set both SmtpUrlSecretArn and MailFrom, or neither
+Conditions:
+  SendsEmail: !Not [!Equals [!Ref SmtpUrlSecretArn, ""]]
 Resources:
   ApiLogs:
     Type: AWS::Logs::LogGroup
@@ -82,9 +99,11 @@ Resources:
             - { Name: WALK_IN_CASH_ENABLED, Value: !Ref WalkInCashEnabled }
             - { Name: OFFLINE_OPERATIONS_ENABLED, Value: !Ref OfflineOperationsEnabled }
             - { Name: PHASE4_COUNTER_ENABLED, Value: !Ref Phase4CounterEnabled }
+            - !If [SendsEmail, { Name: MAIL_FROM, Value: !Ref MailFrom }, !Ref AWS::NoValue]
           Secrets:
             - { Name: DATABASE_URL, ValueFrom: !Ref RuntimeDatabaseSecretArn }
             - { Name: DATA_ENCRYPTION_KEYS, ValueFrom: !Ref DataEncryptionKeysSecretArn }
+            - !If [SendsEmail, { Name: SMTP_URL, ValueFrom: !Ref SmtpUrlSecretArn }, !Ref AWS::NoValue]
           PortMappings:
             - { ContainerPort: 3000, Protocol: tcp }
           LogConfiguration:
