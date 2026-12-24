@@ -17,8 +17,8 @@ export async function verifyOwnerAlerts({ pool, send, owner, cashier, otherBranc
     assert.equal(result.statusCode, status, method + " " + path + " " + result.body);
     return result.body ? result.json() : undefined;
   }
-  const settings = { emailOn: false, email: "", emailKinds: ["variance", "discount", "refund", "late_job", "prc"], quietFrom: null, quietUntil: null, dailyAt: "08:00",
-    varianceOver: 0, discountOver: 20, refundOver: 0, lateAfter: 0 };
+  const settings = { emailOn: false, email: "", emailKinds: ["variance", "late_job", "prc"], quietFrom: null, quietUntil: null, dailyAt: "08:00",
+    varianceOver: 0, lateAfter: 0 };
   const mine = "owner_id=(SELECT id FROM ops.staff WHERE name='Demo Owner')";
   const events = async () => (await pool.query(`SELECT id,kind,event_key,title,detail FROM ops.owner_alerts WHERE ${mine}`)).rows as
     { id: string; kind: string; event_key: string; title: string; detail: string }[];
@@ -34,22 +34,18 @@ export async function verifyOwnerAlerts({ pool, send, owner, cashier, otherBranc
   assert.match(find("prc", ":30")!.title, /expires in 30 days/);
   assert.match(list.find((event) => event.kind === "late_job")!.title, /^Job J-\d+ is late$/);
   assert.match(list.find((event) => event.kind === "low_stock")!.title, /^Low stock: .+/, "The alert names the item");
-  assert(find("refund", ""), "Money paid back raises an alert");
+  assert(!list.some((event) => ["discount", "refund"].includes(event.kind)), "Discounts and money paid back raise no alert");
   const { rows: [clock] } = await pool.query("SELECT (now() AT TIME ZONE 'Asia/Manila')::time>='08:00' AS due");
   if (clock.due) assert(find("daily", yesterday));
   assert.equal(new Set(list.map((event) => event.kind + ":" + event.event_key)).size, list.length, "Each event alerts once");
 
-  // Discounts above the owner's limit, and not at it.
-  const discounted = async (discount: number) => (await pool.query(`INSERT INTO ops.counter_sales(branch_id,cashier_id,shift_id,subtotal,discount)
-    VALUES ($1,$2,$3,100000,$4) RETURNING id`, [city, cashier.id, shiftId, discount])).rows[0].id as string;
-  const [allowed, large] = [await discounted(20000), await discounted(35000)];
+  // Differences above the owner's limit, and not within it.
   await call("PUT", "/settings", settings, 403, cashier.token);
   await call("PUT", "/settings", { ...settings, varianceOver: 10000 }, 204);
   const [small, big] = [await closeShift(pavia, otherBranchCashier, 45000), await closeShift(pavia, otherBranchCashier, 35000)];
   await sweepOwnerAlerts(pool);
   list = await events();
-  assert(!find("discount", allowed) && !find("variance", small), "Amounts within the limits stay quiet");
-  assert.match(find("discount", large)!.detail, /^35% off a sale of ₱1,000\.00/);
+  assert(!find("variance", small), "Amounts within the limits stay quiet");
   assert.match(find("variance", big)!.title, /^Cash was ₱150\.00 short/);
 
   // The bell counts what this owner has not read.
@@ -75,7 +71,7 @@ export async function verifyOwnerAlerts({ pool, send, owner, cashier, otherBranc
   await call("PUT", "/settings", { ...on, ...hours }, 204);
   await call("POST", "/check");
   await closeShift(pavia, otherBranchCashier, 30000);
-  await discounted(40000);
+  await closeShift(pavia, otherBranchCashier, 31000);
   await call("POST", "/check");
   assert.equal(mails.sent.length, 0, "Quiet hours hold email back");
   await call("PUT", "/settings", on, 204);
