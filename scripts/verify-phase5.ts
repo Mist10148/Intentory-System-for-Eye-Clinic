@@ -175,6 +175,14 @@ export async function verifyPhase5(connectionString: string) {
     assert.equal(analytics.branchSales.reduce((sum:number,row:{net:number}) => sum + row.net, 0), money.totals.net);
     assert(analytics.branchSales.every((row:{id:string}) => row.id === analytics.branches[0].id));
     assert.equal(analytics.tables[1].rows[0][2], todayReport.metrics.collections.net);
+    const now = analytics.comparison;
+    assert.equal(now.to, calendar.yesterday, "One day compares with the day before");
+    assert.equal(now.branches.reduce((sum:number,row:{net:number}) => sum + row.net, 0), money.totals.net);
+    const before = await check(send("GET", `/reports/analytics?from=${now.from}&to=${now.to}&${both}`, owner));
+    for (const row of now.branches) {
+      const match = before.comparison.branches.find((item:{id:string}) => item.id === row.id);
+      assert.deepEqual([row.previous.net, row.previous.sales, row.previous.exams], [match.net, match.sales, match.exams]);
+    }
     const exports = "/reports/exports/" + analytics.snapshotId;
     const pdf = await send("GET", exports + "/pdf", owner);
     assert.equal(pdf.statusCode, 200, pdf.body);
@@ -191,8 +199,9 @@ export async function verifyPhase5(connectionString: string) {
     assert.equal((await pool.query("SELECT count(*)::int AS count FROM ops.report_export_events WHERE snapshot_id=$1",
       [analytics.snapshotId])).rows[0].count, 2);
 
-    await pool.query(`INSERT INTO ops.optical_jobs(branch_id,actor_id,patient_id,lab,supplier,instructions,promised_on)
-      SELECT $1,$2,id,'Synthetic lab','','',$3 FROM ops.patients WHERE home_branch_id=$1 LIMIT 1`, [city,cashier.id,calendar.yesterday]);
+    await pool.query(`WITH patient AS (INSERT INTO ops.patients(home_branch_id,first_name,last_name,middle_name,birth_date,profile) VALUES($1,'Late','Phase Five','','1980-01-01','{}') RETURNING id)
+      INSERT INTO ops.optical_jobs(branch_id,actor_id,patient_id,lab,supplier,instructions,promised_on)
+      SELECT $1,$2,id,'Synthetic lab','','',$3 FROM patient`, [city,cashier.id,calendar.yesterday]);
     await pool.query(`UPDATE ops.stock_positions SET reorder_override=999999 WHERE (branch_id,product_id)=
       (SELECT branch_id,product_id FROM ops.stock_positions WHERE branch_id=$1 ORDER BY product_id LIMIT 1)`, [city]);
     await Promise.all([sweepSyntheticAlerts(pool), sweepSyntheticAlerts(pool)]);

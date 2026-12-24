@@ -12,16 +12,29 @@ export type Analytics = {
   from: string; to: string; today: string; asOf: string; period: string;
   branchSales: { id: string; day: string; net: number }[];
   definitions: string[]; tables: ReportTable[];
+  comparison: { from: string; to: string; branches: (BranchTotals & { previous: BranchTotals })[] };
 };
+type BranchTotals = { id: string; name: string; net: number; sales: number; exams: number };
 const definitions = [
   "PHP centavos. Dates and periods use Asia/Manila.",
   "Sales include original orders after line discounts and signed corrections on their posting date. The count includes original orders once. Average sale is net sales divided by original sale count.",
   "Collections use payment and refund posting dates. Legacy cash contributes once. Tender mix uses the same signed payment amounts.",
+  "Changes compare with the same number of days just before, or with the same dates a year earlier for 12 months.",
   "Exams count finalized encounters by visit date. Amended encounters still count once.",
   "Job ages use the current snapshot and calendar days from job creation or the current lab handoff. Open jobs become late after their promised date.",
   "Shift variance is counted cash less expected cash in the closed shift snapshot. Use shift close date.",
   "Product and category totals use posted lines and sale or job corrections. New lines store the posting category. Older lines use the current catalog. Services appear when recorded as product lines. Physical restocking and refunds do not change net sales. Sales and collections include tax added on top of the price. Product and category totals leave it out.",
 ];
+
+async function branchTotals(db: PoolClient, args: readonly unknown[]): Promise<BranchTotals[]> {
+  return (await db.query(`WITH sales AS (SELECT "branchId" AS branch,sum(amount) AS net,count(*) FILTER (WHERE kind='original') AS orders
+      FROM (${drilldowns.sales}) records GROUP BY "branchId"),
+    exams AS (SELECT branch_id,count(*) AS count FROM ops.encounters WHERE branch_id=ANY($1::uuid[])
+      AND visit_date BETWEEN $2::date AND $3::date AND status='finalized' GROUP BY branch_id)
+    SELECT b.id,b.name,coalesce(s.net,0)::float8 AS net,coalesce(s.orders,0)::int AS sales,coalesce(e.count,0)::int AS exams
+    FROM ops.branches b LEFT JOIN sales s ON s.branch=b.id LEFT JOIN exams e ON e.branch_id=b.id
+    WHERE b.id=ANY($1::uuid[]) ORDER BY b.name,b.id`, [...args])).rows;
+}
 
 async function readAnalytics(db: PoolClient, scope: Awaited<ReturnType<typeof reportContext>>): Promise<Analytics> {
   const { args, ...context } = scope;
@@ -87,7 +100,13 @@ async function readAnalytics(db: PoolClient, scope: Awaited<ReturnType<typeof re
   const { rows: branchSales } = await db.query(`
     SELECT "branchId" AS id,${bucket("day")}::text AS day,sum(amount)::float8 AS net
       FROM (${drilldowns.sales}) events GROUP BY 1,2 ORDER BY 1,2`,params);
-  return { ...context, branchSales, asOf: context.asOf.toISOString(), definitions, tables };
+  // Twelve months compare with the same dates a year earlier; other ranges with the same number of days just before.
+  const { rows: [before] } = await db.query<{ from: string; to: string }>(`SELECT
+    (CASE WHEN $3 THEN $1::date-interval '1 year' ELSE $1::date-($2::date-$1::date+1) END)::date::text AS "from",
+    (CASE WHEN $3 THEN $2::date-interval '1 year' ELSE $1::date-1 END)::date::text AS "to"`, [args[1], args[2], month]);
+  const earlier = new Map((await branchTotals(db, [args[0], before!.from, before!.to])).map((row) => [row.id, row]));
+  const comparison = { ...before!, branches: (await branchTotals(db, args)).map((row) => ({ ...row, previous: earlier.get(row.id)! })) };
+  return { ...context, branchSales, comparison, asOf: context.asOf.toISOString(), definitions, tables };
 }
 
 export function registerAnalytics(app: FastifyInstance, pool: Pool, currentActor: CurrentActor) {

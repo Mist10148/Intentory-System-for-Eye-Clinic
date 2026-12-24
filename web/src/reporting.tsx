@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { stockRoles, useData } from "./api";
 import { RequestMessage, type ViewProps } from "./workspace";
 
@@ -15,7 +16,7 @@ export const pesos = (value: number) => money.format(value / 100);
 export const manilaTime = (value: string) => new Intl.DateTimeFormat("en-PH", {
   timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short",
 }).format(new Date(value));
-const labels: Record<string, string> = {
+export const kindLabels: Record<string, string> = {
   sales: "Sales", collections: "Collections", balances: "Balances", jobs: "Jobs",
   stock: "Stock", purchasing: "Purchasing", transfers: "Transfers", shifts: "Closed shifts",
   original: "Original sale", sale: "Sale correction", job: "Job correction", reserved: "Reserved",
@@ -23,6 +24,34 @@ const labels: Record<string, string> = {
   in_transit: "In transit", draft: "Draft", cash: "Cash", card: "Card", ewallet: "E-wallet",
   company: "Company", hmo: "HMO",
 };
+
+export const quantity = new Intl.NumberFormat("en-PH");
+export const wholePesos = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 0 });
+export const thousands = (centavos: number) => Math.abs(centavos) < 100_000 ? quantity.format(Math.round(centavos / 100))
+  : quantity.format(Math.round(centavos / 10_000) / 10) + "k";
+export const change = (now: number, before: number) => `${now >= before ? "Up" : "Down"} ${Math.round(Math.abs(now / before - 1) * 100)}%`;
+
+export function useNarrow() {
+  const [narrow, setNarrow] = useState(() => window.matchMedia("(max-width: 700px)").matches);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 700px)");
+    const update = () => setNarrow(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  return narrow;
+}
+
+// Round gridlines that cover every value, about three steps apart.
+export function gridFor(values: number[]) {
+  const low = Math.min(...values), high = Math.max(...values);
+  const rough = Math.max(high - low, Math.abs(high) / 4, 10_000) / 3;
+  const size = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 5, 10].map((part) => part * size).find((part) => part >= rough)!;
+  const first = Math.floor(low / step) * step;
+  const count = Math.max(1, Math.ceil(high / step) - first / step);
+  return Array.from({ length: count + 1 }, (_, index) => first + index * step);
+}
 
 export function reportFilters(branchId: string, params: URLSearchParams, fallback: string) {
   const filters = new URLSearchParams();
@@ -118,10 +147,10 @@ export function ReportRecords({ params, ...props }: ViewProps & { params: URLSea
     <ReportLink to={"/dashboard?" + back} navigate={props.navigate}>Back to dashboard</ReportLink>
     <RequestMessage error={result?.error} loading={!result} />
     {report && <section className="panel">
-      <h2>{labels[kind]}{params.get("exception") === "true" ? " needing attention" : ""}
-        {params.has("status") ? " · " + (labels[params.get("status")!] ?? "Open") : ""}</h2>
+      <h2>{kindLabels[kind]}{params.get("exception") === "true" ? " needing attention" : ""}
+        {params.has("status") ? " · " + (kindLabels[params.get("status")!] ?? "Open") : ""}</h2>
       <ReportContextLine report={report} />
-      <ReportTable title={labels[kind] ?? "Records"} headings={["Reference", "Branch", "Status or item", "Date", "Value"]}
+      <ReportTable title={kindLabels[kind] ?? "Records"} headings={["Reference", "Branch", "Status or item", "Date", "Value"]}
         rows={report.rows.map((row) => {
           const value = typeof row.amount === "number" ? pesos(row.amount) :
             typeof row.units === "number" ? `${row.units} units${typeof row.available === "number" ? ` · ${row.available} available` : ""}` :
@@ -137,7 +166,7 @@ export function ReportRecords({ params, ...props }: ViewProps & { params: URLSea
             : procurement && kind === "transfers" ? "/transfers" : "";
           if (destination) scope.set(({ "/sales": "sale", "/jobs": "job", "/shifts": "shift", "/inventory": "item", "/purchasing": "order", "/transfers": "transfer" })[destination]!, row.recordId);
           return [destination ? <ReportLink to={destination + "?" + scope} navigate={props.navigate}>{reference}</ReportLink> : reference,
-            report.branches.find((branch) => branch.id === row.branchId)?.name, String(row.name ?? labels[String(row.kind)] ?? ""),
+            report.branches.find((branch) => branch.id === row.branchId)?.name, String(row.name ?? kindLabels[String(row.kind)] ?? ""),
             row.day, value];
         })} />
       <Pager page={report.page} total={report.totalRows} href={page} navigate={props.navigate} />
