@@ -328,7 +328,9 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
                 : item.elsewhere ? `Out here, ${item.elsewhere.available} at ${item.elsewhere.branch}` : "Out of stock"}</small></span>
               <strong>{money(item.unitPrice ?? 0)}</strong>
               <span className="sale-add">{inCart > 0 && !done && <><button type="button" className="secondary" aria-label={"Remove one " + item.sku} disabled={frozen}
-                onClick={() => { setScanned(""); setQuantity(item, inCart - 1, setProductError); }}>−</button><b aria-label={inCart + " in this order"}>{inCart}</b></>}
+                onClick={(event) => {
+                  if (inCart === 1) event.currentTarget.parentElement?.querySelector<HTMLElement>("button:last-child")?.focus();
+                  setScanned(""); setQuantity(item, inCart - 1, setProductError); }}>−</button><b aria-label={inCart + " in this order"}>{inCart}</b></>}
                 <button key="add" type="button" className="secondary" aria-label={"Add " + item.sku} disabled={frozen || free <= inCart} onClick={() => add(item)}>{inCart > 0 && !done ? "+" : "Add"}</button></span></li>;
           })}</ul>
           {!term && !category && !allProducts && matches.length > 8 && <button type="button" className="secondary show-products" onClick={() => setAllProducts(true)}>Show all {matches.length} products</button>}
