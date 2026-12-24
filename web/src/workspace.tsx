@@ -112,7 +112,7 @@ export function Workspace({ token, seedSession, signOut }: {
     : owner ? "/dashboard" : counterBranch ? `/checkout?branch=${counterBranch.id}` : "/my-attendance";
   // Older links and bookmarks still open the screen that took over.
   const moved = ({ "/branches": owner ? "/settings" : "/my-attendance", "/prices": "/inventory",
-    "/handoffs": counterBranch ? "/checkout" : "/patients" } as Record<string, string>)[url.pathname];
+    "/handoffs": counterBranch ? "/checkout" : "/patients", ...(owner ? {} : { "/settings": "/sync" }) } as Record<string, string>)[url.pathname];
   if (moved) {
     url.searchParams.delete("page");
     if (url.pathname === "/prices") url.searchParams.set("view", "prices");
@@ -206,14 +206,16 @@ export function Workspace({ token, seedSession, signOut }: {
     "/inventory": "Inventory", "/ledger": "Stock history",
     "/purchasing": "Purchasing", "/transfers": "Stock transfers",
     "/patients": "Patient records", "/appointments": "Appointments",
-    "/checkout": "New sale", "/sync": "Sync queue",
+    "/checkout": "New sale",
     "/jobs": "Job orders", "/sales": "Sales and balances", "/shifts": "Close shift",
   };
   const settings = ([[owner, "/settings", "Branches"], [owner, "/counter-settings", "Discounts, tax and accounts"],
-    [owner, "/clinical-admin", "Diagnoses and licenses"], [manageAccess, "/access", "Staff sign-in"], [owner, "/activity", "Activity log"],
+    [owner, "/clinical-admin", "Diagnoses and licenses"], [manageAccess, "/access", "Staff sign-in"], [true, "/sync", "Sync queue"], [owner, "/activity", "Activity log"],
   ] as const).filter(([visible]) => visible);
+  // Staff who are not owners only have the sync queue here, for sales still held on their device.
+  const settingsHome = owner ? "/settings" : "/sync";
   const inSettings = settings.some(([, path]) => path === section);
-  const menuItem = exam ? "/eye-exams" : inSettings ? "/settings" : section === "/ledger" ? "/inventory" : section;
+  const menuItem = exam ? "/eye-exams" : inSettings ? settingsHome : section === "/ledger" ? "/inventory" : section;
   const localRoute = section === "/checkout" || section === "/sync";
   const waiting = sync.entries.filter((entry) => entry.status === "pending").length;
   const failed = sync.entries.filter((entry) => entry.status === "review").length;
@@ -227,7 +229,7 @@ export function Workspace({ token, seedSession, signOut }: {
     [canCheckout,"/checkout","Sales"],
     [canUseJobs,"/jobs","Job orders"], [canReviewSales,"/sales","Sales and balances"],
     [canReviewSales,"/shifts","Close shift"],
-    [true,"/my-attendance","My attendance"], [true,"/sync","Sync queue"], [owner,"/settings","Settings"],
+    [true,"/my-attendance","My attendance"], [true,settingsHome,"Settings"],
   ] as const;
   const order = ["/dashboard","/analytics","/inventory","/transfers","/patients","/eye-exams","/jobs"];
   // The counter starts from the sale; the owner starts from the numbers.
@@ -236,7 +238,7 @@ export function Workspace({ token, seedSession, signOut }: {
   const primary = order.flatMap((key) => secondary.filter(([visible,path]) => visible && path === key));
   const extra = secondary.filter(([visible,path]) => visible && !order.includes(path));
   const priority = owner ? ["/dashboard", canCheckout ? "/checkout" : "/shifts", "/jobs"] : [canCheckout ? "/checkout" : canFindPatients ? "/patients" : "/dashboard",
-    canCheckout ? "/jobs" : "/appointments", "/sync"];
+    canCheckout ? "/jobs" : "/appointments", canCheckout ? "/shifts" : "/jobs"];
   const phonePrimary = priority.flatMap((path) => secondary.filter((entry) => entry[0] && entry[1] === path));
   function nav(path: string, label: string) {
     const href = path === "/eye-exams" ? "/patients?" + query({branch:effectiveBranch || clinicianBranch?.id || "",tab:"checkups",
@@ -266,7 +268,7 @@ export function Workspace({ token, seedSession, signOut }: {
           {session.demo && <span className="brand demo-tag">Demo data</span>}
           <div className="sync-indicator" data-online={sync.connection === "online"} role="status">
         {sync.connection === "online" ? "Online" : sync.connection === "sign-in" ? "Sign in to sync" : sync.connection === "checking" ? "Checking connection" : "Offline"}
-        {waiting > 0 && ` · ${waiting} waiting`}{failed > 0 && <> · <button className="link" onClick={() => navigate("/sync")}>{failed} need{failed === 1 ? "s" : ""} review</button></>}
+        {waiting > 0 && <> · <button className="link" onClick={() => navigate("/sync")}>{waiting} waiting</button></>}{failed > 0 && <> · <button className="link" onClick={() => navigate("/sync")}>{failed} need{failed === 1 ? "s" : ""} review</button></>}
       </div>
           <span className="role-tag">{owner ? "Owner" : labels.join(", ") || "Staff"}</span>
           <select aria-label="Active branch" value={selected?.id || ""} onChange={(event) => {
