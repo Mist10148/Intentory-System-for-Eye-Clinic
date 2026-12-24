@@ -1,14 +1,13 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import { inTransaction } from "./access.ts";
-import { branchParams, branchRole, clinicalParams, clinicalRoles, patientFor, type ClinicalParams, type Db } from "./clinical-access.ts";
+import { branchRole, clinicalParams, clinicalRoles, patientFor, type ClinicalParams, type Db } from "./clinical-access.ts";
 import { OperationError, type Actor, type CurrentActor, type Identity } from "./identity.ts";
-import { body, object, uuid } from "./validation.ts";
+import { body } from "./validation.ts";
 
 const today = "(now() AT TIME ZONE 'Asia/Manila')::date";
 // A reminder can go out up to 30 days before the exam is due, so there is time to book.
 const notice = 30;
-const pageSize = 25;
 const channelFor = (consent: string) => `CASE WHEN ${consent}.storage_allowed AND ${consent}.recall_allowed THEN
   CASE WHEN p.profile->>'contactMethod'='email' AND nullif(btrim(p.profile->>'email'),'') IS NOT NULL THEN 'email'
        WHEN p.profile->>'contactMethod'='sms' AND nullif(btrim(p.profile->>'mobile'),'') IS NOT NULL THEN 'sms' END END`;
@@ -33,65 +32,16 @@ async function queueRecall(db: PoolClient, actor: Actor, branchId: string, id: s
      WHERE patient_id IN (SELECT ops.patient_identity_ids($1)) AND cycle_date=$2 ORDER BY created_at LIMIT 1`, [patient.id, due.cycle]);
   if (existing) {
     if (existing.branchId !== branchId.toLowerCase()) throw new OperationError(409, "A recall already exists for this cycle.");
-    return { id: existing.id, status: existing.status, added: false };
+    return { id: existing.id, status: existing.status };
   }
   const { rows: [saved] } = await db.query<{ id: string; status: string }>(
     `INSERT INTO ops.recalls (patient_id,branch_id,prescription_id,cycle_date,channel,status,actor_id)
      VALUES ($1,$2,$3,$4,$5,'queued',$6) RETURNING id,status`, [patient.id, branchId, due.id, due.cycle, channel, actor.id]);
   await db.query("INSERT INTO ops.recall_events (recall_id,actor_id,status) VALUES ($1,$2,'queued')", [saved!.id, actor.id]);
-  return { ...saved!, added: true };
+  return saved!;
 }
 
 export function registerRecalls(app: FastifyInstance, pool: Pool, currentActor: CurrentActor, identity: Identity) {
-  app.get<{ Params: { branchId: string }; Querystring: { page?: number; show?: "todo" | "sent" } }>("/api/clinical/:branchId/recalls", {
-    schema: { ...branchParams, querystring: object({ page: { type: "integer", minimum: 1, maximum: 100000 }, show: { type: "string", enum: ["todo", "sent"] } }, []) },
-  }, async (request) => {
-    const { branchId } = request.params;
-    const { page = 1, show = "todo" } = request.query;
-    await branchRole(pool, await currentActor(request), branchId, clinicalRoles);
-    const { rows } = await pool.query(
-      `WITH RECURSIVE roots AS (
-         SELECT id,id AS root FROM ops.patients WHERE merged_into IS NULL
-         UNION ALL SELECT p.id,r.root FROM ops.patients p JOIN roots r ON p.merged_into=r.id
-       ), latest AS (SELECT DISTINCT ON (r.root) r.root,least(rx.follow_up_due,rx.valid_until) AS due,rx.valid_until<${today} AS expired
-         FROM ops.prescriptions rx JOIN roots r ON r.id=rx.patient_id ORDER BY r.root,rx.created_at DESC,rx.version DESC,rx.id),
-       list AS (SELECT p.id,'P-'||p.patient_no AS "patientNumber",concat_ws(' ',p.first_name,p.last_name) AS name,latest.due,latest.expired,
-           ${channelFor("c")} AS channel,CASE WHEN c.recall_allowed IS NOT TRUE THEN 'consent' ELSE 'contact' END AS missing,
-           sent.id AS "recallId",sent.status
-         FROM latest JOIN ops.patients p ON p.id=latest.root ${latestConsent}
-         LEFT JOIN LATERAL (SELECT q.id,q.status FROM ops.recalls q JOIN roots r ON r.id=q.patient_id
-           WHERE r.root=p.id AND q.cycle_date=latest.due ORDER BY q.created_at LIMIT 1) sent ON true
-         WHERE latest.due<=${today}+${notice} AND p.home_branch_id=$1)
-       SELECT id,"patientNumber",name,due::text,expired,channel,missing,"recallId",status,count(*) OVER ()::int AS total,
-         (count(*) FILTER (WHERE channel IS NOT NULL) OVER ())::int AS ready
-       FROM list WHERE CASE WHEN $2='sent' THEN "recallId" IS NOT NULL ELSE "recallId" IS NULL END
-       ORDER BY channel IS NULL,due,name,id LIMIT ${pageSize} OFFSET $3`, [branchId, show, (page - 1) * pageSize]);
-    return { rows: rows.map(({ total: _, ready: __, ...row }) => row), total: rows[0]?.total ?? 0, ready: rows[0]?.ready ?? 0, page, pageSize,
-      syntheticDelivery: identity.mode === "demo" };
-  });
-  // Queues several at once. One patient who cannot be reminded does not stop the others.
-  app.post<{ Params: { branchId: string }; Body: { patients: string[] } }>("/api/clinical/:branchId/recalls",
-    { schema: { ...branchParams, ...body({ patients: { type: "array", minItems: 1, maxItems: pageSize, uniqueItems: true, items: uuid } }) } }, async (request) => {
-      const { branchId } = request.params;
-      const actor = await currentActor(request);
-      return inTransaction(pool, async (db) => {
-        await branchRole(db, actor, branchId, clinicalRoles, true);
-        const result = { queued: 0, skipped: 0 };
-        for (const id of [...request.body.patients].sort()) {
-          await db.query("SAVEPOINT recall");
-          try {
-            const { added } = await queueRecall(db, actor, branchId, id);
-            result[added ? "queued" : "skipped"]++;
-          } catch (problem) {
-            if (!(problem instanceof OperationError)) throw problem;
-            await db.query("ROLLBACK TO SAVEPOINT recall");
-            result.skipped++;
-          }
-        }
-        return result;
-      });
-    });
-
   app.get<{ Params: ClinicalParams }>("/api/clinical/:branchId/patients/:id/recalls", { schema: clinicalParams }, async (request) => {
     const { branchId, id } = request.params;
     await branchRole(pool, await currentActor(request), branchId, clinicalRoles);
@@ -110,8 +60,7 @@ export function registerRecalls(app: FastifyInstance, pool: Pool, currentActor: 
     const actor = await currentActor(request);
     return inTransaction(pool, async (db) => {
       await branchRole(db, actor, branchId, clinicalRoles, true);
-      const { added: _, ...recall } = await queueRecall(db, actor, branchId, id);
-      return recall;
+      return queueRecall(db, actor, branchId, id);
     });
   });
   app.post<{ Params: ClinicalParams; Body: { simulateFailure: boolean } }>("/api/clinical/:branchId/recalls/:id/deliver",
