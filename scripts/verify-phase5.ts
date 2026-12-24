@@ -3,11 +3,16 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { buildApp } from "../src/api/app.ts";
 import { verifyStaffTime } from "./verify-staff-time.ts";
-import { sweepSyntheticAlerts } from "../src/api/ops/owner-alerts.ts";
+import type { Mail } from "../src/api/ops/mail.ts";
+import { verifyOwnerAlerts } from "./verify-owner-alerts.ts";
 
 export async function verifyPhase5(connectionString: string) {
   const pool = new pg.Pool({ connectionString });
-  const app = buildApp(pool, undefined, { mode: "demo" });
+  const mails = { sent: [] as Mail[], problem: "" };
+  const app = buildApp(pool, undefined, { mode: "demo" }, async (mail) => {
+    if (mails.problem) throw Object.assign(new Error("Synthetic provider refusal for " + mail.to), { code: mails.problem, responseCode: 451 });
+    mails.sent.push(mail);
+  });
   type Method = "GET" | "POST" | "PUT";
   const send = (method: Method, path: string, token?: string, payload?: object) =>
     app.inject({ method, url: "/api" + path, payload, headers: token ? { authorization: "Bearer " + token } : {} });
@@ -206,32 +211,7 @@ export async function verifyPhase5(connectionString: string) {
       SELECT $1,$2,id,'Synthetic lab','','',$3 FROM patient`, [city,cashier.id,calendar.yesterday]);
     await pool.query(`UPDATE ops.stock_positions SET reorder_override=999999 WHERE (branch_id,product_id)=
       (SELECT branch_id,product_id FROM ops.stock_positions WHERE branch_id=$1 ORDER BY product_id LIMIT 1)`, [city]);
-    await Promise.all([sweepSyntheticAlerts(pool), sweepSyntheticAlerts(pool)]);
-    const alerts = await check(send("GET", "/reports/alerts", owner));
-    const { rows: events } = await pool.query(`SELECT kind,event_key,state,attempts FROM ops.owner_alerts WHERE owner_id=
-      (SELECT id FROM ops.staff WHERE name='Demo Owner')`);
-    assert(events.some((event) => event.kind === "variance" && event.event_key === shift.id));
-    assert(events.some((event) => event.kind === "prc" && event.event_key.endsWith(":60")));
-    assert(events.some((event) => event.kind === "prc" && event.event_key.endsWith(":30")));
-    assert(events.some((event) => event.kind === "late_job"));
-    assert(events.some((event) => event.kind === "low_stock"));
-    const { rows: [clock] } = await pool.query("SELECT (now() AT TIME ZONE 'Asia/Manila')::time>='08:00' AS summary_due");
-    if (clock.summary_due) assert(events.some((event) => event.kind === "daily" && event.event_key === calendar.yesterday));
-    assert(events.every((event) => event.state === "sent" && event.attempts === 1));
-    const identities = new Set(events.map((event) => event.kind + ":" + event.event_key));
-    assert.equal(identities.size, events.length);
-    await sweepSyntheticAlerts(pool);
-    assert.equal((await check(send("GET", "/reports/alerts", owner))).total, alerts.total);
-    const { rows: [failureShift] } = await pool.query(`INSERT INTO ops.counter_shifts(branch_id,cashier_id,closed_at,cash_count,expected_cash)
-      VALUES ($1,$2,now(),10,0) RETURNING id`, [pavia,secondCashier.id]);
-    await sweepSyntheticAlerts(pool, true);
-    const { rows: [failed] } = await pool.query(`SELECT a.id,a.attempts,a.state FROM ops.owner_alerts a
-      JOIN ops.staff s ON s.id=a.owner_id WHERE s.name='Demo Owner' AND a.kind='variance' AND a.event_key=$1`, [failureShift.id]);
-    assert(failed);
-    assert.equal(failed.state, "failed");
-    await check(send("POST", "/reports/alerts/" + failed.id + "/retry", owner));
-    const { rows: [retried] } = await pool.query("SELECT state,attempts FROM ops.owner_alerts WHERE id=$1", [failed.id]);
-    assert.deepEqual(retried, { state: "sent", attempts: 2 });
+    await verifyOwnerAlerts({ pool, app, send, owner, cashier, otherBranchCashier: secondCashier, city, pavia, shiftId: shift.id, yesterday: calendar.yesterday, mails });
     await check(send("GET", "/reports/alerts", cashier.token), 403);
     console.log("Phase 5 API passed for scoped reports, staff privacy, posted dates, targets, commissions, exports and alert deduplication.");
   } finally {
