@@ -13,9 +13,11 @@ type RecordData = ReportContext & { page: number; totalRows: number; rows: Repor
 type ReportRow = Record<string, string | number | boolean | null> & { id: string; branchId: string; recordId: string };
 const money = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
 export const pesos = (value: number) => money.format(value / 100);
-export const manilaTime = (value: string) => new Intl.DateTimeFormat("en-PH", {
-  timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short",
-}).format(new Date(value));
+export const manilaTime = (value: string) => {
+  const date = new Date(value);
+  return `${date.toLocaleDateString("en-GB", { timeZone: "Asia/Manila", day: "numeric", month: "short", year: "numeric" })}, ${
+    date.toLocaleTimeString("en-PH", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" })}`;
+};
 export const kindLabels: Record<string, string> = {
   sales: "Sales", collections: "Collections", balances: "Balances", jobs: "Jobs",
   stock: "Stock", purchasing: "Purchase orders", transfers: "Transfers", shifts: "Closed shifts",
