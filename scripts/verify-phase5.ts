@@ -177,6 +177,19 @@ export async function verifyPhase5(connectionString: string) {
       assert.equal(analytics.tables.length, 7);
       assert.equal(analytics.tables[1].rows.length, period === "12m" ? 12 : period === "30d" ? 30 : 7);
     }
+    // Two tabs clear the same old report. The second waits, then still gets its numbers.
+    const tab = await pool.connect();
+    try {
+      const { rows: [old] } = await tab.query(`INSERT INTO ops.report_snapshots(actor_id,branch_ids,data,expires_at)
+        SELECT id,'{}','{}',now()-interval '1 hour' FROM ops.staff WHERE name='Demo Owner' RETURNING id`);
+      await tab.query("BEGIN");
+      await tab.query("DELETE FROM ops.report_snapshots WHERE id=$1", [old.id]);
+      const waiting = send("GET", "/reports/analytics?" + date, owner);
+      const settled = Promise.resolve(waiting).catch(() => undefined);
+      await Promise.race([settled, new Promise((resolve) => setTimeout(resolve, 500))]);
+      await tab.query("COMMIT");
+      await check(waiting);
+    } finally { tab.release(); }
     const analytics = await check(send("GET", "/reports/analytics?" + date, owner));
     assert.equal(analytics.tables[0].rows[0][1], money.totals.net);
     assert.equal(analytics.branchSales.reduce((sum:number,row:{net:number}) => sum + row.net, 0), money.totals.net);

@@ -112,10 +112,11 @@ async function readAnalytics(db: PoolClient, scope: Awaited<ReturnType<typeof re
 export function registerAnalytics(app: FastifyInstance, pool: Pool, currentActor: CurrentActor) {
   app.get<{ Querystring: ReportFilter }>("/api/reports/analytics", { schema: { querystring: object(filterFields, []) } }, async (request) => {
     const actor = await currentActor(request);
+    // Outside the report's transaction, so two open tabs clearing the same old copies cannot fail each other.
+    await pool.query("DELETE FROM ops.report_snapshots WHERE actor_id=$1 AND expires_at<=now()", [actor.id]);
     return inTransaction(pool, async (db) => {
       await db.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ");
       const scope = await reportContext(db, actor, request.query);
-      await db.query("DELETE FROM ops.report_snapshots WHERE actor_id=$1 AND expires_at<=now()", [actor.id]);
       const analytics = await readAnalytics(db, scope);
       const { rows: [snapshot] } = await db.query(`INSERT INTO ops.report_snapshots(actor_id,branch_ids,data)
         VALUES ($1,$2,$3) RETURNING id,expires_at AS "expiresAt"`, [actor.id, scope.args[0], JSON.stringify(analytics)]);
