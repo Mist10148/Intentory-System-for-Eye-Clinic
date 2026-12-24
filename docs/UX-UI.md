@@ -120,3 +120,12 @@ Walk-in cash remains available offline on prepared devices. A card or e-wallet c
 - Categories, detailed balances and product entry sit under one disclosure below the table.
 - **Transfer stock** creates and dispatches in one step. Stock leaves the source at once and reaches the destination only when that branch confirms the count. The demo moved both at once, which the stock ledger rules do not allow.
 - **Save as a draft to send later** and **Send several items or add a note** keep the longer flow. Recent movements shows transfers and stock received, with **Confirm receipt** for shipments on the way to a branch the person manages. **See all transfers** is paged and filtered on the server.
+
+### Job orders and close shift
+
+- The board has **Ordered**, **At the lab**, **Ready for pickup** and **Collected today**, oldest first. A card shows the patient, items, branch, promised date and balance. Five or more days at the lab, or a passed promised date, shows a red label.
+- **Send to lab** and **Mark ready** work from the card. **Hand over** asks first because it issues the stock. A card with a balance opens the payment step instead. Moving a job back asks for a reason.
+- A collected job cannot be undone from the board, unlike the demo, because its stock has been issued. The owner corrects it from the sale.
+- Search covers job number, patient and lab. **Past jobs** pages through collected and cancelled jobs.
+- Close shift hides the expected cash until the count is in, then shows whether it matches or how much it is short or over. The owner reviews any difference.
+- Sales, collections, balances, handoffs and shifts are paged by the server and say how many records there are.
