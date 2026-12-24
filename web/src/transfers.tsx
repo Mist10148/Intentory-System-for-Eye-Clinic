@@ -138,7 +138,7 @@ function TransferForm({ props, close }: { props: ViewProps & Params; close: () =
 function Dispatch({ props, transfer }: { props: ViewProps; transfer: TransferDetail }) {
   const mutation = useSave(props);
   return <section className="panel item-detail">
-    <h2>Dispatch from {transfer.source}</h2><p>{transfer.units} units will leave source stock and stay in transit until receipt.</p>
+    <h2>Dispatch from {transfer.source}</h2><p>{transfer.units} {transfer.units === 1 ? "unit" : "units"} will leave source stock and stay in transit until receipt.</p>
     <RequestMessage error={mutation.error} />
     <div className="actions"><button disabled={mutation.busy} onClick={() =>
       void mutation.post(`/transfers/${transfer.id}/dispatch`, { version: transfer.version }, "Transfer dispatched.")}>Confirm dispatch</button></div>

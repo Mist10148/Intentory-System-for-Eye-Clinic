@@ -67,7 +67,7 @@ export function AccountForm({signIn, busy, clear}: {
     } finally { setSending(false); }
   }
   return <>
-    <h2>{titles[flow]}</h2>
+    <h1>{titles[flow]}</h1>
     {notice && <p role="status" className="notice success">{notice}</p>}
     {error && <p role="alert" className="notice error">{error}</p>}
     {flow === "register" && <p className="muted">Confirm your email to request access from the clinic owner.</p>}

@@ -181,8 +181,8 @@ export function ProfileForm({ props, base, patient, clinical, close }: {
         <p><strong>This may be the same person as an existing patient</strong></p>
         <ul>{warning.matches.map((match) => <li key={match.id}>
           <button type="button" className="link" onClick={() => props.navigate(patientRoute(props.branchId, { patient: match.id }))}>
-            {patientName(match)} · {match.patientNumber} · born {shortDate(match.birthDate)}</button>
-          <span className="muted"> {[match.reason, match.mobile].filter(Boolean).join(" · ")}</span></li>)}</ul>
+            {patientName(match)}, {match.patientNumber}, born {shortDate(match.birthDate)}</button>
+          <span className="muted"> {[match.reason, match.mobile].filter(Boolean).join(", ")}</span></li>)}</ul>
         <p>Open the record to check it. Nothing has been saved yet.</p>
         <button type="button" className="secondary" disabled={busy} onClick={() => void save(warning.values, true)}>Save as a separate patient</button>
       </div>}
@@ -285,7 +285,7 @@ function RelationshipPanel({ props, patient, base }: PatientProps) {
     <ul>{family?.data?.map((member) => <li key={member.id + member.direction}>
       <button className="link" onClick={() => props.navigate(patientRoute(props.branchId, { patient: member.id }))}>
         {patientName(member)}</button>
-      <span> · {member.direction === "reverse" ? `${patient.firstName} is their ${member.relation.toLowerCase()}` : member.relation}
+      <span>, {member.direction === "reverse" ? `${patient.firstName} is their ${member.relation.toLowerCase()}` : member.relation}
         {member.guardian && (member.direction === "reverse" ? `, verified guardian of this ${member.age < 18 ? "child" : "patient"}` : ", verified guardian")}</span>
     </li>)}</ul>
     <details className="document-action"><summary>Manage a family link</summary>
@@ -366,7 +366,7 @@ function GrantsPanel({ props, patient, base }: PatientProps) {
       {grants.data.history.length > 0 && <ul>{grants.data.history.map((entry, index) => <li key={index}>
         {(entry.action === "branch_granted" ? "Granted to " : "Removed from ") +
             (grants.data!.branches.find((branch) => branch.id === entry.detail.receivingBranchId)?.name ?? "Branch")}
-         by {entry.actor}: {entry.detail.reason}
+        {" by "}{entry.actor}: {entry.detail.reason}
       </li>)}</ul>}
     </details>}
   </section>;
@@ -393,7 +393,7 @@ export function PatientOverview(args: PatientProps & { editable: boolean }) {
     <div className="cards">{visibleGroups.map(([name, fields]) => {
         const present = fields.filter(([key]) => patient.profile[key] !== undefined && patient.profile[key] !== "");
         return present.length > 0 && <section className="panel record-card" key={name}><h2>{name}</h2>
-          <dl className="profile-values">{present.map(([key, label]) => <div key={key}><dt>{label}</dt>
+          <dl className="profile-values contact-values">{present.map(([key, label]) => <div key={key}><dt>{label}</dt>
             <dd>{typeof patient.profile[key] === "boolean" ? patient.profile[key] ? "Yes" : "No" : patient.profile[key]}</dd></div>)}</dl>
         </section>;
       })}</div>

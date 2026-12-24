@@ -266,7 +266,7 @@ function VisitForm({ args, visit, previous, close }: { args: PatientProps; visit
 
 function ExamReadout({ data }: { data: ExamData }) {
   return <>
-    <div className="cards">{examSections.map((section) => {
+    <div className="exam-readout">{examSections.map((section) => {
       const filled = section.fields.filter((field) => data.values[field.key] !== undefined && data.values[field.key] !== "");
       return filled.length > 0 && <section className="document-line" key={section.title}><h2>{section.title}</h2>
         <dl className="profile-values">{filled.map((field) => <div key={field.key}><dt>{field.label}</dt>

@@ -5,7 +5,7 @@ The Dashboard helps the owner decide what needs attention now and how the last 1
 ## Design sources
 
 - The optical branch demo's `dash`, `chart`, `analytics` and `trend` functions illustrate KPI shortcuts, sales trends, branch toggles and job stages. See the [source coverage](TRACEABILITY.md).
-- The [optical demo](../inventory_context/optical-system-demo.html) supplies the white cards, typography and branch comparison. The dashboard adds keyboard inspection of daily sales and the monthly targets required by the PDF. Expired prescription details remain restricted to clinical roles.
+- The [optical demo](../inventory_context/optical-system-demo.html) supplies the branch comparison and the order of the first view. The look comes from [DESIGN.md](../DESIGN.md). The dashboard adds keyboard inspection of daily sales and the monthly targets required by the PDF. Expired prescription details remain restricted to clinical roles.
 - Use lines for daily flows and horizontal bars for counts with a common zero. Pair each figure with text or exact values and let its container shrink. Keep any table overflow local and aim for one-dimensional page reflow at 320 CSS pixels. [ONS chart selection](https://service-manual.ons.gov.uk/data-visualisation/chart-types/choosing-a-chart-type) · [W3C complex images](https://www.w3.org/WAI/tutorials/images/complex/) · [WCAG reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)
 - Blur and shadows increase paint cost. Limit effects to a few control surfaces. Respect reduced motion. [web.dev paint complexity](https://web.dev/articles/simplify-paint-complexity-and-reduce-paint-areas)
 - Lead time and safety stock affect reorder planning. The clinic uses an explicit branch override or catalog reorder point, with the inclusive threshold already defined by INV-02. Stock guidance should link to the existing reorder action. [Oracle reorder planning](https://docs.oracle.com/cd/E18727-01/doc.121/e13450/T291651T292324.htm)
@@ -58,6 +58,6 @@ Check this section with the default, preset and custom dates, one and several br
 
 ## Implementation evidence
 
-The dashboard ships through the Phase 5 report endpoint. The [browser check](../scripts/verify-dashboard-browser.ts) runs Chromium at 1280 and 1440 CSS px, tablet at 768 and 1024 px, and phones at 320, 360 and 390 px. It covers the cards and attention links, one-day links, chart points and exact values, keyboard and emulated touch, tablet bottom navigation, loading and empty periods, stale snapshots on age and failed refresh, clearing data on a 403, and saving a monthly target.
+The dashboard ships through the Phase 5 report endpoint. The [browser check](../scripts/verify-dashboard-browser.ts) runs Chromium at 1280 and 1440 CSS px, tablet at 768 and 1024 px, and phones at 320, 360 and 390 px. It covers the cards and attention links, Dates and more figures with preset and custom dates, both displays, returning from a record, one-day links, chart points and exact values, keyboard and emulated touch, tablet bottom navigation, loading and empty periods, stale snapshots on age and failed refresh, clearing data on a 403, and saving a monthly target.
 
 Physical iOS and Android runs still need clinic hardware. Query sizing and response targets need representative catalog, posting and branch volumes. See [device acceptance](PHASE-7.md#p71a-device-acceptance).

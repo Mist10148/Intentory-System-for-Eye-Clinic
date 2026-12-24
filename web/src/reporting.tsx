@@ -61,14 +61,14 @@ export function ReportContextLine({ report }: { report: ReportContext }) {
 }
 
 // On phones a folding table shows each row as a small list with its own labels.
-export function ReportTable({ title, headings, rows, fold = false }: {
-  title: string; headings: string[]; rows: React.ReactNode[][]; fold?: boolean;
+export function ReportTable({ title, headings, rows, fold = false, empty = "Nothing matches. Try another date or filter." }: {
+  title: string; headings: string[]; rows: React.ReactNode[][]; fold?: boolean; empty?: string;
 }) {
   return <div className={fold ? "report-table folds" : "report-table"} role="region" aria-label={title} tabIndex={0}>
     <table><caption>{title}</caption><thead><tr>{headings.map((heading) => <th key={heading} scope="col">{heading}</th>)}</tr></thead>
       <tbody>{rows.map((row, index) => <tr key={index}>{row.map((cell, column) =>
         column === 0 ? <th key={column} scope="row">{cell}</th> : <td key={column} data-label={headings[column]}>{fold ? <div>{cell}</div> : cell}</td>)}</tr>)}</tbody>
-    </table>{!rows.length && <p className="empty">Nothing matches. Try another date or filter.</p>}
+    </table>{!rows.length && <p className="empty">{empty}</p>}
   </div>;
 }
 
@@ -128,8 +128,8 @@ export function ReportRecords({ params, ...props }: ViewProps & { params: URLSea
       <ReportTable title={kindLabels[kind] ?? "Records"} headings={["Reference", "Branch", "Status or item", "Date", "Value"]}
         rows={report.rows.map((row) => {
           const value = typeof row.amount === "number" ? pesos(row.amount) :
-            typeof row.units === "number" ? `${row.units} units${typeof row.available === "number" ? ` · ${row.available} available` : ""}` :
-            typeof row.age === "number" ? `${row.age} days${typeof row.labAge === "number" ? ` · ${row.labAge} at lab` : ""}` : "";
+            typeof row.units === "number" ? `${row.units} units${typeof row.available === "number" ? `, ${row.available} available` : ""}` :
+            typeof row.age === "number" ? `${row.age} days${typeof row.labAge === "number" ? `, ${row.labAge} at lab` : ""}` : "";
           const scope = new URLSearchParams({ branch: row.branchId });
           const reference = String(row.reference ?? row.recordId.slice(0, 8));
           const roles = props.session.branches.find((branch) => branch.id === row.branchId)?.roles ?? [];

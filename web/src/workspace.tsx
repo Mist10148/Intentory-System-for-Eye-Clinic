@@ -141,12 +141,12 @@ export function Workspace({ token, seedSession, signOut }: {
   const day = new Intl.DateTimeFormat("en-GB", { weekday:"long", day:"numeric", month:"long", timeZone:"Asia/Manila" }).format(new Date());
   const subtitles: Record<string,string> = {
     "/transfers":"Pick an item, then the route. Branch chips show current stock.",
-    "/jobs":context + ", Oldest in each column first",
+    "/jobs":context + ", oldest in each column first",
     "/analytics":"Revenue and sales across " + context,
-    "/checkout":context + ", Cashier " + session.actor.name,
+    "/checkout":context + ", cashier " + session.actor.name,
     "/shifts":context + ", " + session.actor.name,
     "/patients":exam ? "Optometrist on duty, " + context : context,
-    "/inventory":context + ", Available stock after reservations",
+    "/inventory":context + ", available stock after reservations",
   };
 
   function discard(action: () => void) {
@@ -187,7 +187,8 @@ export function Workspace({ token, seedSession, signOut }: {
   }, []);
   useEffect(() => {
     heading.current?.focus();
-    if (heading.current) document.title = heading.current.textContent + " · Your Optical Co.";
+    if (heading.current) document.title = heading.current.textContent + ", Your Optical Co.";
+    document.querySelector("#workspace-nav [aria-current]")?.scrollIntoView({ block: "nearest" });
   }, [location]);
   useEffect(() => {
     if (more) document.querySelector<HTMLAnchorElement>("#phone-links a")?.focus();
@@ -274,7 +275,7 @@ export function Workspace({ token, seedSession, signOut }: {
           {session.demo && <span className="brand demo-tag">Demo data</span>}
           <div className="sync-indicator" data-online={sync.connection === "online"} role="status">
         {sync.connection === "online" ? "Online" : sync.connection === "sign-in" ? "Sign in to sync" : sync.connection === "checking" ? "Checking connection" : "Offline"}
-        {waiting > 0 && <> · <button className="link" onClick={() => navigate("/sync")}>{waiting} waiting</button></>}{failed > 0 && <> · <button className="link" onClick={() => navigate("/sync")}>{failed} need{failed === 1 ? "s" : ""} review</button></>}
+        {waiting > 0 && <>, <button className="link" onClick={() => navigate("/sync")}>{waiting} waiting</button></>}{failed > 0 && <>, <button className="link" onClick={() => navigate("/sync")}>{failed} need{failed === 1 ? "s" : ""} review</button></>}
       </div>
           <span className="role-tag">{owner ? "Owner" : labels.join(", ") || "Staff"}</span>
           <select aria-label="Active branch" value={selected?.id || ""} onChange={(event) => {

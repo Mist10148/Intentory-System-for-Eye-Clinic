@@ -60,7 +60,7 @@ This file records what has been decided for the redesign and why. Read it before
 | D-46 | 2026-12-24 | The printed prescription starts a new row for each eye | Right and left values ran together, which is easy to misread | Claude | Active |
 | D-47 | 2026-12-24 | Slips and sale summaries print alone on one page | The prescription used to print a second, blank page | Claude | Active |
 
-The current [DESIGN.md](../../DESIGN.md) records the look before the redesign. It is a reference, not a rule. Replace it once a direction is chosen.
+[DESIGN.md](../../DESIGN.md) records the finished look.
 
 ## Still open
 
@@ -69,4 +69,4 @@ The current [DESIGN.md](../../DESIGN.md) records the look before the redesign. I
 | Which of the three directions? | Building shared styles | A, warm and premium (D-22) |
 | Is the [branch plan](BRANCH-PLAN.md) approved? | Building shared styles | Yes (D-23) |
 | Where does the Light, Dark or Match device choice go? | Navigation work | The More menu (D-23) |
-| Does any chart need data the API doesn't have? | Chart work | Two [suggestions](CHARTS.md#data-the-app-does-not-have) were approved (D-24) |
+| Does any chart need data the API doesn't have? | Chart work | Two [suggestions](CHARTS.md#data-added-for-the-redesign) were approved (D-24) |

@@ -40,8 +40,8 @@ For a fresh Supabase project, follow the [database bootstrap guide](docs/SUPABAS
 | [Staff records](docs/STAFF-RECORDS.md) | Review owner access, staff data, alerts and the payroll scope boundary. |
 | [Additional V1 operations](docs/V1-OPERATIONS.md) | Review the nine required additions, including offline checkout and booking. |
 | [UX and UI specification](docs/UX-UI.md) | Design navigation, screens, mobile interactions and accessible states. |
-| [Redesign decisions](docs/design/DECISIONS.md) | See the agreed direction for the planned redesign, with its [progress log](docs/design/PROGRESS.md) and [full brief](docs/design/PROMPT.md). |
-| [Mobile and tablet plan](docs/MOBILE-TABLET.md) | Review current layout gaps, phone and tablet views, and device verification. |
+| [Redesign decisions](docs/design/DECISIONS.md) | See what the redesign changed and why, with its [progress log](docs/design/PROGRESS.md) and [full brief](docs/design/PROMPT.md). |
+| [Mobile and tablet plan](docs/MOBILE-TABLET.md) | Review phone and tablet views, and what still needs a real device. |
 | [Staff guide](docs/STAFF-GUIDE.md) | Learn the daily steps for each role. |
 | [Moving in, backup and pilot](docs/PILOT.md) | Enter the shop's records, back up, open the first branch and roll back if needed. |
 | [What works offline](docs/OFFLINE-BEHAVIOR.md) | See what a counter can do without internet and how held sales are settled. |

@@ -132,7 +132,7 @@ Follow [P8.1–P8.5](../tasks.md) in order. Verify UX-01, BR-01 and AUTH-01–03
 
 ## Phase 9 · Redesign
 
-Planned. Follow the [redesign decisions](design/DECISIONS.md) and record the work in the [progress log](design/PROGRESS.md). All work goes to the `design_prototype` branch.
+Built and tested on the `design_prototype` branch, and not yet merged into `main`. See the [redesign decisions](design/DECISIONS.md) and the [progress log](design/PROGRESS.md). Checks on real devices are still open under P7.1a.
 
 | Task | Depends on | Completion evidence |
 | --- | --- | --- |

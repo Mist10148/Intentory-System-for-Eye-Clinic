@@ -117,7 +117,7 @@ function StaffIdentifiers({ employee, ...props }: ViewProps & { employee: Employ
     <ReportTable fold title="Recorded numbers" headings={["Agency", "Number", "Show"]} rows={identifiers.map((field) => {
       const recorded = employee.identifiers?.find((item) => item.field === field);
       const showing = revealed?.field === field;
-      return [field, showing ? revealed.value : recorded?.masked ?? (field === "GSIS" && !employee.profile.gsisApplicable ? "Does not apply" : field === "PRC" ? "Not recorded" : <span className="badge down">Missing</span>), recorded &&
+      return [field, showing ? revealed.value : recorded?.masked ?? (field === "GSIS" && !employee.profile.gsisApplicable ? "Does not apply" : field === "PRC" ? "Not recorded" : <span className="badge low">Missing</span>), recorded &&
         <button type="button" className="secondary" onClick={async () => {
           setError("");
           if (showing) { setRevealed(undefined); return; }
@@ -171,7 +171,7 @@ function StaffDocuments({ employee, ...props }: ViewProps & { employee: Employee
   return <section className="panel item-detail"><h2>Documents</h2>
     <p className="muted">Only the owner can open these. Upload a new copy to replace an expired one.</p>
     <RequestMessage error={error || save.error || result?.error} loading={!result} />
-    {result?.data && <ReportTable fold title="Staff documents" headings={["Type", "File", "Expiry", "Added"]} rows={result.data.map((doc, index, all) => [
+    {result?.data && <ReportTable fold title="Staff documents" empty="No documents yet." headings={["Type", "File", "Expiry", "Added"]} rows={result.data.map((doc, index, all) => [
       fileKinds[doc.kind], <button className="secondary" onClick={() => {
         setError(""); void downloadFile(path + "/" + doc.id, props.token, doc.name).catch((problem: Error) => setError(problem.message));
       }}>Download {doc.name}</button>,

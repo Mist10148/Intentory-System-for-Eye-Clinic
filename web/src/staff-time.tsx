@@ -41,7 +41,7 @@ export function MyAttendance(props: ViewProps) {
         <p className="muted">The time comes from the clinic&apos;s server. If you forget, ask the owner to correct the day.</p>
       </section>
       <section className="panel item-detail"><h2>My week</h2>{data.schedule.length === 0 ? <p className="muted">No schedule set.</p>
-        : <dl className="week-list">{data.schedule.map((day) => <div key={day.weekday}><dt>{weekdays[day.weekday]}</dt><dd>{clockText(day.startsAt)} to {clockText(day.endsAt)} · {day.branch}</dd></div>)}</dl>}</section>
+        : <dl className="week-list">{data.schedule.map((day) => <div key={day.weekday}><dt>{weekdays[day.weekday]}</dt><dd>{clockText(day.startsAt)} to {clockText(day.endsAt)} at {day.branch}</dd></div>)}</dl>}</section>
       <section className="panel item-detail"><h2>Past 30 days</h2>{data.days.length === 0 ? <p className="muted">Nothing recorded yet.</p>
         : <ReportTable fold title="My attendance" headings={["Date", "Branch", "Status", "In", "Out"]} rows={data.days.map((day) => [shortDate(day.day), day.branch,
           <><span className={"badge " + attendanceTone(day.status)}>{attendanceNames[day.status]}</span>{day.corrected && <small> Entered by the owner</small>}</>, clockText(day.timeIn), clockText(day.timeOut)])} />}</section>
@@ -72,7 +72,7 @@ export function SchedulePlan({ props, path, schedule, home }: { props: ViewProps
     props.setDirty(true);
     setWeek(week.map((day) => day.weekday === weekday ? { ...day, ...values } : day));
   };
-  return <details className="document-action"><summary>Weekly schedule{schedule.length ? ` · ${schedule.length} days` : " · not set"}</summary>
+  return <details className="document-action"><summary>Weekly schedule{schedule.length ? `, ${schedule.length} ${schedule.length === 1 ? "day" : "days"}` : ", not set"}</summary>
     <form onSubmit={(event) => {
       event.preventDefault();
       void save.save(path, "PUT", { week: week.filter((day) => day.on).map(({ on, ...day }) => day) }, "Schedule saved.");

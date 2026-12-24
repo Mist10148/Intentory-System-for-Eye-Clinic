@@ -40,7 +40,13 @@ function frame(count: number, values: number[], width: number, height: number, l
   };
   return { grid, left, right, base, x, y, nearest };
 }
-const path = (values: number[], { x, y }: ReturnType<typeof frame>, from = 0) =>
+// A mouse reads the day under it and lets go on leaving. A tap keeps the day until the next one.
+const picking = (plot: ReturnType<typeof frame>, pick: (index?: number) => void) => ({
+  onPointerMove: (event: React.PointerEvent<SVGSVGElement>) => { if (event.pointerType === "mouse") pick(plot.nearest(event)); },
+  onPointerLeave: (event: React.PointerEvent<SVGSVGElement>) => { if (event.pointerType === "mouse") pick(undefined); },
+  onPointerDown: (event: React.PointerEvent<SVGSVGElement>) => pick(plot.nearest(event)),
+});
+const path = (values: number[], { x, y }: Pick<ReturnType<typeof frame>, "x" | "y">, from = 0) =>
   "M" + values.map((value, index) => `${x(index + from).toFixed(1)} ${y(value).toFixed(1)}`).join("L");
 
 function Axis({ plot, moments, width, height, every }: {
@@ -82,9 +88,7 @@ export function LineChart({ moments, lines, title, inspect, unfinished, height =
     </div>
     <div className="plot" ref={box}>
       <svg viewBox={`0 0 ${width} ${height}`} height={height} role="img" aria-label={title}
-        onPointerMove={(event) => { if (event.pointerType === "mouse") setPicked(plot.nearest(event)); }}
-        onPointerLeave={(event) => { if (event.pointerType === "mouse") setPicked(undefined); }}
-        onPointerDown={(event) => setPicked(plot.nearest(event))}>
+        {...picking(plot, setPicked)}>
         <Axis plot={plot} moments={moments} width={width} height={height} every={every} />
         <g className="plot-marks">
           {last > 0 && <path className="plot-wash" d={`${path(main.values, plot)}L${plot.x(last)} ${plot.y(0)}L${plot.x(0)} ${plot.y(0)}Z`} />}
@@ -107,9 +111,10 @@ export function BranchCharts({ branches, moments, whole, title }: {
   branches: { id: string; name: string; color: string; values: number[]; total: number }[];
   moments: Moment[]; whole: string; title: string;
 }) {
-  const [picked, setPicked] = useState<number>();
+  const [chosen, setPicked] = useState<number>();
   const [box, width] = useWidth(900);
   const last = moments.length - 1;
+  const picked = chosen !== undefined && chosen <= last ? chosen : undefined;
   const columns = width > 860 ? Math.min(4, branches.length) : width > 430 ? Math.min(2, branches.length) : 1;
   const each = (width - 20 * (columns - 1)) / columns;
   const height = columns === 1 ? 128 : 158;
@@ -124,9 +129,7 @@ export function BranchCharts({ branches, moments, whole, title }: {
         <p className="branch-reading"><span><i className="dot" />{branch.name}</span>
           <b>{pesos(moment ? branch.values[picked!]! : branch.total)}</b></p>
         <svg viewBox={`0 0 ${each} ${height}`} height={height} role="img" aria-label={`${title}, ${branch.name}, ${pesos(branch.total)}`}
-          onPointerMove={(event) => { if (event.pointerType === "mouse") setPicked(plot.nearest(event)); }}
-          onPointerLeave={(event) => { if (event.pointerType === "mouse") setPicked(undefined); }}
-          onPointerDown={(event) => setPicked(plot.nearest(event))}>
+          {...picking(plot, setPicked)}>
           <Axis plot={plot} moments={moments} width={each} height={height} every={every} />
           <g className="plot-marks">
             {branches.filter(({ id }) => id !== branch.id).map((other) => <path key={other.id} className="plot-line" data-tone="peer" d={path(other.values, plot)} />)}
@@ -148,7 +151,7 @@ export function Spark({ values }: { values: number[] }) {
   const low = Math.min(0, ...values), high = Math.max(1, ...values);
   const x = (index: number) => 3 + 82 * index / (values.length - 1), y = (value: number) => 27 - 23 * (value - low) / (high - low);
   return <svg className="spark" viewBox="0 0 92 30" aria-hidden="true">
-    <path className="plot-line" d={"M" + values.map((value, index) => `${x(index).toFixed(1)} ${y(value).toFixed(1)}`).join("L")} />
+    <path className="plot-line" d={path(values, { x, y })} />
     <circle className="plot-point" cx={x(values.length - 1)} cy={y(values.at(-1)!)} r="3.5" />
   </svg>;
 }

@@ -15,8 +15,8 @@ function metadata(report: Analytics) {
 }
 
 // A column of figures lines up on the right, in the sheet and on paper.
-const numeric = (table: Analytics["tables"][number], index: number) => table.rows.length > 0 && table.rows.every((row) => row[index] === null || typeof row[index] === "number")
-  && table.rows.some((row) => typeof row[index] === "number");
+const alignments = ({ headings, rows }: Analytics["tables"][number]) => headings.map((_, index) =>
+  rows.some((row) => typeof row[index] === "number") && rows.every((row) => row[index] === null || typeof row[index] === "number") ? "right" as const : "left" as const);
 
 export async function excelReport(report: Analytics): Promise<Buffer> {
   return writeExcelFile([
@@ -31,7 +31,7 @@ export async function excelReport(report: Analytics): Promise<Buffer> {
       columns: table.headings.map((heading, index) => ({ width: Math.max(15, heading.length + 3, index === 0 ? 24 : 15) })),
       data: [
         table.headings.map((heading, index) => ({ value: heading, fontWeight: "bold" as const, color: plum, backgroundColor: tint,
-          align: numeric(table, index) ? "right" as const : "left" as const })),
+          align: alignments(table)[index] })),
         ...table.rows.map((row) => row.map((value, index) => typeof value === "number" && table.money.includes(index)
           ? { value: value / 100, format: '"PHP " #,##0.00;[Red]-"PHP " #,##0.00' } : value)),
       ],
@@ -59,13 +59,14 @@ export async function pdfReport(report: Analytics): Promise<Buffer> {
     doc.font("Helvetica-Bold").fontSize(12).fillColor(plum).text(table.title).moveDown(.3);
     const width = (doc.page.width - 76) / table.headings.length;
     const x = doc.page.margins.left;
+    const align = alignments(table);
     function row(values: string[], bold: boolean) {
       doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(9);
       const top = doc.y;
       const height = Math.max(...values.map((value) => doc.heightOfString(value, { width: width - 10 })), 12) + 5;
       if (bold) doc.rect(x, top - 1, width * values.length, height + 1).fill(tint);
       doc.fillColor(bold ? plum : ink);
-      values.forEach((value, index) => doc.text(value, x + width * index + 3, top + 2, { width: width-10, align: numeric(table, index) ? "right" : "left" }));
+      values.forEach((value, index) => doc.text(value, x + width * index + 3, top + 2, { width: width-10, align: align[index] }));
       doc.moveTo(x, top+height).lineTo(x+width*values.length, top+height).strokeColor(rule).stroke();
       doc.x = x;
       doc.y = top+height;

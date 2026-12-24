@@ -52,7 +52,7 @@ One connected record from exam to prescription, sale, lab job and pickup, across
 ## Brand Commitments
 
 - "Your Optical Co." and its round lens logo are placeholders. Keep them easy to replace and don't build a design around them.
-- The approved mockup, `inventory_context/optical-system-demo.html`, decides which screens exist and how work flows. A new look is planned. See the [redesign decisions](docs/design/DECISIONS.md).
+- The approved mockup, `inventory_context/optical-system-demo.html`, decides which screens exist and how work flows. The look is recorded in [DESIGN.md](DESIGN.md), with the reasons in the [redesign decisions](docs/design/DECISIONS.md).
 
 ## Evidence on Hand
 
