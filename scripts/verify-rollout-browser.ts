@@ -201,11 +201,11 @@ export async function verifyMovedScreens(browser: Browser, origin: string, db: P
       await page.goto(origin + "/settings");
       await signIn(page, "Demo Owner");
       const menu = await page.locator("#workspace-nav a").allTextContents();
-      for (const gone of ["Branches", "Counter setup", "Clinical settings", "Checkout prices", "Stock ledger", "Prescription handoffs", "Activity log"]) assert(!menu.includes(gone), gone + " left the menu");
+      for (const gone of ["Branches", "Counter setup", "Clinical settings", "Checkout prices", "Stock ledger", "Prescription handoffs", "Activity log", "Sync queue"]) assert(!menu.includes(gone), gone + " left the menu");
       assert(menu.includes("Settings"));
       await page.getByRole("button", { name: "Add branch" }).waitFor();
       await reflows(page);
-      for (const [tab, text] of [["Discounts, tax and accounts", "Which branch’s setup?"], ["Diagnoses and licenses", "Diagnosis catalog"], ["Activity log", "Every change to items"]] as const) {
+      for (const [tab, text] of [["Discounts, tax and accounts", "Which branch’s setup?"], ["Diagnoses and licenses", "Diagnosis catalog"], ["Sync queue", "Check connection and retry pending"], ["Activity log", "Every change to items"]] as const) {
         await page.getByRole("button", { name: tab }).click();
         await page.getByText(text).first().waitFor();
         assert.equal(await page.getByRole("heading", { level: 1 }).textContent(), "Settings");
@@ -251,6 +251,19 @@ export async function verifyMovedScreens(browser: Browser, origin: string, db: P
       await signOut();
       await page.goto(origin + "/handoffs" + scope);
       await signIn(page, "Demo Counter Staff");
+      // Counter staff keep the sync queue in Settings, without the owner's sections.
+      const openSettings = async () => {
+        if (width < 700) await page.locator("#phone-more").click();
+        else await page.locator("#workspace-nav summary").click();
+        await page.getByRole("link", { name: "Settings" }).click();
+        await page.getByRole("button", { name: "Check connection and retry pending" }).waitFor();
+      };
+      await openSettings();
+      assert.deepEqual(await page.getByRole("group", { name: "Settings sections" }).getByRole("button").allTextContents(), ["Sync queue"]);
+      await reflows(page);
+      await page.goto(origin + "/settings" + scope);
+      await page.getByRole("button", { name: "Check connection and retry pending" }).waitFor();
+      await page.goto(origin + "/checkout" + scope);
       const list = page.getByRole("region", { name: "Sent by the optometrist" });
       await list.waitFor();
       await reflows(page);
