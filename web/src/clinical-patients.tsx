@@ -208,7 +208,7 @@ export function PatientDirectory({ props, base, canEdit, selected, exam, startEx
       findPatients(base, props.token, term.trim(), page, controller.signal, expired).then((result) => {
         if (controller.signal.aborted) return;
         setFound(result); setError("");
-        props.setSubtitle(`${result.rows.length} of ${result.registered.toLocaleString("en-PH")} patients shown · ${result.expired.toLocaleString("en-PH")} with expired prescriptions`);
+        props.setSubtitle(`${result.rows.length} of ${result.registered.toLocaleString("en-PH")} patients shown, ${result.expired.toLocaleString("en-PH")} with expired prescriptions`);
       }, (problem) => {
         if (!controller.signal.aborted) setError(problem instanceof ApiError ? problem.message : "Could not reach the clinic server. Check the connection, then search again.");
       });
@@ -219,15 +219,15 @@ export function PatientDirectory({ props, base, canEdit, selected, exam, startEx
     maxLength={120} onChange={(event) => { setTerm(event.target.value); setPage(1); }} />;
   return <aside className="patient-directory">
     {props.headingTools && createPortal(search, props.headingTools)}
-    {canEdit && <button type="button" onClick={() => props.navigate(patientRoute(props.branchId, { new: "1" }))}>+ New patient</button>}
+    {canEdit && <button type="button" onClick={() => props.navigate(patientRoute(props.branchId, { new: "1" }))}>New patient</button>}
     {(expired || Boolean(found?.expired)) && <button type="button" className={expired ? "" : "secondary"} aria-pressed={expired}
       onClick={() => { setExpired(!expired); setPage(1); }}>Expired prescriptions only</button>}
     <RequestMessage error={error} loading={!found && !error} />
-    {found?.rows.length === 0 && <p className="muted" role="status">No patients match.</p>}
+    {found?.rows.length === 0 && <p className="empty" role="status">{term || expired ? "No patients match. Try another name, phone, ID or birth date." : "No patients yet. Add the first one."}</p>}
     <div className="patient-list">{found?.rows.map((row) => <button key={row.id} type="button" className="patient-choice"
       aria-pressed={selected === row.id} onClick={() => props.navigate(patientRoute(props.branchId, { patient: row.id, ...(exam ? { tab: "checkups" } : {}) }))}>
       <span className="avatar" aria-hidden="true">{row.firstName[0]}{row.lastName[0]}</span>
-      <span><strong>{patientName(row)}</strong><small>{row.patientNumber} · {row.mobile || "born " + shortDate(row.birthDate)}</small></span>
+      <span><strong>{patientName(row)}</strong><small>{row.patientNumber}, {row.mobile || "born " + shortDate(row.birthDate)}</small></span>
     </button>)}</div>
     {found && found.total > found.pageSize && <nav className="pager" aria-label="Patient pages">
       <span>{(page - 1) * found.pageSize + 1}–{Math.min(found.total, page * found.pageSize)} of {found.total.toLocaleString("en-PH")}</span>
@@ -245,9 +245,9 @@ function ConsentPanel({ props, patient, base, editable }: PatientProps & { edita
   const current = consents?.data?.[0];
   return <section className="panel editor"><h2>Consent</h2>
     <RequestMessage loading={!consents} error={consents?.error} />
-    {current ? <details><summary>Latest choice · {shortDate(current.date)} · {current.storageAllowed ? "agreed" : "declined"}</summary><ul>{consents?.data?.map((entry, index) => <li key={index}>
-      {shortDate(entry.date)} · Keeping records {entry.storageAllowed ? "agreed" : "declined"} · Reminders {entry.recallAllowed ? "agreed" : "declined"}
-      {entry.givenBy && <> · Given by {entry.givenBy}{entry.relation && ` (${entry.relation})`}</>}
+    {current ? <details><summary>Latest choice, {shortDate(current.date)}: {current.storageAllowed ? "agreed" : "declined"}</summary><ul>{consents?.data?.map((entry, index) => <li key={index}>
+      {shortDate(entry.date)}: keeping records {entry.storageAllowed ? "agreed" : "declined"}, reminders {entry.recallAllowed ? "agreed" : "declined"}
+      {entry.givenBy && <>, given by {entry.givenBy}{entry.relation && ` (${entry.relation})`}</>}
     </li>)}</ul></details> : <p className="muted">No consent recorded.</p>}
     {editable && <details className="document-action"><summary>Record consent</summary>
       <form onChange={() => props.setDirty(true)} onSubmit={(event) => {
@@ -332,7 +332,7 @@ export function PatientChoice({ props, base, exclude, label, children }: { props
     <RequestMessage error={error} />
     {matches.length > 0 && <label>Matching patient<select value={chosen} onChange={(event) => setChosen(event.target.value)}>
       <option value="">Choose a profile</option>{matches.map((row) => <option key={row.id} value={row.id}>
-        {patientName(row)} · {row.patientNumber} · {row.birthDate}</option>)}
+        {patientName(row)}, {row.patientNumber}, born {shortDate(row.birthDate)}</option>)}
     </select></label>}
     {selected && children(selected)}
   </>;
@@ -355,16 +355,16 @@ function GrantsPanel({ props, patient, base }: PatientProps) {
         <div className="field-grid">
           <label>Receiving branch<select name="branch" required><option value="">Choose a branch</option>
             {grants.data.branches.map((branch) => <option key={branch.id} value={branch.id}>
-              {branch.name} · {branch.granted ? "Granted" : "No access"}</option>)}</select></label>
+              {branch.name} ({branch.granted ? "granted" : "no access"})</option>)}</select></label>
           <label>Access<select name="active"><option value="grant">Grant</option><option value="revoke">Revoke</option></select></label>
           <label className="full">Reason<input name="reason" maxLength={240} required /></label>
         </div>
         <RequestMessage error={mutation.error} /><div className="actions"><button disabled={mutation.busy}>Save access change</button></div>
       </form>
       {grants.data.history.length > 0 && <ul>{grants.data.history.map((entry, index) => <li key={index}>
-        {(entry.action === "branch_granted" ? "Granted · " : "Revoked · ") +
+        {(entry.action === "branch_granted" ? "Granted to " : "Removed from ") +
             (grants.data!.branches.find((branch) => branch.id === entry.detail.receivingBranchId)?.name ?? "Branch")}
-        {" · "}{entry.actor} · {entry.detail.reason}
+         by {entry.actor}: {entry.detail.reason}
       </li>)}</ul>}
     </details>}
   </section>;
@@ -422,7 +422,7 @@ export function PatientHome({ props, patient, base, editable, sells }: PatientPr
   const text = (key: string) => String(profile[key] ?? "");
   const address = ["street", "barangay", "city", "province"].map(text).filter(Boolean).join(", ");
   const facts: [string, string][] = [["Phone", text("mobile")], ["Email", text("email")], ["Date of birth", shortDate(patient.birthDate)], ["Address", address]];
-  const contact = [text("emergencyName"), text("emergencyPhone")].filter(Boolean).join(" · ");
+  const contact = [text("emergencyName"), text("emergencyPhone")].filter(Boolean).join(", ");
   if (contact) facts.push(["Guardian or emergency contact", contact]);
   const notes = [text("deskNotes"), text("notes")].filter(Boolean);
   const pd = rx && (rx.snapshot.newTotalPd || [rx.snapshot.newODPd, rx.snapshot.newOSPd].filter(Boolean).join(" / "));
@@ -430,7 +430,7 @@ export function PatientHome({ props, patient, base, editable, sells }: PatientPr
     <section className="panel patient-card">
       <div className="patient-heading"><PatientPhoto props={props} patient={patient} base={base} />
         <div><h2>{patientName(patient)}</h2>
-          <p className="muted">{[patient.age, text("sex").toLowerCase(), "patient since " + patient.since].filter(Boolean).join(", ")} · {patient.patientNumber}</p></div></div>
+          <p className="muted">{[patient.age, text("sex").toLowerCase(), "patient since " + patient.since].filter(Boolean).join(", ")}</p><p className="muted">{patient.patientNumber}</p></div></div>
       <div className="actions">
         {editable && <button className="secondary" onClick={() => open({ edit: "1" })}>Edit details</button>}
         {patient.signs && editable && <button className="secondary" onClick={() => open({ tab: "checkups", create: "1" })}>New eye exam</button>}
@@ -442,7 +442,7 @@ export function PatientHome({ props, patient, base, editable, sells }: PatientPr
       {notes.length > 0 && <div className="patient-notes"><span className="muted">Notes</span>{notes.map((note) => <p key={note}>{note}</p>)}</div>}
     </section>
     <section className="panel"><div className="record-header"><h2>Spectacle prescription</h2>
-      {rx && <span className="muted">{shortDate(rx.issuedOn)}{pd && <> · <abbr title="Pupillary distance">PD</abbr> <span className="mono">{pd} mm</span></>}</span>}</div>
+      {rx && <span className="muted">{shortDate(rx.issuedOn)}{pd && <>, <abbr title="Pupillary distance">PD</abbr> <span className="mono">{pd} mm</span></>}</span>}</div>
       {rx ? <>
         <p className="rx-status"><RxStatus patient={patient} />
           {patient.signs && editable && patient.prescriptionStatus !== "valid" && <button className="secondary" onClick={() => open({ tab: "recalls" })}>Send recall message</button>}</p>
@@ -460,7 +460,7 @@ export function PatientHome({ props, patient, base, editable, sells }: PatientPr
         })}</ol></section>
       <section className="panel"><h2>Linked order</h2>
         {order ? <><p><button className="link" onClick={() => props.navigate("/jobs?" + query({ branch: props.branchId, job: order.id }))}>{order.reference}</button>
-          {order.items.length > 0 && " · " + order.items.join(", ")}</p>
+          {order.items.length > 0 && ": " + order.items.join(", ")}</p>
           <div className="order-track" role="img" aria-label={`Order is ${["ordered", "at the lab", "ready"][stages[order.status] ?? 0]}`}>
             {["Ordered", "At lab", "Ready"].map((stage, index) => <span key={stage} data-done={index <= (stages[order.status] ?? 0)}>{stage}</span>)}</div>
         </> : <p className="muted">No open order.</p>}</section>
@@ -469,16 +469,20 @@ export function PatientHome({ props, patient, base, editable, sells }: PatientPr
 }
 
 export function LensPair({ snapshot }: { snapshot: ExamValues }) {
+  const axis = (eye: string) => /^\d{1,3}$/.test(String(snapshot["new" + eye + "Axis"] ?? "")) ? Number(snapshot["new" + eye + "Axis"]) : null;
+  const marked = axis("OD") !== null || axis("OS") !== null;
   return <>
     <div className="lenses">
       {["OD", "OS"].map((eye) => <div key={eye}>
         <b>{eye === "OD" ? "Right" : "Left"} eye (<abbr title={eye === "OD" ? "Oculus dexter, right eye" : "Oculus sinister, left eye"}>{eye}</abbr>)</b>
-        <div className="lens"><strong>{snapshot["new" + eye + "Sphere"] || "—"}</strong>
+        <div className="lens" data-add={snapshot["new" + eye + "Add"] ? true : undefined}>
+          {axis(eye) !== null && <i className="lens-axis" aria-hidden="true" style={{ transform: `rotate(${-axis(eye)!}deg)` }} />}
+          <strong>{snapshot["new" + eye + "Sphere"] || "—"}</strong>
           <span>{cylinderText(snapshot, eye) || "—"}{snapshot["new" + eye + "Axis"] ? ` × ${snapshot["new" + eye + "Axis"]}` : ""}</span>
-          <span>add {snapshot["new" + eye + "Add"] || "-"}</span>
+          <span>{snapshot["new" + eye + "Add"] ? "add " + snapshot["new" + eye + "Add"] : "no add"}</span>
         </div>
       </div>)}
     </div>
-    <p className="lens-caption">Sphere large, then cylinder × axis, then near add.</p>
+    <p className="lens-caption">Sphere large, then cylinder × axis, then near add.{marked && " The marks on the rim show the axis."}</p>
   </>;
 }

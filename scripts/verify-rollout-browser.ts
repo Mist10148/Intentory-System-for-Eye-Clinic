@@ -132,7 +132,7 @@ export async function verifyRolloutBrowser(browser: Browser, origin: string, db:
 
       // Patients: the same search and form for every role, with errors beside the fields.
       await page.goto(origin + "/patients" + scope);
-      await page.getByRole("button", { name: "+ New patient" }).click();
+      await page.getByRole("button", { name: "New patient", exact: true }).click();
       await page.getByRole("button", { name: "Save patient" }).click();
       assert.equal(await page.locator(".field-error").count(), 4, "First name, last name, phone and birth date are required");
       assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("name")), "firstName", "Focus goes to the first problem");

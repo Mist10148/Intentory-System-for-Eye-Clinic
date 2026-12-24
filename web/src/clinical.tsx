@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { downloadFile, fileUrl, query, useData } from "./api";
 import { manilaTime } from "./clinical-appointments";
 import { Checkups, PrescriptionList } from "./clinical-exams";
-import { patientName, patientRoute, PatientDirectory, PatientHome, PatientOverview, ProfileForm, type Patient, type PatientProps } from "./clinical-patients";
+import { patientName, patientRoute, PatientDirectory, PatientHome, PatientOverview, ProfileForm, shortDate, type Patient, type PatientProps } from "./clinical-patients";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 import { money } from "./procurement";
 
@@ -65,13 +65,13 @@ function Documents({ args, visit }: { args: PatientProps; visit?: string }) {
       </form>
     </section>}
     <RequestMessage error={docs?.error} loading={!docs} />
-    {visible?.length === 0 && <p className="notice">No documents recorded.</p>}
+    {visible?.length === 0 && <p className="empty">No documents yet.</p>}
     {preview && <section className="panel item-detail"><h2>{preview.name}</h2>
       <img className="clinical-preview" src={preview.url} alt={preview.name} />
       <div className="actions"><button type="button" className="secondary" onClick={() => setPreview(undefined)}>Close preview</button></div>
     </section>}
     <div className="cards">{visible?.map((document) => <article className="panel record-card" key={document.id}>
-      <h2>{document.name}</h2><p>{document.category} · {manilaTime.format(new Date(document.createdAt))}</p>
+      <h2>{document.name}</h2><p>{document.category}, {manilaTime.format(new Date(document.createdAt))}</p>
       <div className="actions">
         {document.mediaType.startsWith("image/") && <button className="secondary" onClick={() => void fileUrl(
           base + "/documents/" + document.id, props.token,
@@ -97,10 +97,10 @@ function Recalls({ props, patient, base }: PatientProps) {
       </button></div>
     </section>
     <RequestMessage error={result?.error} loading={!result} />
-    {result?.data?.recalls.length === 0 && <p className="notice">No recalls recorded in this branch.</p>}
+    {result?.data?.recalls.length === 0 && <p className="empty">No reminders yet in this branch.</p>}
     <div className="cards">{result?.data?.recalls.map((row) => <article className="panel record-card" key={row.id}>
-      <h2>Due {row.cycleDate}</h2><p>{row.channel.toUpperCase()} · {row.status}</p>
-      <ul>{row.events.map((event, index) => <li key={index}>{event.status} · {manilaTime.format(new Date(event.createdAt))}</li>)}</ul>
+      <h2>Due {shortDate(row.cycleDate)}</h2><p>{row.channel === "sms" ? "SMS" : row.channel[0]!.toUpperCase() + row.channel.slice(1)}, {row.status}</p>
+      <ul>{row.events.map((event, index) => <li key={index}>{event.status}, {manilaTime.format(new Date(event.createdAt))}</li>)}</ul>
       {result.data?.syntheticDelivery && ["queued", "failed"].includes(row.status) && <div className="actions">
         <button disabled={mutation.busy} onClick={() => void mutation.save(
           base + `/recalls/${row.id}/deliver`, "POST", { simulateFailure: false }, "Reminder marked as sent. No message leaves the demo.",
@@ -117,13 +117,13 @@ function PatientOrders({ props, patient }: { props: RouteProps; patient: Patient
   const roles = props.session.branches.find((branch) => branch.id === props.branchId)?.roles ?? [];
   return <section className="panel"><h2>Orders and payments</h2>
     <RequestMessage loading={!result} error={result?.error} />
-    {result?.data?.length === 0 && <p className="muted">No customer orders or payments recorded.</p>}
+    {result?.data?.length === 0 && <p className="empty">No orders or payments yet.</p>}
     <div className="document-lines">{result?.data?.map((sale) => <article className="document-line" key={sale.id}>
       <strong>{manilaTime.format(new Date(sale.createdAt))}</strong>
-      <p>{money(sale.total)} total · {money(sale.paid)} paid · {money(Math.abs(sale.balance))} {sale.balance < 0 ? "credit" : "due"}</p>
+      <p>{money(sale.paid)} of {money(sale.total)} paid{sale.balance !== 0 && <>, <strong>{money(Math.abs(sale.balance))} {sale.balance < 0 ? "credit" : "due"}</strong></>}</p>
       {sale.payer && <p>Billed to {sale.payer}</p>}
-      {sale.discountKind && <p>Discount · {sale.discountKind.toUpperCase()}</p>}
-      {sale.status && <p>Job · {sale.status.replaceAll("_", " ")} · Promised {sale.promisedOn}</p>}
+      {sale.discountKind && <p>Discount: {sale.discountKind === "pwd" ? "PWD" : sale.discountKind[0]!.toUpperCase() + sale.discountKind.slice(1)}</p>}
+      {sale.status && <p>Job {sale.status.replaceAll("_", " ")}{sale.promisedOn && ", promised " + shortDate(sale.promisedOn)}</p>}
       <div className="actions">
         {roles.includes("counter") && <button className="link" onClick={() => props.navigate("/sales?" + query({ branch: props.branchId, sale: sale.id }))}>Open sale</button>}
         {sale.jobId && roles.includes("counter") && <button className="link"
@@ -178,11 +178,11 @@ export function Patients(props: RouteProps) {
         : <>
           {tab !== "home" && props.params.get("create") !== "1" && <section className="panel patient-heading">
             <span className="avatar" aria-hidden="true">{patient.firstName[0]}{patient.lastName[0]}</span>
-            <div><h2>{patientName(patient)}</h2><p className="muted">{patient.patientNumber} · Age {patient.age}</p></div></section>}
-          {tab === "home" && <PatientHome props={props} patient={patient} base={base} editable={editable} sells={sells} />}
-          {!writing && <div className="toolbar patient-tabs" role="group" aria-label="Patient record sections">{tabs.map(([key, label]) =>
-            <button key={key} aria-pressed={key === tab} className={key === tab ? "" : "secondary"}
+            <div><h2>{patientName(patient)}</h2><p className="muted">{patient.patientNumber}, age {patient.age}</p></div></section>}
+          {!writing && <div className="segmented patient-tabs" role="group" aria-label="Patient record sections">{tabs.map(([key, label]) =>
+            <button key={key} aria-pressed={key === tab}
               onClick={() => open({ patient: patient.id, ...(key === "home" ? {} : { tab: key }) })}>{label}</button>)}</div>}
+          {tab === "home" && <PatientHome props={props} patient={patient} base={base} editable={editable} sells={sells} />}
           {tab === "overview" && <PatientOverview props={props} patient={patient} base={base} editable={editable} />}
           {tab === "orders" && <PatientOrders props={props} patient={patient} />}
           {clinical && tab === "checkups" && <Checkups args={{ props, patient, base }} visitId={visit} />}
@@ -192,9 +192,10 @@ export function Patients(props: RouteProps) {
           {!tabs.some(([key]) => key === tab) && <p role="alert" className="notice error">This section is unavailable for your role.</p>}
         </>)}
     </>;
-  return <div className={writing ? "exam-record" : "patient-record"}>
+  return <div className={writing ? "exam-record" : "patient-record"} data-open={id || props.params.get("new") ? true : undefined}>
     {!writing && directory}
     <div className="chart-content" key={props.params.toString()} ref={chartArea}>
+      {!writing && (id || props.params.get("new")) && <button className="link back-list" onClick={() => open(tab === "checkups" ? { tab } : {})}>Back to patients</button>}
       {writing && <button className="link back-search" onClick={() => open({ patient: id, tab: "checkups" })}>Back to exams</button>}
       {chart}
     </div>
@@ -235,7 +236,7 @@ export function ClinicalAdmin(props: ViewProps) {
           "Issuer license saved.", () => form.reset());
       }}>
         <label>Optometrist<select name="staff" required><option value="">Choose staff</option>
-          {issuers?.data?.map((item) => <option key={item.id} value={item.id}>{item.name}{item.license ? " · " + item.license : ""}</option>)}</select></label>
+          {issuers?.data?.map((item) => <option key={item.id} value={item.id}>{item.name}{item.license ? ", " + item.license : ""}</option>)}</select></label>
         <label>License number<input name="license" maxLength={80} required /></label><button disabled={mutation.busy}>Save issuer</button>
       </form>}
     </section>
@@ -243,7 +244,7 @@ export function ClinicalAdmin(props: ViewProps) {
       <DiagnosisEditor props={props} />
       <RequestMessage error={rows?.error} loading={!rows} />
       {rows?.data?.map((item) => <details key={item.id} className="document-action">
-        <summary>{item.name}{item.active ? "" : " · Retired"}</summary><DiagnosisEditor key={item.name + item.active} props={props} item={item} />
+        <summary>{item.name}{item.active ? "" : " (retired)"}</summary><DiagnosisEditor key={item.name + item.active} props={props} item={item} />
       </details>)}
     </section>
   </>;

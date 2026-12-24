@@ -186,23 +186,23 @@ function VisitForm({ args, visit, previous, close }: { args: PatientProps; visit
       {autosave.notice}
       {!visit ? <section className="panel exam-patient">
         <span className="avatar" aria-hidden="true">{patient.firstName[0]}{patient.lastName[0]}</span>
-        <div><h2>{patientName(patient)}</h2><p className="muted">{patient.patientNumber} · born {shortDate(patient.birthDate)}</p></div>
+        <div><h2>{patientName(patient)}</h2><p className="muted">{patient.patientNumber}, born {shortDate(patient.birthDate)}</p></div>
         <div className="exam-patient-tools"><RxStatus patient={patient} />{copy}</div>
       </section> : copy && <div className="actions">{copy}</div>}
       <section className="panel refraction">
         <span className="rx-mark" aria-hidden="true">℞</span>
         <div className="table-region" role="region" aria-label="Refraction" tabIndex={0}>
           <h2>Refraction</h2>
-          <div className="refraction-row" aria-hidden="true"><span />{refractionColumns.map((label) => <span className="refraction-head" key={label}>{label}</span>)}</div>
+          <div className="refraction-row refraction-heads" aria-hidden="true"><span />{refractionColumns.map((label) => <span className="refraction-head" key={label}>{label}</span>)}</div>
           {["OD", "OS"].map((eye) => <div key={eye}>
             <div className="refraction-row"><b>{eye === "OD" ? "Right" : "Left"} (<abbr title={eye === "OD" ? "Oculus dexter, right eye" : "Oculus sinister, left eye"}>{eye}</abbr>)</b>
-              {refractionKeys(eye).map((key, i) => <input key={key} id={"exam-" + key}
+              {refractionKeys(eye).map((key, i) => <span className="refraction-cell" data-label={refractionColumns[i]} key={key}><input id={"exam-" + key}
                 aria-label={eye + " " + ["sphere (D)", "cylinder (D)", "axis (°)", "add (D)", "distance best corrected"][i]}
                 aria-invalid={problems.includes(key) || undefined} aria-describedby={problems.includes(key) ? "refraction-error" : undefined}
                 value={String(values[key] ?? "")} placeholder={i === 2 ? "1–180" : i === 4 ? "20/20" : "0.00"} maxLength={40} autoComplete="off" list={i === 4 ? "acuity-distance" : undefined}
-                inputMode={i === 2 ? "numeric" : "text"} onChange={(event) => updateValue(key, event.target.value)} />)}</div>
+                inputMode={i === 2 ? "numeric" : "text"} onChange={(event) => updateValue(key, event.target.value)} /></span>)}</div>
             <div className="refraction-row refraction-previous"><span>Previous</span>
-              {previous ? refractionKeys(eye).map((key, i) => <span key={key}>{(i === 1 ? cylinderText(previous.values, eye) : previous.values[key]) || "—"}</span>)
+              {previous ? refractionKeys(eye).map((key, i) => <span data-label={refractionColumns[i]} key={key}>{(i === 1 ? cylinderText(previous.values, eye) : previous.values[key]) || "—"}</span>)
                 : <span className="none">None on file</span>}</div>
           </div>)}
         </div>
@@ -217,7 +217,7 @@ function VisitForm({ args, visit, previous, close }: { args: PatientProps; visit
           <button type="button" key={month} aria-pressed={values.followUp===month}
             onClick={()=>updateValue("followUp",values.followUp===month?"":month)}>{month} months</button>)}</div>
       </section>
-      <details className="panel editor" open={full} onToggle={(event) => setFull(event.currentTarget.open)}><summary>Complete visit record · history, measurements and diagnoses</summary>
+      <details className="panel editor" open={full} onToggle={(event) => setFull(event.currentTarget.open)}><summary>Complete visit record: history, measurements and diagnoses</summary>
       <div className="field-grid">
         <label>Visit date<input type="date" value={visitDate} required readOnly={visit?.status === "finalized"}
           onChange={(event) => setVisitDate(event.target.value)} /></label>
@@ -275,7 +275,7 @@ function ExamReadout({ data }: { data: ExamData }) {
       </section>;
     })}</div>
     {data.diagnoses.length > 0 && <section className="document-line clinical-group"><h2>Diagnoses</h2><ul>
-      {data.diagnoses.map((entry, index) => <li key={index}>{entry.eye} · {[entry.name, entry.notes].filter(Boolean).join(" · ")}</li>)}
+      {data.diagnoses.map((entry, index) => <li key={index}>{entry.eye}: {[entry.name, entry.notes].filter(Boolean).join(", ")}</li>)}
     </ul></section>}
   </>;
 }
@@ -297,8 +297,8 @@ function VisitView({ args, id, prior }: { args: PatientProps; id: string; prior?
         <div className="actions"><button disabled={mutation.busy} onClick={() => startSale(args, mutation, rx.id)}>{sells(props) ? "Start a sale with this prescription" : "Send to the counter"}</button>
           <button className="secondary" onClick={() => props.navigate(patientRoute(props.branchId, { patient: patient.id }))}>View record</button></div></div>}
       <section className="panel item-detail">
-        <div className="record-header"><div><h2>Eye exam · {shortDate(visit.visitDate)}</h2>
-          <p>{visit.status === "draft" ? "Draft" : "Signed"} · Version {visit.version}</p></div>
+        <div className="record-header"><div><h2>Eye exam on {shortDate(visit.visitDate)}</h2>
+          <p>{visit.status === "draft" ? "Draft" : "Signed"}, version {visit.version}</p></div>
           {editable && !editing && <button className="secondary" onClick={() => setEditing(true)}>{visit.status === "finalized" ? "Amend exam" : "Edit draft"}</button>}
         </div>
         {!editing && <ExamReadout data={visit.history[0].data} />}
@@ -326,8 +326,8 @@ function VisitView({ args, id, prior }: { args: PatientProps; id: string; prior?
       </section>}
       <section className="panel"><h2>Exam history</h2>
         {visit.history.map((revision, index) => <details className="document-action" key={revision.version}>
-          <summary>Version {revision.version} · {revision.actor} · {revision.reason}</summary>
-          <p>{manilaTime.format(new Date(revision.createdAt))}{visit.history[index + 1] && <> · {(() => {
+          <summary>Version {revision.version}, {revision.actor}{revision.reason && ": " + revision.reason}</summary>
+          <p>{manilaTime.format(new Date(revision.createdAt))}{visit.history[index + 1] && <>. {(() => {
             const changed = changedEntries(revision.data, visit.history[index + 1]!.data);
             return changed.length ? "Changed " + changed.slice(0, 6).join(", ") + (changed.length > 6 ? ` and ${changed.length - 6} more` : "") : "No entries changed";
           })()}</>}</p><ExamReadout data={revision.data} />
@@ -343,36 +343,39 @@ function valueText(value: string | boolean | null) {
 }
 // Phone number pads have no minus sign, and "PL" is a valid sphere, so readings arrive as text.
 const reading = (value?: string | boolean) => typeof value === "string" ? parseDiopter(value, "cylinder") : null;
+// One small chart for sphere and one for cylinder, so two eyes never share a scale with a different measurement.
+function TrendChart({ part, visits }: { part: string; visits: Visit[] }) {
+  const eyes = ["OD", "OS"].map((eye) => ({ eye, points: visits.map((visit) => reading(visit.data.values["new" + eye + part])) }));
+  const known = eyes.flatMap(({ points }) => points).filter((value) => value !== null);
+  if (!known.length) return null;
+  const low = Math.floor(Math.min(0, ...known));
+  const high = Math.max(low + 1, Math.ceil(Math.max(0, ...known)));
+  const x = (i: number) => visits.length < 2 ? 180 : 44 + i * 270 / (visits.length - 1);
+  const y = (n: number) => 126 - (n - low) * 108 / (high - low);
+  const diopters = (n: number) => (n > 0 ? "+" : "") + n.toFixed(2);
+  return <figure className="chart trend"><figcaption>{part}</figcaption>
+    <svg viewBox="0 0 370 152" role="img" aria-label={`${part} by eye in diopters. Every reading and date is in the table that follows.`}>
+      {[...new Set([low, 0, high])].map((n) => <g key={n}><line className={n === 0 ? "trend-zero" : "trend-grid"} x1="44" x2="322" y1={y(n)} y2={y(n)} />
+        <text x="38" y={y(n) + 4} textAnchor="end">{diopters(n)}</text></g>)}
+      {eyes.map(({ eye, points }) => <g key={eye} data-eye={eye}>{points.map((value, index) => {
+        if (value === null) return null;
+        const before = index > 0 ? points[index - 1] : null;
+        return <g key={visits[index]!.id}>
+          {before !== null && before !== undefined && <line className="trend-line" x1={x(index - 1)} y1={y(before)} x2={x(index)} y2={y(value)} />}
+          <circle cx={x(index)} cy={y(value)} r="4.5"><title>{shortDate(visits[index]!.visitDate)}, {eye} {part.toLowerCase()} {diopters(value)} D</title></circle></g>;
+      })}</g>)}
+      <text x={x(0)} y="147" textAnchor={visits.length < 2 ? "middle" : "start"}>{shortDate(visits[0]!.visitDate)}</text>
+      {visits.length > 1 && <text x="322" y="147" textAnchor="end">{shortDate(visits.at(-1)!.visitDate)}</text>}
+    </svg>
+    <ul className="trend-key">{eyes.map(({ eye, points }) => <li key={eye}><i data-eye={eye} />{eye} {typeof points.at(-1) === "number" ? "now " + diopters(points.at(-1)!) : "not recorded last visit"}</li>)}</ul>
+  </figure>;
+}
+
 function Trends({ visits }: { visits: Visit[] }) {
   const chronological = [...visits].reverse();
-  const readings = trendFields.flatMap((field) => chronological.map((visit) => visit.data.values[field.key]))
-    .map(reading).filter((value) => value !== null);
-  const low = Math.min(0, ...readings);
-  const high = Math.max(1, ...readings);
-  const x = (i: number) => 42 + i * 338 / Math.max(1, chronological.length - 1);
-  const y = (n: number) => 133 - (n - low) * 113 / (high - low);
-  const palette = ["#25468c", "#0c8177", "#d57833", "#7754be"];
   return <section className="panel item-detail"><h2>Sphere and cylinder over time</h2>
-    {readings.length > 0 && <>
-      <svg viewBox="0 0 410 158" role="img" aria-label="Sphere and cylinder by eye in diopters. All readings and dates are in the following table."
-        className="clinical-chart">
-        <path d="M42 15V133H386" stroke="var(--dashed)" fill="none" />
-        <text x="4" y="22" fontSize="10">{high} D</text><text x="4" y="133" fontSize="10">{low} D</text>
-        {trendFields.map((field, series) => <g key={field.key} fill={palette[series]} stroke={palette[series]}>
-          {chronological.map((visit, index) => {
-            const value = reading(visit.data.values[field.key]);
-            const former = reading(chronological[index - 1]?.data.values[field.key]);
-            if (value === null) return null;
-            return <g key={visit.id}>
-              {former !== null && <line x1={x(index - 1)} y1={y(former)}
-                x2={x(index)} y2={y(value)} strokeWidth="1.6" strokeDasharray={series % 2 ? "4 3" : undefined} />}
-              <circle cx={x(index)} cy={y(value)} r="3"><title>{visit.visitDate} · {field.label} {valueText(visit.data.values[field.key] ?? null)}</title></circle>
-            </g>;
-          })}
-        </g>)}
-      </svg>
-      <ul className="trend-legend">{trendFields.map((field, i) => <li key={field.key} style={{ color: palette[i] }}>{field.label}</li>)}</ul>
-    </>}
+    <p className="muted">In diopters. Right eye (OD) is the solid line, left eye (OS) the dashed one.</p>
+    <div className="card-pair">{["Sphere", "Cylinder"].map((part) => <TrendChart key={part} part={part} visits={chronological} />)}</div>
     <div className="table-region" tabIndex={0} role="region" aria-label="Historical sphere and cylinder values">
       <table><thead><tr><th scope="col">Visit date</th>{trendFields.map((field) => <th scope="col" key={field.key}>{field.label}</th>)}</tr></thead>
         <tbody>{chronological.map((visit) => <tr key={visit.id}><th scope="row">{shortDate(visit.visitDate)}</th>
@@ -396,7 +399,7 @@ function ExamComparison({ props, base, data }: { props: ViewProps; base: string;
         <select value={picked[index]} onChange={(event) => setPicked(picked.map((id, i) => i === index ? event.target.value : id))}>
           {index > 0 && <option value="">None</option>}
           {completed.map((visit) => <option key={visit.id} value={visit.id} disabled={picked.some((id, i) => i !== index && id === visit.id)}>
-            {shortDate(visit.visitDate)} · {visit.data.values.visitType || "Eye exam"}</option>)}
+            {shortDate(visit.visitDate)}, {visit.data.values.visitType || "Eye exam"}</option>)}
         </select></label>)}</div>
       <form className="toolbar" onSubmit={(event) => {
         event.preventDefault();
@@ -416,7 +419,7 @@ function ExamComparison({ props, base, data }: { props: ViewProps; base: string;
               return <td key={visit.id} className={cell?.highlight ? "clinical-highlight" : undefined}>
                 {valueText(cell?.current ?? null)}
                 {cell?.delta !== null && cell?.delta !== undefined && <small>{cell.delta >= 0 ? "+" : ""}{key.endsWith("Axis") ? cell.delta + "°" : cell.delta.toFixed(2)}
-                  {cell.converted ? " · Compared in minus cylinder form" : ""}{cell.highlight ? " · At or above threshold" : ""}</small>}
+                  {cell.converted ? ", compared in minus cylinder form" : ""}{cell.highlight ? ", at or above threshold" : ""}</small>}
               </td>;
             })}</tr>)}</tbody>
         </table>
@@ -443,10 +446,10 @@ export function Checkups({ args, visitId }: { args: PatientProps; visitId?: stri
     </div>
     <RequestMessage error={data?.error} loading={!data} />
     {comparison && data?.data && <ExamComparison props={props} base={base} data={data.data} />}
-    {data?.data?.visits.length === 0 && <p className="notice">No exams recorded.</p>}
+    {data?.data?.visits.length === 0 && <p className="empty">No exams yet. Start one with New eye exam.</p>}
     <div className="cards">{data?.data?.visits.map((visit) => <article className="panel record-card" key={visit.id}>
-      <h2>{shortDate(visit.visitDate)} · {visit.data.values.visitType || "Exam"}</h2>
-      <p>{visit.clinician} · {visit.status === "draft" ? "Draft" : "Signed"} · v{visit.version}</p>
+      <h2>{shortDate(visit.visitDate)}, {String(visit.data.values.visitType || "Exam").toLowerCase()}</h2>
+      <p>{visit.clinician}, {visit.status === "draft" ? "draft" : "signed"}, version {visit.version}</p>
       <button className="link" onClick={() => props.navigate(visitUrl(props, patient.id, visit.id))}>View exam</button>
     </article>)}</div>
   </>;
@@ -460,12 +463,12 @@ export function PrescriptionList(args: PatientProps) {
   const [printing, setPrinting] = useState("");
   return <>
     <RequestMessage error={rx?.error ?? mutation.error} loading={!rx} />
-    {rx?.data?.length === 0 && <p className="notice">No prescriptions issued.</p>}
+    {rx?.data?.length === 0 && <p className="empty">No prescriptions yet. Signing an exam issues one.</p>}
     <div className="document-lines">{rx?.data?.map((record, index) => <article className="panel record-card rx-card" key={record.id}>
-      <div className="record-header"><h2>Spectacle prescription · v{record.version}</h2>
+      <div className="record-header"><h2>Spectacle prescription, version {record.version}</h2>
         <span className={record.valid ? "badge" : "badge down"}>{record.valid ? "Valid" : "Expired"}</span></div>
-      <p>{record.issuerName} · {record.issuerLicense} · Valid until {shortDate(record.validUntil)}</p>
-      <p className="muted">Next exam due {shortDate(record.followUpDue)} · Exam version {record.encounterVersion}</p>
+      <p>{record.issuerName}, license {record.issuerLicense}. Valid until {shortDate(record.validUntil)}</p>
+      <p className="muted">Next exam due {shortDate(record.followUpDue)}, from exam version {record.encounterVersion}</p>
       <RxValues snapshot={record.snapshot} compact />
       <div className="actions">
         <button className="secondary" onClick={() => setPrinting(record.id)}>Open printable slip</button>
@@ -474,8 +477,8 @@ export function PrescriptionList(args: PatientProps) {
     </article>)}</div>
     <section className="panel visit-log"><h2>Visit history</h2>
       <RequestMessage error={history?.error} loading={!history}/>
-      {history?.data?.visits.map(visit=><p key={visit.id}>{shortDate(visit.visitDate)} · <button className="link"
-        onClick={()=>props.navigate(visitUrl(props,patient.id,visit.id))}>{visit.data.values.visitType || "Eye exam"} · {visit.status === "draft" ? "Draft" : "Signed"}</button></p>)}
+      {history?.data?.visits.map(visit=><p key={visit.id}>{shortDate(visit.visitDate)}: <button className="link"
+        onClick={()=>props.navigate(visitUrl(props,patient.id,visit.id))}>{visit.data.values.visitType || "Eye exam"} ({visit.status === "draft" ? "draft" : "signed"})</button></p>)}
       {history?.data?.visits.length===0 && <p>No visits recorded.</p>}
     </section>
     {printing && <PrintSlip key={printing} args={args} id={printing} close={() => setPrinting("")} />}
@@ -501,10 +504,10 @@ function PrintSlip({ args, id, close }: { args: PatientProps; id: string; close:
   return <section className="panel clinical-group slip-panel" ref={place}>
     <RequestMessage error={result?.error} loading={!result} />
     {slip && <article className="prescription-slip">
-      <h2>Optical prescription</h2><p>{slip.branchName}</p><p>{slip.patientName} · {slip.patientNumber}</p>
-      <p>Issued {manilaTime.format(new Date(slip.issuedAt))} · Valid until {shortDate(slip.validUntil)}</p>
+      <h2>Optical prescription</h2><p>{slip.branchName}</p><p>{slip.patientName}, {slip.patientNumber}</p>
+      <p>Issued {manilaTime.format(new Date(slip.issuedAt))}. Valid until {shortDate(slip.validUntil)}</p>
       <p>Prescription version {slip.version}</p><RxValues snapshot={slip.snapshot} />
-      <p className="slip-signature">{slip.issuerName}<br />Optometrist · PRC license {slip.issuerLicense}</p>
+      <p className="slip-signature">{slip.issuerName}<br />Optometrist, PRC license {slip.issuerLicense}</p>
     </article>}
     <div className="actions"><button disabled={!slip} onClick={() => window.print()}>Print prescription</button>
       <button className="secondary" onClick={close}>Close slip</button></div>
