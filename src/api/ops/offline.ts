@@ -5,19 +5,15 @@ import { addedTax, currentTax, lineTax, noTax, type TaxRate } from "./tax.ts";
 import { branchParams, branchRole, clinicalParams, type ClinicalParams } from "./clinical-access.ts";
 import { OperationError, type Actor, type CurrentActor } from "./identity.ts";
 import { checkProducts, linesOf, positiveUnits, requiredText, sortedLines } from "./procurement.ts";
-import { body, object, quantity, text, uuid } from "./validation.ts";
+import { body, object, text, uuid } from "./validation.ts";
 
 type Branch = { branchId: string };
-type Kind = "sale" | "count";
-type Device = { deviceId: string; capability: Kind };
+type Device = { deviceId: string; capability: "sale" };
 type Price = { productId: string; unitPrice: number };
 type SaleLine = Price & { quantity: number };
 type Sale = { requestKey: string; shiftId: string; cash: number; lines: SaleLine[]; tax?: TaxRate; leaseId: string | null; deviceId: string | null };
-type Count = { requestKey: string; leaseId: string; deviceId: string; productId: string; quantity: number; baseline: number; revision: string; at: string; reason: string };
-type Review = { requestKey: string; quantity: number; revision: string; recounted: boolean; reason: string };
 export const money = { type: "integer", minimum: 0, maximum: 999999999999 };
 const unitPrice = { type: "integer", minimum: 1, maximum: 9999999999 };
-const revision = { type: "string", pattern: "^(0|[1-9][0-9]{0,17})$" };
 const reason = text(240, 1);
 
 const stockCatalog = `SELECT p.id,p.sku,p.barcode,p.name,p.category,pr.unit_price::float8 AS "unitPrice",
@@ -54,10 +50,10 @@ export async function replay<T>(db: PoolClient, actor: Actor, requestKey: string
   return result;
 }
 
-async function checkLease(db: PoolClient, actor: Actor, branchId: string, leaseId: string, deviceId: string | null, kind: Kind) {
+async function checkLease(db: PoolClient, actor: Actor, branchId: string, leaseId: string, deviceId: string | null) {
   const active = await db.query(
-    `SELECT 1 FROM ops.offline_leases WHERE id=$1 AND staff_id=$2 AND branch_id=$3 AND capability=$4
-      AND device_id=$5 AND revoked_at IS NULL AND expires_at>clock_timestamp() FOR SHARE`, [leaseId, actor.id, branchId, kind, deviceId],
+    `SELECT 1 FROM ops.offline_leases WHERE id=$1 AND staff_id=$2 AND branch_id=$3 AND capability='sale'
+      AND device_id=$4 AND revoked_at IS NULL AND expires_at>clock_timestamp() FOR SHARE`, [leaseId, actor.id, branchId, deviceId],
   );
   if (!active.rowCount) throw new OperationError(409, "The original offline device grant is inactive or expired. Keep the record for review.");
 }
@@ -73,11 +69,9 @@ async function currentShift(db: Pool | PoolClient, actor: Actor, branchId: strin
 export function registerOffline(app: FastifyInstance, pool: Pool, currentActor: CurrentActor, demo: boolean) {
   const offlineEnabled = demo || process.env.OFFLINE_OPERATIONS_ENABLED === "true";
   const checkoutEnabled = demo || process.env.WALK_IN_CASH_ENABLED === "true";
-  async function access(db: PoolClient, actor: Actor, branchId: string, kind: Kind) {
-    if (kind === "sale") {
-      if (!checkoutEnabled) throw new OperationError(409, "Cash checkout is awaiting clinic activation.");
-      await counterBranch(db, actor, branchId);
-    } else await lockBranch(db, actor, branchId);
+  async function access(db: PoolClient, actor: Actor, branchId: string) {
+    if (!checkoutEnabled) throw new OperationError(409, "Cash checkout is awaiting clinic activation.");
+    await counterBranch(db, actor, branchId);
   }
 
   app.get<{ Params: Branch }>("/api/operations/:branchId/checkout", { schema: branchParams }, async (request) => {
@@ -115,16 +109,16 @@ export function registerOffline(app: FastifyInstance, pool: Pool, currentActor: 
     return result.rows[0];
   });
 
-  app.put<{ Params: ClinicalParams; Body: { capability: Kind; reason: string; reference: string } }>(
+  app.put<{ Params: ClinicalParams; Body: { capability: "sale"; reason: string; reference: string } }>(
     "/api/operations/:branchId/resolutions/:id", { schema: { ...clinicalParams, ...body({
-      capability: { type:"string", enum:["count","sale"] }, reason, reference: text(100),
+      capability: { type:"string", enum:["sale"] }, reason, reference: text(100),
     }) } }, async (request) => {
       const actor = await currentActor(request);
       const { branchId, id } = request.params;
       const { capability, reference } = request.body;
       const rationale = requiredText(request.body.reason,"Resolution reason");
       return inTransaction(pool, async (db) => {
-        await access(db, actor, branchId, capability);
+        await access(db, actor, branchId);
         await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,67113))", [actor.id + id.toLowerCase()]);
         const posted = await db.query("SELECT 1 FROM ops.offline_commands WHERE staff_id=$1 AND request_key=$2", [actor.id,id]);
         if (posted.rowCount) throw new OperationError(409,"The server already accepted this operation. Retry to recover its result.");
@@ -166,7 +160,7 @@ export function registerOffline(app: FastifyInstance, pool: Pool, currentActor: 
     const actor = await currentActor(request);
     const { branchId } = request.params;
     return inTransaction(pool, async (db) => {
-      await access(db, actor, branchId, "sale");
+      await access(db, actor, branchId);
       async function open() {
         const { rows } = await db.query(`INSERT INTO ops.counter_shifts (branch_id,cashier_id,opening_cash) VALUES ($1,$2,$3)
           ON CONFLICT (branch_id,cashier_id) WHERE closed_at IS NULL DO NOTHING RETURNING id,opened_at AS "openedAt"`,
@@ -183,7 +177,7 @@ export function registerOffline(app: FastifyInstance, pool: Pool, currentActor: 
       const { branchId, id } = request.params;
       const actor = await currentActor(request);
       return inTransaction(pool, async (db) => {
-        await access(db, actor, branchId, "sale");
+        await access(db, actor, branchId);
         return replay(db, actor, request.body.requestKey, { action: "close", branchId, id, count: request.body.count }, async () => {
           const shift = await db.query<{ opening: number }>(`SELECT opening_cash::float8 AS opening FROM ops.counter_shifts WHERE id=$1 AND branch_id=$2 AND cashier_id=$3
             AND closed_at IS NULL FOR UPDATE`, [id, branchId, actor.id]);
@@ -208,13 +202,13 @@ export function registerOffline(app: FastifyInstance, pool: Pool, currentActor: 
     });
 
   app.post<{ Params: Branch; Body: Device }>("/api/operations/:branchId/enroll",
-    { schema: { ...branchParams, ...body({ deviceId: uuid, capability: { type: "string", enum: ["sale", "count"] } }) } }, async (request) => {
+    { schema: { ...branchParams, ...body({ deviceId: uuid, capability: { type: "string", enum: ["sale"] } }) } }, async (request) => {
       if (!offlineEnabled) throw new OperationError(409, "Offline operations are awaiting clinic activation.");
       const actor = await currentActor(request);
       const { branchId } = request.params;
       const { deviceId, capability } = request.body;
       return inTransaction(pool, async (db) => {
-        await access(db, actor, branchId, capability);
+        await access(db, actor, branchId);
         await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,67114))", [[actor.id, branchId, deviceId, capability].join(":").toLowerCase()]);
         const lease = await db.query(
           `SELECT id,expires_at AS "expiresAt" FROM ops.offline_leases WHERE staff_id=$1 AND branch_id=$2 AND device_id=$3
@@ -225,9 +219,9 @@ export function registerOffline(app: FastifyInstance, pool: Pool, currentActor: 
           `INSERT INTO ops.offline_leases (staff_id,branch_id,device_id,capability,expires_at)
            VALUES ($1,$2,$3,$4,now()+interval '12 hours') RETURNING id,expires_at AS "expiresAt"`, [actor.id, branchId, deviceId, capability],
         )).rows[0];
-        const products = (await db.query(`${stockCatalog} ${capability === "sale" ? "WHERE pr.unit_price IS NOT NULL" : ""} ORDER BY p.name,p.id`,
+        const products = (await db.query(`${stockCatalog} WHERE pr.unit_price IS NOT NULL ORDER BY p.name,p.id`,
           [branchId])).rows;
-        const shift = capability === "sale" ? await currentShift(db, actor, branchId) : null;
+        const shift = await currentShift(db, actor, branchId);
         return { ...active, products, shift, tax: await currentTax(db, branchId), capturedAt: new Date().toISOString() };
       });
     });
@@ -243,7 +237,7 @@ export function registerOffline(app: FastifyInstance, pool: Pool, currentActor: 
   app.get<{ Querystring: { branch?: string } }>("/api/offline-devices", { schema: { querystring: object({ branch: uuid }, []) } }, async (request) => {
     requireOwner(await currentActor(request));
     return (await pool.query(`SELECT l.device_id AS "deviceId",l.branch_id AS "branchId",b.name AS branch,l.staff_id AS "staffId",s.name AS staff,
-        min(l.prepared_at) AS "preparedAt",max(l.expires_at) AS "expiresAt",array_agg(DISTINCT l.capability) AS uses
+        min(l.prepared_at) AS "preparedAt",max(l.expires_at) AS "expiresAt"
       FROM ops.offline_leases l JOIN ops.branches b ON b.id=l.branch_id JOIN ops.staff s ON s.id=l.staff_id
       WHERE l.revoked_at IS NULL AND l.expires_at>now() AND ($1::uuid IS NULL OR l.branch_id=$1)
       GROUP BY l.device_id,l.branch_id,b.name,l.staff_id,s.name ORDER BY max(l.expires_at) DESC LIMIT 200`, [request.query.branch ?? null])).rows;
@@ -272,11 +266,11 @@ export function registerOffline(app: FastifyInstance, pool: Pool, currentActor: 
     }
     const lines = sortedLines(sale.lines);
     return inTransaction(pool, async (db) => {
-      await access(db, actor, branchId, "sale");
+      await access(db, actor, branchId);
       return replay(db, actor, sale.requestKey, { action:"sale", branchId, ...sale, lines }, async () => {
         if (sale.leaseId) {
           if (!offlineEnabled) throw new OperationError(409, "Offline replay is suspended. Keep the sale for review.");
-          await checkLease(db, actor, branchId, sale.leaseId, sale.deviceId, "sale");
+          await checkLease(db, actor, branchId, sale.leaseId, sale.deviceId);
         }
         const shift = await db.query(
           `SELECT id FROM ops.counter_shifts WHERE id=$1 AND branch_id=$2 AND cashier_id=$3 AND closed_at IS NULL FOR UPDATE`,
@@ -314,82 +308,4 @@ export function registerOffline(app: FastifyInstance, pool: Pool, currentActor: 
       });
     });
   });
-
-  app.post<{ Params: Branch; Body: Count }>("/api/operations/:branchId/counts", { schema: { ...branchParams, ...body({
-    requestKey: uuid, leaseId: uuid, deviceId: uuid, productId: uuid, quantity, baseline: { ...quantity, maximum: 999999999 }, revision, at: text(40, 1), reason,
-  }) } }, async (request) => {
-    const actor = await currentActor(request);
-    const { branchId } = request.params;
-    const count = request.body;
-    const at = new Date(count.at);
-    if (!Number.isFinite(+at) || at.toISOString() !== count.at) throw new OperationError(400, "The observation time is invalid.");
-    return inTransaction(pool, async (db) => {
-      await access(db, actor, branchId, "count");
-      return replay(db, actor, count.requestKey, { action:"count", branchId, ...count }, async () => {
-        if (!offlineEnabled) throw new OperationError(409, "Offline replay is suspended. Keep the count for review.");
-        await checkLease(db, actor, branchId, count.leaseId, count.deviceId, "count");
-        await checkProducts(db, [count]);
-        const { rows } = await db.query<{ id: string }>(
-          `INSERT INTO ops.offline_counts (branch_id,staff_id,lease_id,product_id,observed_at,counted,baseline,baseline_revision,reason)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-          [branchId, actor.id, count.leaseId, count.productId, count.at, count.quantity, count.baseline, count.revision, requiredText(count.reason,"Reason")],
-        );
-        return { id: rows[0]!.id, status: "needs_review" };
-      });
-    });
-  });
-  app.get<{ Params: Branch; Querystring: { ids?: string[] } }>("/api/operations/:branchId/counts", {
-    schema: { ...branchParams, querystring: object({
-      ids: { type: "array", minItems: 1, maxItems: 50, items: uuid },
-    }, []) },
-  }, async (request) => {
-    const actor = await currentActor(request);
-    const { branchId } = request.params;
-    if (!actor.owner) await branchRole(pool, actor, branchId, ["counter"]);
-    return (await pool.query(
-      `SELECT c.id,c.observed_at AS "observedAt",c.counted,c.baseline,c.reason,
-         c.baseline_revision::text AS "baselineRevision",COALESCE(s.revision,0)::text AS revision,
-         COALESCE(v.on_hand,0)::float8 AS "onHand",COALESCE(v.reserved,0)::float8 AS reserved,
-         p.name,p.sku,a.name AS actor,r.created_at AS "reviewedAt",r.reviewed_quantity AS "reviewedQuantity",r.movement_id AS "movementId"
-       FROM ops.offline_counts c JOIN ops.products p ON p.id=c.product_id JOIN ops.staff a ON a.id=c.staff_id
-       LEFT JOIN ops.stock_positions s ON s.branch_id=c.branch_id AND s.product_id=c.product_id
-       LEFT JOIN ops.position_balances v ON v.branch_id=c.branch_id AND v.product_id=c.product_id
-       LEFT JOIN ops.count_reviews r ON r.count_id=c.id WHERE c.branch_id=$1 AND ($2::uuid[] IS NULL OR c.id=ANY($2))
-       ORDER BY (r.count_id IS NOT NULL),c.created_at DESC,c.id LIMIT 100`, [branchId, request.query.ids ?? null],
-    )).rows;
-  });
-  app.post<{ Params: ClinicalParams; Body: Review }>("/api/operations/:branchId/counts/:id/confirm",
-    { schema: { ...clinicalParams, ...body({ requestKey: uuid, quantity, revision, reason, recounted: { type: "boolean" } }) } }, async (request) => {
-      const { branchId, id } = request.params;
-      const actor = await currentActor(request);
-      const review = request.body;
-      return inTransaction(pool, async (db) => {
-        await lockBranch(db, actor, branchId);
-        return replay(db, actor, review.requestKey, { action:"review", branchId, id, ...review }, async () => {
-          const { rows } = await db.query<{ productId: string; counted: number; revision: string; baseline: number }>(
-            `SELECT product_id AS "productId",counted,baseline,baseline_revision::text AS revision FROM ops.offline_counts
-             WHERE id=$1 AND branch_id=$2`, [id,branchId]);
-          if (!rows[0]) throw new OperationError(404,"Count not found in this branch.");
-          const count = rows[0];
-          const stock = await lockPosition(db, branchId, count.productId);
-          const previous = await db.query("SELECT 1 FROM ops.count_reviews WHERE count_id=$1", [id]);
-          if (previous.rowCount) throw new OperationError(409,"This count has already been reviewed.");
-          const current = (await db.query<{ revision: string }>(
-            "SELECT revision::text FROM ops.stock_positions WHERE branch_id=$1 AND product_id=$2", [branchId,count.productId])).rows[0]!.revision;
-          if (current !== review.revision) throw new OperationError(409,"Stock activity changed. Refresh and recount.");
-          if ((current !== count.revision || stock.onHand !== count.baseline || review.quantity !== count.counted) && !review.recounted) {
-            throw new OperationError(409,"Record a fresh count before posting this adjustment.");
-          }
-          if (review.quantity < stock.reserved) throw new OperationError(409,"The adjustment would consume reserved stock.");
-          const delta = review.quantity-stock.onHand;
-          const rationale = requiredText(review.reason,"Review reason");
-          const movementId = delta ? (await db.query<{ id: string }>(
-            `INSERT INTO ops.movements (branch_id,product_id,actor_id,kind,quantity_delta,reason,reference)
-             VALUES ($1,$2,$3,'count',$4,$5,$6) RETURNING id`, [branchId,count.productId,actor.id,delta,rationale,"COUNT-"+id])).rows[0]!.id : null;
-          await db.query("INSERT INTO ops.count_reviews (count_id,reviewer_id,reviewed_quantity,reason,movement_id) VALUES ($1,$2,$3,$4,$5)",
-            [id,actor.id,review.quantity,rationale,movementId]);
-          return { id,movementId,delta };
-        });
-      });
-    });
 }

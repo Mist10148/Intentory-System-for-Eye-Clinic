@@ -6,7 +6,7 @@ Use the [pilot checklist](PILOT.md) for the steps in order and the [staff guide]
 
 | Role | Daily checks and recovery |
 | --- | --- |
-| Counter staff, stock work | Check the receiving branch, SKU and delivery reference. Confirm receipt against the PO and match dispatched and received units between branches. Save an offline count as an observation. If the position changed, recount before posting. Escalate a discrepancy to the owner. |
+| Counter staff, stock work | Check the receiving branch, SKU and delivery reference. Confirm receipt against the PO and match dispatched and received units between branches. Enter a physical count in **Inventory** while online. If the position changed, recount before posting. Escalate a discrepancy to the owner. |
 | Counter staff, sales and cash | Confirm branch and shift before accepting cash. Prepare the device while connected. During an outage, use the approved walk-in cash procedure and confirm the Pending sync notice. Keep the original reference. At reconnect, open the posted sale or escalate Needs review. At shift close, check every device used for the original shift and submit the blind cash count. |
 | Optometrist | Verify patient and visit before issuing the prescription. Use the approved handoff to the counter. Correct a signed exam with an amendment. |
 | Counter staff, jobs and pickup | Confirm the deposit and reservation, and record the job state at each step. Confirm the settled balance before pickup. Ask the owner for reversals and refunds on completed work. |

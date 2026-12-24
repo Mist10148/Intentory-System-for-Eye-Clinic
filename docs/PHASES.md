@@ -88,9 +88,9 @@ Use the [Phase 5 local walkthrough](PHASE-5.md) and `npm run check:phase5` for i
 
 ## Phase 6 · Offline sales
 
-The first offline release covers checkout and physical stock counts.
+The first offline release covers checkout.
 
-The synthetic pilot covers ready-stock walk-in cash sales, offline count capture and review, and concurrent replay across branches. Run `npm run check:phase6` with the built app and Chromium. Clinic tender and device policies and physical pilot acceptance remain open. Other Phase 4 checkout workflows use the connected path. [Local walkthrough](OFFLINE-SYNC.md#local-walkthrough) · [Clinic and physical-device acceptance](OFFLINE-SYNC.md#clinic-and-physical-device-acceptance)
+The synthetic pilot covers ready-stock walk-in cash sales and concurrent replay across branches. Run `npm run check:phase6` with the built app and Chromium. Clinic tender and device policies and physical pilot acceptance remain open. Other Phase 4 checkout workflows use the connected path. [Local walkthrough](OFFLINE-SYNC.md#local-walkthrough) · [Clinic and physical-device acceptance](OFFLINE-SYNC.md#clinic-and-physical-device-acceptance)
 
 | Task | Depends on | Completion evidence |
 | --- | --- | --- |
@@ -98,8 +98,7 @@ The synthetic pilot covers ready-stock walk-in cash sales, offline count capture
 | P6.2 Keep an offline sales queue (V1-01) | P6.1 | Prime an enrolled device, save offline, reload using the cached checkout shell, and see pending sales scoped to the original cashier, device and branch. Verify storage failure and pending queue survival during app upgrades. |
 | P6.3 Replay and reconcile on reconnect (V1-01) | P6.2 | Reconnect or reopen with valid authorization and resume automatically. Recover lost acknowledgements with the original key and reconcile stock, payments and shift outcomes. Show blocked intents with their original details. |
 | P6.3a Verify concurrent sync isolation (V1-01) | P6.3 | Replay from multiple tabs, cashiers, devices and branches. Verify identical retries post once, branch queues stay separate, and an online sale or another replay competing for the last unit leaves a reviewable conflict. |
-| P6.3b Capture and reconcile offline physical stock counts (INV-03) | P1.6, P6.3 | Capture a branch count offline and reopen the app. Sync the same draft from two tabs and see one review record with zero ledger impact. Verify intervening sales and same-SKU counts require a fresh count before posting. Confirm a valid adjustment once and verify branch and reservation checks. |
-| P6.4 Verify offline pilot scenarios (V1-01, INV-03) | P6.3a, P6.3b | Test connectivity changes, stale grants, shared sessions, stopped or closed apps, printing and shift close on the supported devices. Reconcile queued sales, counts and exceptions. |
+| P6.4 Verify offline pilot scenarios (V1-01) | P6.3a | Test connectivity changes, stale grants, shared sessions, stopped or closed apps, printing and shift close on the supported devices. Reconcile queued sales and exceptions. |
 
 See the [offline checkout and multi-branch sync plan](OFFLINE-SYNC.md) for storage, replay and reconciliation behavior.
 
@@ -110,7 +109,7 @@ Follow the [release evidence and cutover guide](PHASE-7.md) and [operator handof
 | Task | Depends on | Completion evidence |
 | --- | --- | --- |
 | P7.1 Verify reliability and access | P2.2a, P3.3a, P3.5, P4.4a–c, P5.1a–c, P5.2, P6.4 | Parallel checkout/dispatch, retries, isolation, keyboard, narrow viewport, printer/scanner and restore pass. Run the PDF coverage check. |
-| P7.1a Verify phone and tablet release workflows (UX-01) | P4.0a, P5.2, P6.4 | Complete checkout, stock count and sync review, receipt, exam and booking on iOS Safari and Android Chrome. Measure load and interaction on pilot devices. Verify portrait, landscape, touch, keyboard, zoom, safe areas and desktop regression. |
+| P7.1a Verify phone and tablet release workflows (UX-01) | P4.0a, P5.2, P6.4 | Complete checkout and sync review, receipt, exam and booking on iOS Safari and Android Chrome. Measure load and interaction on pilot devices. Verify portrait, landscape, touch, keyboard, zoom, safe areas and desktop regression. |
 | P7.2 Rehearse data migration and cutover | P7.1, P7.1a | Reconcile sample catalog, opening balances, reservations, open work and deposits. Practice rollback and record who approves live inputs. |
 | P7.3 Validate Iloilo launch and operator handoff | P7.2 | Clinic leads approve [Iloilo pilot sign-off](ILOILO.md#pilot-sign-off-evidence). Job aids cover clinic, counter, offline replay, stock, staff access and incident escalation. |
 | P7.4 Pilot two branches and complete V1 | P7.3 | Run joint scenarios, reconcile migrated balances and review pilot results with clinic owners. Payroll and attendance-device import retain the separate owner-confirmed scope of V1-10. |

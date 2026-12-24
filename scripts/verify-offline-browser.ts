@@ -208,7 +208,7 @@ export async function verifyOfflineBrowser(connectionString: string, rollout = f
               await context.setOffline(false);
               await page.reload({ waitUntil: "domcontentloaded" });
               await page.waitForFunction(async () => {
-                const cache = await caches.open("optical-shell-v2");
+                const cache = await caches.open("optical-shell-v3");
                 const shell = await cache.match("/__optical_shell");
                 return (await shell?.text())?.includes("/assets/next-");
               });
@@ -299,58 +299,40 @@ export async function verifyOfflineBrowser(connectionString: string, rollout = f
         const { rows: [cash] } = await db.query(`SELECT count(*)::int AS payments,sum(p.amount)::int AS cash
           FROM ops.retail_sale_lines l JOIN ops.retail_cash_payments p ON p.sale_id=l.sale_id WHERE l.product_id=$1`, [product.id]);
         assert.deepEqual(cash, { payments: 3, cash: 37035 });
-        const stock = await browser.newContext({ viewport: { width: 768, height: 900 }, hasTouch: true });
+        const upgraded = await browser.newContext({ viewport: { width: 768, height: 900 }, hasTouch: true });
         try {
-          const page = await stock.newPage();
-          await page.goto(origin + "/stock-counts" + scope);
-          await signIn(page, "Demo Counter Staff");
-          await page.getByRole("button", { name: "Prepare device", exact: true }).click();
-          await page.getByText(/Device access until/).waitFor();
-          await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-          await page.goto(origin + "/stock-counts?branch=" + otherBranch.id);
-          await page.getByRole("button", { name: "Prepare device", exact: true }).click();
-          await page.getByText(/Device access until/).waitFor();
-          await page.goto(origin + "/stock-counts" + scope);
-          const other = await stock.newPage();
-          await other.goto(origin + "/sync" + scope);
-          await signIn(other, "Demo Counter Staff");
-          await stock.setOffline(true);
-          await page.reload({ waitUntil: "domcontentloaded" });
-          await page.getByRole("heading", { name: "Record physical count" }).waitFor();
-          await page.getByLabel("Product", { exact: true }).selectOption(product.id);
-          await page.getByLabel("Physical units").fill("7");
-          await page.getByLabel("Reason", { exact: true }).fill("Synthetic shelf count");
-          await page.getByRole("button", { name: "Save count on device" }).click();
-          await page.getByText("Saved on this device · Pending sync.", { exact: true }).waitFor();
+          const page = await upgraded.newPage();
+          await page.goto(origin + "/icon-192.png");
+          const saleKey = randomUUID();
+          const countKey = randomUUID();
+          // The first release kept offline stock counts beside sales in the same store.
+          await page.evaluate(({ actorId, branchId, saleKey, countKey }) => new Promise<void>((done, fail) => {
+            const open = indexedDB.open("optical-operations", 1);
+            open.onupgradeneeded = () => {
+              for (const name of ["scopes", "intents"]) open.result.createObjectStore(name, { keyPath: "key" }).createIndex("actorId", "actorId");
+            };
+            open.onerror = () => fail(open.error);
+            open.onsuccess = () => {
+              const tx = open.result.transaction("intents", "readwrite");
+              const entry = { actorId, branchId, createdAt: new Date().toISOString(), payload: {}, status: "review", message: "Synthetic hold" };
+              tx.objectStore("intents").add({ ...entry, key: saleKey, mode: "sale", label: "Synthetic held sale" });
+              tx.objectStore("intents").add({ ...entry, key: countKey, mode: "count", label: "Synthetic held count" });
+              tx.oncomplete = () => { open.result.close(); done(); };
+              tx.onabort = () => fail(tx.error);
+            };
+          }), { actorId: clerk.id, branchId: branch.id, saleKey, countKey });
           await page.goto(origin + "/sync" + scope);
-          const card = page.locator("article").filter({ hasText: "Physical count · " + sku });
-          await card.getByText("Pending sync", { exact: true }).waitFor();
+          await signIn(page, "Demo Counter Staff");
+          await page.getByRole("heading", { name: "Synthetic held sale" }).waitFor();
+          assert.equal(await page.getByText("Synthetic held count").count(), 0);
           await page.getByLabel("Active branch", { exact: true }).selectOption(otherBranch.id);
           await page.getByText("No saved operations for this account and branch scope.", { exact: true }).waitFor();
           await page.getByLabel("Active branch", { exact: true }).selectOption(branch.id);
-          await card.getByText("Pending sync", { exact: true }).waitFor();
-          await stock.setOffline(false);
-          await Promise.all([page, other].map((tab) => tab.getByRole("button", { name: "Check connection and retry pending" }).click()));
-          await card.getByText("Needs review · At branch", { exact: true }).waitFor();
-          const captures = await db.query(`SELECT id FROM ops.offline_counts WHERE branch_id=$1 AND product_id=$2`, [branch.id, product.id]);
-          assert.equal(captures.rowCount, 1);
-          const countId = captures.rows[0].id;
-          assert.equal((await db.query("SELECT count(*)::int AS total FROM ops.count_reviews WHERE count_id=$1", [countId])).rows[0].total, 0);
-          await db.query(`INSERT INTO ops.movements(branch_id,product_id,actor_id,kind,quantity_delta,reason,reference)
-            VALUES ($1,$2,$3,'receipt',1,'Synthetic stock received while count awaited review','PHASE6')`, [branch.id, product.id, clerk.id]);
-          await card.getByRole("button", { name: "Open count review" }).click();
-          assert.equal(new URL(page.url()).searchParams.get("count"), countId);
-          await page.getByLabel("Fresh count").fill("7");
-          await page.getByLabel("I recounted this item").check();
-          await page.getByLabel("Review reason").fill("Verified the shelf after receipt");
-          await page.getByRole("button", { name: "Confirm adjustment" }).click();
-          await page.getByText("Stock count reviewed.", { exact: true }).waitFor();
-          await other.locator("article").filter({ hasText: "Physical count · " + sku }).getByText("Count reviewed", { exact: true }).waitFor();
-          const { rows: [review] } = await db.query(`SELECT r.reviewed_quantity,m.quantity_delta
-            FROM ops.count_reviews r JOIN ops.movements m ON m.id=r.movement_id WHERE r.count_id=$1`, [countId]);
-          assert.deepEqual(review, { reviewed_quantity: 7, quantity_delta: -1 });
-          console.log("Offline counts staged once across tabs, linked to their review, and reflected the confirmed recount in the queue.");
-        } finally { await stock.close(); }
+          await page.getByText(saleKey, { exact: false }).waitFor();
+          await page.goto(origin + "/stock-counts" + scope);
+          await page.getByText("This view is unavailable for your account.", { exact: true }).waitFor();
+          console.log("The device storage update kept a held sale, cleared a saved stock count, and kept each branch's queue apart.");
+        } finally { await upgraded.close(); }
 
         const temp = await realpath(tmpdir());
         const profile = await mkdtemp(join(temp, "optical-offline-browser-"));

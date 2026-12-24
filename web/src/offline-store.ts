@@ -1,27 +1,36 @@
 import type { Session } from "./api";
-
-export type Mode = "sale" | "count";
 import type { TaxRate } from "../../src/api/ops/tax";
 
 export type CatalogItem = { id: string; sku: string; barcode: string | null; name: string; unitPrice: number | null;
   onHand: number; reserved: number; revision: string; category?: string };
 export type Shift = { id: string; openedAt: string };
 export type CaptureScope = { key: string; id: string; expiresAt: string; capturedAt: string; products: CatalogItem[];
-  actorId: string; branchId: string; mode: Mode; deviceId: string; shift: Shift | null; session: Session; tax?: TaxRate };
-export type Intent = { key: string; actorId: string; branchId: string; mode: Mode; createdAt: string; label: string;
+  actorId: string; branchId: string; deviceId: string; shift: Shift | null; session: Session; tax?: TaxRate };
+export type Intent = { key: string; actorId: string; branchId: string; createdAt: string; label: string;
   payload: { deviceId?: string | null; shiftId?: string; lines?: { productId?: string; quantity: number; unitPrice: number }[] };
-  details?: string[]; status: "pending" | "synced" | "review" | "staged" | "reviewed" | "resolved";
-  message?: string; resultId?: string; attemptedAt?: string;
-  reviewedAt?: string; reviewedQuantity?: number; movementId?: string | null };
+  details?: string[]; status: "pending" | "synced" | "review" | "resolved";
+  message?: string; resultId?: string; attemptedAt?: string };
 
 type Store = "scopes" | "intents";
 let handle: Promise<IDBDatabase> | undefined;
 function database() {
   handle ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("optical-operations", 1);
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore("scopes", { keyPath: "key" }).createIndex("actorId", "actorId");
-      request.result.createObjectStore("intents", { keyPath: "key" }).createIndex("actorId", "actorId");
+    const request = indexedDB.open("optical-operations", 2);
+    request.onupgradeneeded = ({ oldVersion }) => {
+      if (oldVersion < 1) {
+        request.result.createObjectStore("scopes", { keyPath: "key" }).createIndex("actorId", "actorId");
+        request.result.createObjectStore("intents", { keyPath: "key" }).createIndex("actorId", "actorId");
+        return;
+      }
+      // Version 1 also held offline stock counts. Sales and their device grants stay.
+      for (const name of ["scopes", "intents"]) {
+        const cursor = request.transaction!.objectStore(name).openCursor();
+        cursor.onsuccess = () => {
+          if (!cursor.result) return;
+          if (cursor.result.value.mode === "count") cursor.result.delete();
+          cursor.result.continue();
+        };
+      }
     };
     let blocked = false;
     request.onblocked = () => {
@@ -51,7 +60,7 @@ async function transaction<T>(name: Store, mode: IDBTransactionMode, work: (stor
   });
 }
 
-export const scopeKey = (actorId: string, branchId: string, mode: Mode) => [actorId, branchId, mode].join(":");
+export const scopeKey = (actorId: string, branchId: string) => [actorId, branchId, "sale"].join(":");
 export const readScope = (key: string) => transaction<CaptureScope | undefined>("scopes", "readonly", (store) => store.get(key));
 export const saveScope = (value: CaptureScope) => transaction("scopes", "readwrite", (store) => store.put(value));
 export const readIntents = (actorId: string) =>
@@ -63,7 +72,7 @@ export async function clearCapturedShift(actorId: string, branchId: string, shif
   return new Promise<void>((resolve, reject) => {
     const tx = db.transaction("scopes", "readwrite");
     const store = tx.objectStore("scopes");
-    const request = store.get(scopeKey(actorId, branchId, "sale"));
+    const request = store.get(scopeKey(actorId, branchId));
     request.onsuccess = () => {
       const scope: CaptureScope | undefined = request.result;
       if (scope?.shift?.id === shiftId) store.put({ ...scope, shift: null });
@@ -74,7 +83,7 @@ export async function clearCapturedShift(actorId: string, branchId: string, shif
 }
 
 export function pendingShiftSales(entries: Intent[], branchId: string, shiftId?: string) {
-  return entries.filter((entry) => shiftId && entry.mode === "sale" && entry.branchId === branchId &&
+  return entries.filter((entry) => shiftId && entry.branchId === branchId &&
     entry.payload.shiftId === shiftId && (entry.status === "pending" || entry.status === "review"));
 }
 
@@ -82,7 +91,7 @@ export function pendingShiftSales(entries: Intent[], branchId: string, shiftId?:
 export function unsentUnits(entries: Intent[], branchId: string) {
   const units = new Map<string, number>();
   for (const entry of entries) {
-    if (entry.mode !== "sale" || entry.branchId !== branchId || (entry.status !== "pending" && entry.status !== "review")) continue;
+    if (entry.branchId !== branchId || (entry.status !== "pending" && entry.status !== "review")) continue;
     for (const line of entry.payload.lines ?? []) if (line.productId) units.set(line.productId, (units.get(line.productId) ?? 0) + line.quantity);
   }
   return units;
@@ -92,7 +101,7 @@ export function unsentUnits(entries: Intent[], branchId: string) {
 export async function forgetFinished(actorId: string) {
   const before = Date.now() - 30 * 86_400_000;
   for (const entry of await readIntents(actorId)) {
-    if (!["synced", "reviewed", "resolved"].includes(entry.status) || Date.parse(entry.createdAt) > before) continue;
+    if (!["synced", "resolved"].includes(entry.status) || Date.parse(entry.createdAt) > before) continue;
     await transaction("intents", "readwrite", (store) => store.delete(entry.key));
   }
 }

@@ -83,7 +83,7 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
   const data = useData<CheckoutView>(props.branchId && online ? base + "/checkout" : null, props.token, props.revision);
   const [lastCheckout, setLastCheckout] = useState<CheckoutView>();
   const settings = useData<Settings>(online && props.branchId ? counter + "/settings" : null, props.token, props.revision);
-  const enrolled = useEnrollment(props, "sale");
+  const enrolled = useEnrollment(props);
   const mutation = useSave(props);
   const [cart, setCart] = useState<Record<string, Line>>({});
   const [search, setSearch] = useState("");
@@ -248,7 +248,7 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
         const latest = eligibleScope(await readScope(grant.key));
         if (latest?.id !== grant.id || latest.shift?.id !== shift.id) { setError("The prepared shift changed. Reconnect and check the shift before taking cash."); return; }
       }
-      await enqueue(props, "sale", `Cash sale · ${money(totals.total)}`, payload, [
+      await enqueue(props, `Cash sale · ${money(totals.total)}`, payload, [
         ...lines.map(({ product, quantity }) => `${product.sku} · ${quantity} × ${money(product.unitPrice ?? 0)}`),
         ...(totals.tax ? [`${taxLabel(rate)} ${money(totals.tax)}`] : []),
         `Cash recorded ${money(received)} · Change ${money(received - totals.total)}`,
@@ -377,6 +377,6 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
       {lines.length > 0 && !reviewing && !done && <div className="phone-cart"><span>{units} item{units === 1 ? "" : "s"} · {money(due)} due</span>
         <button onClick={() => { setReviewing(true); summary.current?.scrollIntoView({ block: "start" }); summary.current?.focus({ preventScroll: true }); }}>Review order</button></div>}
     </div>}
-    {checkout?.offlineEnabled && shift && <Setup mode="sale" enrolled={enrolled} online={online} />}
+    {checkout?.offlineEnabled && shift && <Setup enrolled={enrolled} online={online} />}
   </>;
 }

@@ -13,7 +13,7 @@ import { Appointments } from "./clinical-appointments";
 import { MyAttendance } from "./staff-time";
 import { Recalls } from "./clinical-recalls";
 import { Checkout } from "./checkout";
-import { PriceSettings, StockCounts, SyncQueue } from "./operations";
+import { PriceSettings, SyncQueue } from "./operations";
 import { useOfflineSync } from "./offline-sync";
 import { OpticalJobs } from "./optical-jobs";
 import { CounterSales, CounterSettingsView, CounterShifts } from "./counter-records";
@@ -200,11 +200,11 @@ export function Workspace({ token, seedSession, signOut }: {
     "/branches": "Branches", "/inventory": "Inventory", "/ledger": "Stock ledger",
     "/purchasing": "Purchasing", "/transfers": "Stock transfers",
     "/patients": "Patient records", "/handoffs": "Prescription handoffs", "/appointments": "Appointments", "/reminders": "Exam reminders", "/clinical-admin": "Clinical settings",
-    "/checkout": "New sale", "/stock-counts": "Physical stock counts", "/sync": "Sync queue", "/prices": "Checkout prices",
+    "/checkout": "New sale", "/sync": "Sync queue", "/prices": "Checkout prices",
     "/jobs": "Job orders", "/sales": "Sales and balances", "/shifts": "Close shift", "/counter-settings": "Counter setup",
   };
-  const localRoute = section === "/checkout" || section === "/stock-counts" || section === "/sync";
-  const waiting = sync.entries.filter((entry) => entry.status === "pending" || entry.status === "staged").length;
+  const localRoute = section === "/checkout" || section === "/sync";
+  const waiting = sync.entries.filter((entry) => entry.status === "pending").length;
   const failed = sync.entries.filter((entry) => entry.status === "review").length;
   const secondary = [
     [owner,"/dashboard","Dashboard"],
@@ -217,7 +217,7 @@ export function Workspace({ token, seedSession, signOut }: {
     [owner,"/clinical-admin","Clinical settings"], [canCheckout,"/checkout","Sales"],
     [canUseJobs,"/jobs","Job orders"], [canReviewSales,"/sales","Sales and balances"],
     [canReviewSales,"/shifts","Close shift"], [owner,"/counter-settings","Counter setup"],
-    [canReadStock,"/stock-counts","Stock counts"], [owner,"/prices","Checkout prices"], [true,"/my-attendance","My attendance"], [true,"/sync","Sync queue"],
+    [owner,"/prices","Checkout prices"], [true,"/my-attendance","My attendance"], [true,"/sync","Sync queue"],
   ] as const;
   const order = ["/dashboard","/analytics","/inventory","/transfers","/patients","/eye-exams","/jobs"];
   // The counter starts from the sale; the owner starts from the numbers.
@@ -306,8 +306,6 @@ export function Workspace({ token, seedSession, signOut }: {
           : section === "/shifts" && canReviewSales ? <CounterShifts key={route.href} {...props} sync={sync}
             focusedShift={route.searchParams.get("shift") ?? undefined} />
           : section === "/counter-settings" && owner ? <CounterSettingsView key={effectiveBranch} {...props} />
-          : section === "/stock-counts" && canReadStock ? <StockCounts key={route.href} {...props} sync={sync}
-            reviewId={route.searchParams.get("count") || undefined} />
           : section === "/prices" && owner ? <PriceSettings key={effectiveBranch} {...props} />
           : section === "/sync" ? <SyncQueue {...props} sync={sync} shiftId={route.searchParams.get("shift") || undefined} />
           : <p className="notice error" role="alert">This view is unavailable for your account.</p>}

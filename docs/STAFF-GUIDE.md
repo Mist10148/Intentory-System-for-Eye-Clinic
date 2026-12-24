@@ -18,7 +18,7 @@ What each role does in a normal day. Practice with the demo accounts before usin
 | Made-to-order glasses | Choose a customer with a current prescription. The frame and lenses are reserved for the job, and stock leaves only at pickup. |
 | Job progress | Open **Job orders** and move the card as the work moves. Collect the balance before handing over. |
 | Deliveries and transfers | Count the items, then receive them under **Purchasing** or **Transfers**. Enter what actually arrived. |
-| Wrong stock number | Use **Stock counts**. Never sell or adjust around it. |
+| Wrong stock number | Recount the item, then open it in **Inventory** and post a **Physical count** with the reason. Never sell or adjust around it. |
 | No internet | Take simple cash sales only. The header shows how many are waiting. See [what works offline](OFFLINE-BEHAVIOR.md). |
 | Closing | Open **Sync queue** and make sure nothing is waiting. Count the drawer, enter the count, and close the shift. The app shows the difference afterwards. |
 

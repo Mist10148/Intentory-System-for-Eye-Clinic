@@ -13,7 +13,7 @@ Use the [Phase 0 local setup](PHASE-0.md#p04--verify-locally) with synthetic Pos
 
 ## Shift and offline walkthrough
 
-1. Run the existing [walk-in cash and stock counts walkthrough](OFFLINE-SYNC.md#local-walkthrough). Keep the offline checkout on walk-in cash. Make-to-order and other online sales stay on the connected checkout path. Use the sync queue’s posted sale link to reconcile a successful replay. For a stock, grant or shift conflict, check that the original pending record stays visible.
+1. Run the existing [walk-in cash walkthrough](OFFLINE-SYNC.md#local-walkthrough). Keep the offline checkout on walk-in cash. Make-to-order and other online sales stay on the connected checkout path. Use the sync queue’s posted sale link to reconcile a successful replay. For a stock, grant or shift conflict, check that the original pending record stays visible.
 2. As **Demo Counter Staff**, open **Close shift**. Try closing with local pending sales and confirm the prompt to resolve them. Submit the blind count once. The close shows opening cash, recorded amounts by tender, refunds, sale count and variance. Before submission, the expected amount and payment drilldown are hidden in this workspace. A replay that arrives after the server closes a shift enters review.
 3. As **Demo Owner**, review a variance and compare the drawer snapshot to its posted transactions. Record the review reason. Confirm another branch cannot open the closed shift or its payments. Use an open shift for any later refund so the original snapshot remains stable.
 

@@ -11,9 +11,9 @@ A device works offline only after someone presses **Prepare device** in New sale
 | Works | Has to wait |
 | --- | --- |
 | Cash sale of in-stock items to a walk-in customer | Sales with a customer, prescription or made-to-order item |
-| Physical stock counts, as drafts for review | Discounts, deposits, company or HMO accounts |
-| Seeing what is waiting on this device | Card and e-wallet payments |
-| Reopening the browser and carrying on in the same tab session | Refunds, transfers, purchases, job changes and closing a shift |
+| Seeing what is waiting on this device | Discounts, deposits, company or HMO accounts |
+| Reopening the browser and carrying on in the same tab session | Card and e-wallet payments |
+| | Refunds, transfers, stock adjustments, purchases, job changes and closing a shift |
 | | Patient records and exams. An exam already open keeps what is typed on screen until the connection is back. |
 
 If the connection drops with a customer, discount or card payment in the cart, the app keeps the cart and does not take the sale. The header always shows **Offline**, how many records are waiting, and how many need review.
@@ -51,7 +51,7 @@ Held cash counts toward the drawer only after the sale posts, so settle held sal
 
 ## What is kept on the device
 
-Item names, prices, stock counts, the staff member's name and branch, and saved cash sales. No patient, prescription, exam or staff file is saved for offline use. Waiting sales stay after sign-out so they are not lost, and only the same person can open them. Finished records are removed after 30 days. The browser's storage is not encrypted by the app, so clinic devices need a screen lock and disk encryption.
+Item names, prices, stock levels, the staff member's name and branch, and saved cash sales. No patient, prescription, exam or staff file is saved for offline use. Waiting sales stay after sign-out so they are not lost, and only the same person can open them. Finished records are removed after 30 days. The browser's storage is not encrypted by the app, so clinic devices need a screen lock and disk encryption.
 
 ## To confirm with the clinic
 
