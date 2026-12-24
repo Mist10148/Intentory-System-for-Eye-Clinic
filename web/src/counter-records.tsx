@@ -186,7 +186,7 @@ export function CounterSales(props: ViewProps & { params: URLSearchParams }) {
   </>;
 }
 
-type ShiftRow = { id: string; cashier: string; openedAt: string; closedAt: string | null; expected: number | null;
+type ShiftRow = { activity?: { sales:number; nonCash:number; refunds:number }; id: string; cashier: string; openedAt: string; closedAt: string | null; expected: number | null;
   count: number | null; variance: number | null; reviewReason?: string; reviewer?: string;
   summary?: { openingCash: number; saleCount: number; tenders: { tender: Tender; received: number; refunded: number }[] } };
 
@@ -240,9 +240,9 @@ export function CounterShifts(props: ViewProps & { sync: Sync; focusedShift?: st
   return <>
     <RequestMessage error={result?.error || mutation.error || closeError} loading={!result} />
     {props.focusedShift && result?.data?.length === 0 && <p className="notice">No accessible closed shift matches this link.</p>}
-    {cashier && !props.focusedShift && result?.data && <section className="panel editor"><h2>{open ? "Close your shift" : "Open your shift"}</h2>
+    {cashier && !props.focusedShift && result?.data && <div className="shift-review"><section className="panel editor"><h2>{open ? "Count the drawer" : "Open your shift"}</h2>
       {open && <p>{open.cashier} · Opened {timestamp(open.openedAt)}</p>}
-      {open && <p className="muted">Check pending sales on all devices used for this shift before closing.</p>}
+      {open && <p className="muted">Enter the cash you counted. The expected amount stays hidden until you submit. Check pending sales on all devices before closing.</p>}
       {open && pending.length > 0 ? <div className="notice">
         <p>This device · {pending.length} pending or under review for this shift · {money(pendingNet)} in cash sales</p>
         <button type="button" className="link" onClick={() => props.navigate(counterRoute("/sync", props.branchId, { shift: open.id }))}>Review shift queue</button>
@@ -253,10 +253,18 @@ export function CounterShifts(props: ViewProps & { sync: Sync; focusedShift?: st
           if (open) void closeShift(open.id, value);
           else void mutation.post(operation, { openingCash: value }, "Shift opened.");
         }}>
-          <label>{open ? "Counted cash (PHP)" : "Opening cash (PHP)"}<input name="cash" {...pesosInput} defaultValue={open ? "" : "0"} required /></label>
+          <label>{open ? "Counted cash (PHP)" : "Opening cash (PHP)"}<input name="cash" placeholder="0.00" {...pesosInput} defaultValue={open ? "" : "0"} required /></label>
           <div className="actions"><button disabled={mutation.busy}>{open ? "Submit blind count" : "Open shift"}</button></div>
         </form>}
+    </section>
+    {open?.activity && <section className="panel"><h2>Shift summary</h2>
+      <dl className="counter-totals">
+        <div><dt>Sales rung up</dt><dd>{open.activity.sales}</dd></div>
+        <div><dt>Card and e-wallet</dt><dd>{money(open.activity.nonCash)}</dd></div>
+        <div><dt>Refunds approved</dt><dd>{open.activity.refunds}</dd></div>
+      </dl>
     </section>}
+    </div>}
     {manager && result?.data && <div className="counter-metrics"><div className="counter-metric">
       <span>Unreviewed variances · Recent shifts</span><strong>{variance.length}</strong>
     </div></div>}

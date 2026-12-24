@@ -114,6 +114,14 @@ export function registerCounterReconciliation(app: FastifyInstance, pool: Pool, 
     const manager = await canManage(pool, actor, branchId);
     return (await pool.query(`SELECT sh.id,a.name AS cashier,sh.opened_at AS "openedAt",sh.closed_at AS "closedAt",
       sh.cash_count::float8 AS count,sh.expected_cash::float8 AS expected,(sh.cash_count-sh.expected_cash)::float8 AS variance,
+      CASE WHEN sh.closed_at IS NULL AND sh.cashier_id=$2 THEN json_build_object(
+        'sales', (SELECT count(*) FROM ops.counter_sales WHERE shift_id=sh.id AND branch_id=sh.branch_id)
+          + (SELECT count(*) FROM ops.retail_sales WHERE shift_id=sh.id AND branch_id=sh.branch_id),
+        'nonCash', (SELECT coalesce(sum(amount),0) FROM ops.counter_posted_payments
+          WHERE shift_id=sh.id AND branch_id=sh.branch_id AND tender IN ('card','ewallet') AND amount>0),
+        'refunds', (SELECT count(*) FROM ops.counter_posted_payments
+          WHERE shift_id=sh.id AND branch_id=sh.branch_id AND amount<0)
+      ) END AS activity,
       sh.close_summary AS summary,r.reason AS "reviewReason",reviewer.name AS reviewer
       FROM ops.counter_shifts sh JOIN ops.staff a ON a.id=sh.cashier_id
       LEFT JOIN ops.shift_reviews r ON r.shift_id=sh.id LEFT JOIN ops.staff reviewer ON reviewer.id=r.actor_id

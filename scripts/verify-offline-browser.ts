@@ -245,6 +245,10 @@ export async function verifyOfflineBrowser(connectionString: string, rollout = f
               JOIN ops.staff s ON s.id=sh.cashier_id WHERE sh.branch_id=$1 AND s.name='Demo Cashier'
               AND sh.closed_at IS NULL GROUP BY sh.id`, [branch.id]);
             await page.goto(origin + "/shifts" + scope);
+            await page.getByRole("heading", { name: "Shift summary" }).waitFor();
+            const summary = page.locator(".shift-review dl");
+            assert.deepEqual(await summary.locator("dt").allTextContents(), ["Sales rung up", "Card and e-wallet", "Refunds approved"]);
+            assert(Number(await summary.locator("dd").first().textContent()) >= 1);
             await page.getByLabel("Counted cash (PHP)").fill(String(shift.cash / 100));
             assert.equal(await page.getByText("Expected cash", { exact: true }).count(), 0);
             await page.getByRole("button", { name: "Submit blind count" }).click();
