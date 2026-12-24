@@ -19,11 +19,11 @@ A feature belongs in V1 only when one of these is true:
 | Supporting function | Why it stays |
 | --- | --- |
 | Sign-in, access requests and access management | Replaces the mockup's role switch with real accounts. |
-| Branch list and editing | The mockup's branches have to be set up somewhere. |
-| Checkout prices, counter setup and clinical settings | Hold the prices, discounts, accounts, tax rate, diagnosis list and license numbers other screens use. |
-| Prescription handoffs | Let an optometrist start a sale without checkout access. |
-| Manual stock adjustments and the stock ledger | Correct stock and show every movement behind the mockup's Recent movements card. |
-| Activity log | Shows the changes the PDF says must be logged. |
+| Branch list and editing, in Settings | The mockup's branches have to be set up somewhere. |
+| Checkout prices, counter setup and clinical settings, in Inventory and Settings | Hold the prices, discounts, accounts, tax rate, diagnosis list and license numbers other screens use. |
+| Prescription handoffs, listed in New sale | Let an optometrist start a sale without checkout access. |
+| Manual stock adjustments and stock history, in Inventory | Correct stock and show every movement behind the mockup's Recent movements card. |
+| Activity log, in Settings | Shows the changes the PDF says must be logged. |
 | Patient data export | Answers a patient's request for their own data. |
 | Sync queue and offline devices | Settle sales held on a device, and stop a lost device. |
 | Backups and restore | Protect the records. |
