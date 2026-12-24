@@ -1,13 +1,13 @@
+import { Track } from "./charts";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { categoryNames, stockRoles, query, useData, type Movement, type Stock } from "./api";
 import { centavos, pesosInput } from "./counter-forms";
-import { PageButtons } from "./reporting";
+import { manilaTime, PageButtons } from "./reporting";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 
 type InventoryProps = ViewProps & { params: URLSearchParams };
 type LedgerResult = { entries: Movement[]; nextOffset: number | null };
 const values = new Intl.NumberFormat("en-PH");
-const dates = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" });
 const movementNames: Record<string, string> = {
   opening: "Opening", receipt: "Manual receipt", issue: "Manual issue", count: "Count correction",
   purchase_receipt: "Purchase receipt", transfer_dispatch: "Transfer dispatch", transfer_receipt: "Transfer receipt",
@@ -52,8 +52,8 @@ function StockControls({ props, item, correction }: { props: ViewProps; item: St
   const requestKey = useRef(crypto.randomUUID());
   return <div className="stock-editors">
     <section className="panel editor">
-      <h2>Adjust stock · {item.branchName}</h2>
-      <p className="muted">On hand {values.format(item.onHand)} · reserved {values.format(item.reserved)} · available {values.format(item.available)}</p>
+      <h2>Adjust stock at {item.branchName}</h2>
+      <p className="muted">On hand {values.format(item.onHand)}, reserved {values.format(item.reserved)}, available {values.format(item.available)}</p>
       <form onChange={() => { requestKey.current = crypto.randomUUID(); props.setDirty(true); }} onSubmit={(event) => {
         event.preventDefault();
         const formElement = event.currentTarget;
@@ -159,7 +159,7 @@ export function Inventory(props: InventoryProps) {
     if (!listed) return;
     const products = new Set(listed.map((row) => row.productId)).size;
     const short = listed.filter((row) => row.low).length;
-    props.setSubtitle(`${values.format(products)} product${products === 1 ? "" : "s"} · ${values.format(short)} branch item${short === 1 ? "" : "s"} at or below reorder level`);
+    props.setSubtitle(`${values.format(products)} product${products === 1 ? "" : "s"}, ${values.format(short)} branch item${short === 1 ? "" : "s"} at or below reorder level`);
   }, [listed]);
   const browse = { branch: props.branchId, search, category, low: low ? "yes" : "", view: pricing ? "prices" : "" };
   const inventoryLink = "/inventory?" + query(browse);
@@ -179,7 +179,7 @@ export function Inventory(props: InventoryProps) {
             props.discard(() => { setEditing(true); });
           }}>Edit variant</button>}
         </div>
-        <StockTable rows={detail.data!} onSelect={selectPosition} />
+        <StockTable rows={detail.data!} onSelect={selectPosition} oneItem />
         {position && history && <div className="actions">
           <button className="secondary" onClick={() => props.navigate("/ledger?" + query({ branch: position.branchId, item: item.productId }))}>View stock history</button>
           {manage && position.low && <button className="secondary" onClick={() => props.navigate("/purchasing?" + query({
@@ -193,7 +193,7 @@ export function Inventory(props: InventoryProps) {
         </div>}
       </section>
       {editing && <ProductForm props={props} item={item} close={() => { props.setDirty(false); setEditing(false); }} />}
-      {position?.active && owner && !editing && <section className="panel price-list item-price"><h2>Selling price · {position.branchName}</h2>
+      {position?.active && owner && !editing && <section className="panel price-list item-price"><h2>Selling price at {position.branchName}</h2>
         {position.unitPrice === null && <p className="muted">This item cannot be sold here until it has a price.</p>}
         <PriceForm props={props} item={position} /></section>}
       {position && manage && !editing && <StockControls props={props} item={position} correction={correction} />}
@@ -249,41 +249,48 @@ function StockMatrix({ rows, low, select, transferIds, transfer }: {
   const current = Math.min(page, Math.max(1, Math.ceil(products.length / size)));
   const header = (by: string, label: string) => <th key={by} scope="col" aria-sort={sort.by === by ? sort.down ? "descending" : "ascending" : undefined}>
     <button className="sort" onClick={() => { setSort({ by, down: sort.by === by && !sort.down }); setPage(1); }}>{label}{sort.by === by && <span aria-hidden="true">{sort.down ? " ↓" : " ↑"}</span>}</button></th>;
-  if (!products.length) return <p className="notice">No stock positions match these filters.</p>;
+  if (!products.length) return <p className="empty">{low ? "Nothing here is at or below its reorder level." : "No items match. Try another word, branch or category."}</p>;
+  const single = branches.size === 1;
+  // Each bar runs to four times its own reorder level, or further when there is more stock.
+  const scale = (row: Stock) => Math.max(row.available, row.reorderPoint * 4, 1);
   return <>
+    <label className="phone-sort">Sort by<select value={sort.by} onChange={(event) => { setSort({ by: event.target.value, down: false }); setPage(1); }}>
+      <option value="name">Item name</option><option value="category">Category</option>
+      {[...branches].map(([id, name]) => <option key={id} value={id}>Fewest at {name}</option>)}{!single && <option value="total">Fewest in total</option>}</select></label>
     <div className="table-region stock-matrix" role="region" aria-label="Available stock by branch" tabIndex={0}>
       <table><thead><tr>{header("name", "Item")}{header("category", "Category")}
         {[...branches].map(([id,name]) => header(id, name))}
-        {branches.size > 1 && header("total", "Total")}<th scope="col">Reorder at</th>
+        {single && <th scope="col">Level</th>}{!single && header("total", "Total")}<th scope="col">Reorder at</th>
       </tr></thead><tbody>{products.slice((current - 1) * size, current * size).map(group => {
         const positions = [...group.values()];
         const item = positions[0]!;
         const thresholds = new Set(positions.map(row => row.reorderPoint));
         return <tr key={item.productId}>
           <th scope="row"><button className="link" onClick={() => select(item)}>{item.name}</button>
-            <small>{item.sku}{item.variant && " · " + item.variant}</small></th><td>{item.category}</td>
+            <small>{item.sku}{item.variant && " · " + item.variant}</small></th><td className="matrix-category">{item.category}</td>
           {[...branches.keys()].map(id => {
             const row = group.get(id);
-            if (!row) return <td key={id}>—</td>;
+            if (!row) return <td key={id} data-label={branches.get(id)}>—</td>;
             const plan = row.low && transferIds.length > 1 && transferIds.includes(id);
-            return <td key={id}><button className={row.low ? "cell low" : "cell"}
-              aria-label={row.branchName + " · " + row.available + " available · " + (plan ? "Plan a transfer" : "View stock details")}
-              onClick={() => plan ? transfer(row) : select(row)}>{row.available}
+            return <td key={id} data-label={single ? "Available" : branches.get(id)}><button className={row.low ? "cell low" : "cell"}
+              aria-label={row.branchName + ", " + row.available + " available. " + (plan ? "Plan a transfer" : "View stock details")}
+              onClick={() => plan ? transfer(row) : select(row)}>{values.format(row.available)}
               {row.low && <span>{row.available === 0 ? "Out" : "Low"}</span>}</button>
               {thresholds.size > 1 && <small>Reorder at {row.reorderPoint}</small>}</td>;
           })}
-          {branches.size > 1 && <td className="mono">{positions.reduce((n,row) => n + row.available,0)}</td>}
-          <td className="mono">{thresholds.size > 1 ? "Varies" : item.reorderPoint}</td>
+          {single && <td className="level-cell"><Track value={item.available} max={scale(item)} marker={item.reorderPoint} tone={item.available <= 0 ? "late" : item.low ? "low" : undefined} /></td>}
+          {!single && <td className="mono" data-label="Total">{values.format(positions.reduce((n,row) => n + row.available,0))}</td>}
+          <td className="mono" data-label="Reorder at">{thresholds.size > 1 ? "Varies" : item.reorderPoint}</td>
         </tr>;
       })}</tbody></table>
     </div>
     <PageButtons page={current} pageSize={size} total={products.length} onPage={setPage} />
-    <p className="muted">Items at or below their reorder level show Low or Out. {transferIds.length > 1 && "Tap one to plan a transfer from the best-stocked branch. "}Stock reserved for job orders is not counted.</p>
+    <p className="muted">Items at or below their reorder level show Low or Out. {single && "Each bar has its own scale, and the mark is the reorder level. "}{transferIds.length > 1 && "Tap one to plan a transfer from the best-stocked branch. "}Stock reserved for job orders is not counted.</p>
   </>;
 }
 
-function StockTable({ rows, onSelect, singleBranch = false }: { rows: Stock[]; onSelect: (row: Stock) => void; singleBranch?: boolean }) {
-  if (!rows.length) return <p className="notice">No stock positions match these filters.</p>;
+function StockTable({ rows, onSelect, singleBranch = false, oneItem = false }: { rows: Stock[]; onSelect: (row: Stock) => void; singleBranch?: boolean; oneItem?: boolean }) {
+  if (!rows.length) return <p className="empty">No items match. Try another word, branch or category.</p>;
   return <>
     {singleBranch && <div className="stock-cards">{rows.map((row) => <article key={row.productId} className="panel record-card">
       <div className="record-header"><h2>{row.name}</h2><span className={row.low ? "badge low" : "badge"}>{row.low ? "Low stock" : "In stock"}</span></div>
@@ -293,13 +300,13 @@ function StockTable({ rows, onSelect, singleBranch = false }: { rows: Stock[]; o
       <button className="link" onClick={() => onSelect(row)}>View stock details</button>
     </article>)}</div>}
     <div className={`table-region${singleBranch ? " branch-stock-table" : ""}`} role="region" aria-label="Stock by branch" tabIndex={0}>
-    <table>
-      <thead><tr><th scope="col">Product</th><th scope="col">Branch</th><th scope="col">On hand</th><th scope="col">Reserved</th><th scope="col">Available</th><th scope="col">Reorder point</th><th scope="col">Status</th></tr></thead>
+    <table className={oneItem ? "fold-table plain" : undefined}>
+      <thead><tr>{!oneItem && <th scope="col">Product</th>}<th scope="col">Branch</th><th scope="col" className="number">On hand</th><th scope="col" className="number">Reserved</th><th scope="col" className="number">Available</th><th scope="col" className="number">Reorder point</th><th scope="col">Status</th></tr></thead>
       <tbody>{rows.map((row) => <tr key={row.productId + row.branchId}>
-        <th scope="row"><button className="link" onClick={() => onSelect(row)} aria-label={`View ${row.name} at ${row.branchName}`}>{row.name}</button>
-          <small>{row.sku}{row.variant && ` · ${row.variant}`}</small></th>
-        <td>{row.branchName}{!row.active && <small>Archived</small>}</td><td className="number">{values.format(row.onHand)}</td><td className="number">{values.format(row.reserved)}</td>
-        <td className="number strong">{values.format(row.available)}</td><td className="number">{values.format(row.reorderPoint)}</td>
+        <th scope="row"><button className="link" onClick={() => onSelect(row)} aria-label={`View ${row.name} at ${row.branchName}`}>{oneItem ? row.branchName : row.name}</button>
+          {oneItem ? !row.active && <small>Archived</small> : <small>{row.sku}{row.variant && ` · ${row.variant}`}</small>}</th>
+        {!oneItem && <td>{row.branchName}{!row.active && <small>Archived</small>}</td>}<td className="number" data-label="On hand">{values.format(row.onHand)}</td><td className="number" data-label="Reserved">{values.format(row.reserved)}</td>
+        <td className="number strong" data-label="Available">{values.format(row.available)}</td><td className="number" data-label="Reorder point">{values.format(row.reorderPoint)}</td>
         <td><span className={row.low ? "badge low" : "badge"}>{row.low ? "Low stock" : "In stock"}</span></td>
       </tr>)}</tbody>
     </table>
@@ -321,12 +328,12 @@ export function Ledger(props: InventoryProps) {
       {item && <button className="secondary" onClick={() => props.navigate("/ledger?" + query({ branch: props.branchId }))}>Clear item filter</button>}
     </div>
     <RequestMessage error={list?.error} loading={!list} />
-    {list?.data?.entries.length === 0 && <p className="notice">No movements match this view.</p>}
+    {list?.data?.entries.length === 0 && <p className="empty">No movements match. Try another word.</p>}
     {list?.data && list.data.entries.length > 0 && <>
       <div className="stock-cards">{list.data.entries.map((entry) => <article className="panel record-card" key={entry.id}>
-        <h2>{entry.name}</h2><p>{entry.sku} · {entry.branchName}</p>
-        <p><strong>{entry.delta > 0 ? "+" : ""}{entry.delta}</strong> · {movementName(entry)}</p>
-        <p>{dates.format(new Date(entry.createdAt))} · {entry.actor}</p><p>{[plainReference(entry.reference), entry.reason].filter(Boolean).join(" · ")}</p>
+        <h2>{entry.name}</h2><p>{entry.sku}, {entry.branchName}</p>
+        <p><strong>{entry.delta > 0 ? "+" : ""}{entry.delta}</strong> {movementName(entry)}</p>
+        <p>{manilaTime(entry.createdAt)}, {entry.actor}</p><p>{[plainReference(entry.reference), entry.reason].filter(Boolean).join(" · ")}</p>
         {entry.correctsId && <p>Corrects an earlier movement</p>}
         {props.session.branches.find(({ id }) => id === entry.branchId)?.active &&
           <button className="link" onClick={() => props.navigate("/inventory?" + query({
@@ -334,11 +341,11 @@ export function Ledger(props: InventoryProps) {
           }))}>Correct movement</button>}
       </article>)}</div>
       <div className="table-region branch-stock-table" role="region" aria-label="Stock movements" tabIndex={0}>
-        <table><thead><tr><th scope="col">Item and branch</th><th scope="col">Movement</th><th scope="col">Units</th><th scope="col">Date and person</th><th scope="col">Reference and reason</th><th scope="col">Action</th></tr></thead>
+        <table><thead><tr><th scope="col">Item and branch</th><th scope="col">Movement</th><th scope="col" className="number">Units</th><th scope="col">Date and person</th><th scope="col">Reference and reason</th><th scope="col">Action</th></tr></thead>
           <tbody>{list.data.entries.map((entry) => <tr key={entry.id}>
             <th scope="row">{entry.name}<small>{entry.sku} · {entry.branchName}</small></th>
             <td>{movementName(entry)}</td><td className="number">{entry.delta > 0 ? "+" : ""}{entry.delta}</td>
-            <td>{dates.format(new Date(entry.createdAt))}<small>{entry.actor}</small></td>
+            <td>{manilaTime(entry.createdAt)}<small>{entry.actor}</small></td>
             <td>{plainReference(entry.reference)}<small>{entry.reason}</small>{entry.correctsId && <small>Corrects an earlier movement</small>}</td>
             <td>{props.session.branches.find(({ id }) => id === entry.branchId)?.active &&
               <button className="link" onClick={() => props.navigate("/inventory?" + query({ branch: entry.branchId, item: entry.productId, position: entry.branchId, corrects: entry.id }))}>Correct movement</button>}</td>
