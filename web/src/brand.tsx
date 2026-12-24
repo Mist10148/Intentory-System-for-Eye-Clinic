@@ -17,7 +17,7 @@ const routes: Record<string, keyof typeof icons> = {
   "/eye-exams":"exam", "/handoffs":"exam", "/analytics":"analytics", "/jobs":"orders", "/checkout":"pos",
   "/shifts":"shift", "/owner-alerts":"bell", "/activity":"orders", "/appointments":"shift", "/branches":"inv",
   "/staff-records":"pat", "/access":"pat", "/sync":"stock", "/performance":"analytics",
-  "/clinical-admin":"exam", "/sales":"pos", more:"more",
+  "/clinical-admin":"exam", "/reminders":"bell", "/sales":"pos", more:"more",
 };
 export function Icon({ path }: { path: string }) {
   return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"

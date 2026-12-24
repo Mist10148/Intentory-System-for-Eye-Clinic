@@ -853,3 +853,13 @@ img.avatar {object-fit:cover}
 .merge-preview .table-scroll {overflow-x:auto}
 @media(max-width:600px){ .merge-preview table {table-layout:fixed;min-width:0} .merge-preview :is(td,th) {padding:8px 4px;overflow-wrap:anywhere;white-space:normal} .merge-preview th:first-child {width:24%} }
 .patient-record>.chart-content {scroll-margin-top:84px}
+.slot-row {display:grid;grid-template-columns:90px minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 0;border-top:1px solid var(--border)}
+.booking-list {list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.booking-list .actions {margin:0;gap:16px}
+@media(max-width:600px){ .slot-row {grid-template-columns:76px minmax(0,1fr)} .slot-row>button {grid-column:2;justify-self:start} }
+.segmented button {white-space:nowrap}
+.record-header .segmented {flex:none}
+.reminder-table table {min-width:560px}
+.reminder-table td button {white-space:nowrap}
+.slip-panel {scroll-margin-top:84px}
+.slip-signature {width:max-content;max-width:100%;margin:40px 0 0 auto;padding-top:6px;border-top:1px solid var(--ink);text-align:center}

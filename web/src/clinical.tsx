@@ -171,7 +171,7 @@ export function Patients(props: RouteProps) {
   const open = (params: Record<string, string>) => props.navigate(patientRoute(props.branchId, params));
   const writing = tab === "checkups" && (props.params.get("create") === "1" || visit);
   const directory = <PatientDirectory key={props.branchId} props={props} base={base} canEdit={editable} selected={id}
-    exam={clinical && tab === "checkups"} startExpired={props.params.get("list") === "expired"} />;
+    exam={clinical && tab === "checkups"} startExpired={props.params.get("list") === "expired"} startTerm={props.params.get("find") ?? ""} />;
   const chart = props.params.get("new") === "1" && editable
     ? <ProfileForm props={props} base={base} clinical={signs} close={() => open({})} />
     : !id ? <section className="panel empty-state"><h2>Choose a patient</h2>

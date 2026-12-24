@@ -194,10 +194,10 @@ export function ProfileForm({ props, base, patient, clinical, close }: {
   </section>;
 }
 
-export function PatientDirectory({ props, base, canEdit, selected, exam, startExpired }: {
-  props: ViewProps; base: string; canEdit: boolean; selected: string; exam: boolean; startExpired: boolean;
+export function PatientDirectory({ props, base, canEdit, selected, exam, startExpired, startTerm }: {
+  props: ViewProps; base: string; canEdit: boolean; selected: string; exam: boolean; startExpired: boolean; startTerm: string;
 }) {
-  const [term, setTerm] = useState("");
+  const [term, setTerm] = useState(startTerm);
   const [page, setPage] = useState(1);
   const [expired, setExpired] = useState(startExpired);
   const [found, setFound] = useState<PatientPage>();
