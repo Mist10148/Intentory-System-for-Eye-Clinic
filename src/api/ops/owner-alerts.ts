@@ -54,22 +54,6 @@ export async function sweepOwnerAlerts(pool: Pool) {
       WHERE s.active AND s.owner AND h.closed_at IS NOT NULL
         AND h.cash_count<>h.expected_cash AND abs(h.cash_count-h.expected_cash)>coalesce(t.variance_over,0) AND h.closed_at>=now()-interval '1 day'
       ON CONFLICT(owner_id,kind,event_key) DO NOTHING`);
-    await db.query(`INSERT INTO ops.owner_alerts(owner_id,branch_id,kind,event_key,title,detail,link)
-      SELECT s.id,c.branch_id,'discount',c.id::text,'Large discount: '||${money("c.discount")}||' off',
-        round(c.discount*100.0/c.subtotal)||'% off a sale of '||${money("c.subtotal")}||CASE c.discount_kind WHEN 'senior' THEN ', senior citizen' WHEN 'pwd' THEN ', PWD' WHEN 'referral' THEN ', referral' ELSE '' END||'.',
-        concat('/sales?branch=',c.branch_id,'&sale=',c.id)
-      FROM ops.staff s CROSS JOIN ops.counter_sales c LEFT JOIN ops.alert_settings t ON t.owner_id=s.id
-      WHERE s.active AND s.owner AND c.created_at>=now()-interval '1 day' AND c.discount*100>c.subtotal*coalesce(t.discount_over,20)
-      ON CONFLICT(owner_id,kind,event_key) DO NOTHING`);
-    await db.query(`INSERT INTO ops.owner_alerts(owner_id,branch_id,kind,event_key,title,detail,link)
-      SELECT s.id,r.branch_id,'refund',r.id::text,'Refund of '||${money("r.amount")},'Paid back by '||r.tender||'.',concat('/sales?branch=',r.branch_id,'&sale=',r.sale_id)
-      FROM ops.staff s CROSS JOIN (
-        SELECT e.id,c.branch_id,e.sale_id,-e.amount AS amount,CASE e.tender WHEN 'ewallet' THEN 'e-wallet' WHEN 'hmo' THEN 'HMO' ELSE e.tender END AS tender
-          FROM ops.counter_payment_events e JOIN ops.counter_sales c ON c.id=e.sale_id WHERE e.reverses_id IS NOT NULL AND e.posted_at>=now()-interval '1 day'
-        UNION ALL SELECT f.id,h.branch_id,f.sale_id,-f.amount,'cash' FROM ops.legacy_cash_refunds f JOIN ops.counter_shifts h ON h.id=f.shift_id
-          WHERE f.posted_at>=now()-interval '1 day') r
-      LEFT JOIN ops.alert_settings t ON t.owner_id=s.id WHERE s.active AND s.owner AND r.amount>coalesce(t.refund_over,0)
-      ON CONFLICT(owner_id,kind,event_key) DO NOTHING`);
     // The closest reminder that has been reached, so a day with the server off does not skip one.
     await db.query(`INSERT INTO ops.owner_alerts(owner_id,branch_id,kind,event_key,title,detail,link)
       SELECT owner.id,s.branch_id,'prc',concat_ws(':',s.id,s.profile->>'licenseExpiresOn',CASE WHEN f.license_days<=0 THEN 0 WHEN f.license_days<=30 THEN 30 ELSE 60 END),
@@ -95,13 +79,13 @@ export async function sweepOwnerAlerts(pool: Pool) {
   });
 }
 
-const kinds = ["daily", "variance", "late_job", "low_stock", "prc", "discount", "refund"];
+const kinds = ["daily", "variance", "late_job", "low_stock", "prc"];
 const clockTime = { type: "string", pattern: "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$" };
 const centavos = { type: "integer", minimum: 0, maximum: 100_000_000 };
 type Settings = { emailOn: boolean; email: string; emailKinds: string[]; quietFrom: string | null; quietUntil: string | null; dailyAt: string;
-  varianceOver: number; discountOver: number; refundOver: number; lateAfter: number };
+  varianceOver: number; lateAfter: number };
 const defaults: Settings = { emailOn: false, email: "", emailKinds: kinds, quietFrom: null, quietUntil: null, dailyAt: "08:00",
-  varianceOver: 0, discountOver: 20, refundOver: 0, lateAfter: 0 };
+  varianceOver: 0, lateAfter: 0 };
 
 export function registerOwnerAlerts(app: FastifyInstance, pool: Pool, currentActor: CurrentActor, mode: Identity["mode"], mailer: Mailer | null, webOrigin = "http://localhost:5173") {
   const demo = mode === "demo";
@@ -153,29 +137,28 @@ export function registerOwnerAlerts(app: FastifyInstance, pool: Pool, currentAct
     const actor = await currentActor(request);
     requireOwner(actor);
     const { rows: [saved] } = await pool.query<Settings>(`SELECT email_on AS "emailOn",email,email_kinds AS "emailKinds",left(quiet_from::text,5) AS "quietFrom",
-      left(quiet_until::text,5) AS "quietUntil",left(daily_at::text,5) AS "dailyAt",variance_over::float8 AS "varianceOver",discount_over AS "discountOver",
-      refund_over::float8 AS "refundOver",late_after AS "lateAfter" FROM ops.alert_settings WHERE owner_id=$1`, [actor.id]);
+      left(quiet_until::text,5) AS "quietUntil",left(daily_at::text,5) AS "dailyAt",variance_over::float8 AS "varianceOver",
+      late_after AS "lateAfter" FROM ops.alert_settings WHERE owner_id=$1`, [actor.id]);
     return { ...(saved ?? defaults), delivery: demo ? "demo" : mailer ? "ready" : "missing" };
   });
   app.put<{ Body: Settings }>(base + "/settings", {
     schema: body({ emailOn: { type: "boolean" }, email: { type: "string", maxLength: 254 }, emailKinds: { type: "array", uniqueItems: true, items: { type: "string", enum: kinds } },
       quietFrom: { anyOf: [clockTime, { type: "null" }] }, quietUntil: { anyOf: [clockTime, { type: "null" }] }, dailyAt: clockTime,
-      varianceOver: centavos, discountOver: { type: "integer", minimum: 0, maximum: 100 }, refundOver: centavos, lateAfter: { type: "integer", minimum: 0, maximum: 60 } }),
+      varianceOver: centavos, lateAfter: { type: "integer", minimum: 0, maximum: 60 } }),
   }, async (request, reply) => {
     const actor = await currentActor(request);
     requireOwner(actor);
-    const { emailOn, emailKinds, quietFrom, quietUntil, dailyAt, varianceOver, discountOver, refundOver, lateAfter } = request.body;
+    const { emailOn, emailKinds, quietFrom, quietUntil, dailyAt, varianceOver, lateAfter } = request.body;
     const email = request.body.email.trim();
     if (email && !new RegExp(emailPattern).test(email)) throw new OperationError(400, "Enter one email address, like name@example.com.");
     if (emailOn && !email) throw new OperationError(400, "Enter the email address for alerts.");
     if ((quietFrom === null) !== (quietUntil === null)) throw new OperationError(400, "Enter both quiet hours, or leave both blank.");
     if (quietFrom && quietFrom === quietUntil) throw new OperationError(400, "Quiet hours need a different start and end.");
-    await writeQuery(pool, `INSERT INTO ops.alert_settings(owner_id,email_on,email,email_kinds,quiet_from,quiet_until,daily_at,variance_over,discount_over,refund_over,late_after,email_since)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,CASE WHEN $2 THEN now() END) ON CONFLICT(owner_id) DO UPDATE SET email_on=excluded.email_on,email=excluded.email,
-        email_kinds=excluded.email_kinds,quiet_from=excluded.quiet_from,quiet_until=excluded.quiet_until,daily_at=excluded.daily_at,variance_over=excluded.variance_over,
-        discount_over=excluded.discount_over,refund_over=excluded.refund_over,late_after=excluded.late_after,
+    await writeQuery(pool, `INSERT INTO ops.alert_settings(owner_id,email_on,email,email_kinds,quiet_from,quiet_until,daily_at,variance_over,late_after,email_since)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,CASE WHEN $2 THEN now() END) ON CONFLICT(owner_id) DO UPDATE SET email_on=excluded.email_on,email=excluded.email,
+        email_kinds=excluded.email_kinds,quiet_from=excluded.quiet_from,quiet_until=excluded.quiet_until,daily_at=excluded.daily_at,variance_over=excluded.variance_over,late_after=excluded.late_after,
         email_since=CASE WHEN alert_settings.email_on AND excluded.email_on THEN alert_settings.email_since ELSE excluded.email_since END`,
-    [actor.id, emailOn, email, emailKinds, quietFrom, quietUntil, dailyAt, varianceOver, discountOver, refundOver, lateAfter]);
+    [actor.id, emailOn, email, emailKinds, quietFrom, quietUntil, dailyAt, varianceOver, lateAfter]);
     return reply.code(204).send();
   });
 
