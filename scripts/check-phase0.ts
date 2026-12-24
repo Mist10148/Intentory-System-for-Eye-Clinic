@@ -92,6 +92,8 @@ try {
     });
     assert.equal(denied.headers["access-control-allow-origin"], undefined);
     await checkFixture(pool);
+    // A dropped idle connection is logged. Without a listener this call throws.
+    pool.emit("error", new Error("Synthetic idle connection loss."), new pg.Client());
   } finally {
     await app.close();
   }
