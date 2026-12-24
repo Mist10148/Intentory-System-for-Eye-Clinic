@@ -188,6 +188,7 @@ export function Workspace({ token, seedSession, signOut }: {
   useEffect(() => {
     heading.current?.focus();
     if (heading.current) document.title = heading.current.textContent + ", Your Optical Co.";
+    document.querySelector("#workspace-nav [aria-current]")?.scrollIntoView({ block: "nearest" });
   }, [location]);
   useEffect(() => {
     if (more) document.querySelector<HTMLAnchorElement>("#phone-links a")?.focus();

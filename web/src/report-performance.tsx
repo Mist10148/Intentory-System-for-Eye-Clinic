@@ -87,7 +87,7 @@ export function ReportPerformance({ params, ...props }: ViewProps & { params: UR
         <p><b>{pesos(reconciliation.total)}</b> for {monthName}. {reconciliation.unruledEvents === 0 ? "Every sale and correction had a rule on its date."
           : `${reconciliation.unruledEvents} sales and corrections had no commission rule on their date.`}</p>
         <p>Rules apply from the original sale date. Payments and refunds linked to each sale are listed beside it for checking.</p>
-        <ReportTable title="Commission rules" headings={["Branch", "Rule", "Rate", "Starts on"]}
+        <ReportTable title="Commission rules" empty="No commission rules yet." headings={["Branch", "Rule", "Rate", "Starts on"]}
           rows={report.rules.map((rule) => [rule.branch, rule.name, rule.basisPoints / 100 + "%", shortDate(rule.effectiveOn)])} />
         {report.rulesEnabled && <form className="report-form-grid" onSubmit={(event) => {
           event.preventDefault();

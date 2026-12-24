@@ -393,7 +393,7 @@ export function PatientOverview(args: PatientProps & { editable: boolean }) {
     <div className="cards">{visibleGroups.map(([name, fields]) => {
         const present = fields.filter(([key]) => patient.profile[key] !== undefined && patient.profile[key] !== "");
         return present.length > 0 && <section className="panel record-card" key={name}><h2>{name}</h2>
-          <dl className="profile-values">{present.map(([key, label]) => <div key={key}><dt>{label}</dt>
+          <dl className="profile-values contact-values">{present.map(([key, label]) => <div key={key}><dt>{label}</dt>
             <dd>{typeof patient.profile[key] === "boolean" ? patient.profile[key] ? "Yes" : "No" : patient.profile[key]}</dd></div>)}</dl>
         </section>;
       })}</div>
