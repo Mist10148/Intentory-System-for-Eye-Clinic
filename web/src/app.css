@@ -678,7 +678,7 @@ tbody th {color:var(--ink)}
 .heading-tools {grid-column:2;grid-row:1/3}
 .page-search {width:100%;min-height:44px}
 .patient-record {grid-template-columns:minmax(0,318px) minmax(0,1fr);gap:22px}
-.patient-directory {display:grid;gap:12px;min-width:0}
+.patient-directory {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
 .patient-list {gap:10px}
 .patient-choice {min-height:64px;padding:12px 14px;gap:14px;border-radius:12px;font-size:15px}
 .patient-choice:hover {background:var(--surface);color:var(--navy);border-color:var(--navy)}
@@ -688,7 +688,7 @@ tbody th {color:var(--ink)}
 .patient-choice small {font-size:13.5px;font-weight:500;margin-top:2px}
 .avatar {flex:none}
 .avatar.large {width:64px;height:64px;font-size:22px}
-.chart-content {display:grid;gap:16px}
+.chart-content {display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .chart-content>:is(.toolbar,.panel,.patient-heading) {margin-bottom:0}
 .patient-card .patient-heading {gap:16px;margin:0}
 .patient-card .patient-heading h2 {font-size:24px}
