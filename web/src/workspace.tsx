@@ -214,8 +214,8 @@ export function Workspace({ token, seedSession, signOut }: {
   const order = ["/dashboard","/analytics","/inventory","/transfers","/patients","/eye-exams","/jobs","/checkout","/shifts"];
   const primary = order.flatMap((key) => secondary.filter(([visible,path]) => visible && path === key));
   const extra = secondary.filter(([visible,path]) => visible && !order.includes(path));
-  const priority = [canCheckout ? "/checkout" : canHandOff ? "/patients" : "/dashboard",
-    canCheckout ? "/jobs" : owner ? "/shifts" : "/appointments", "/sync"];
+  const priority = owner ? ["/dashboard", canCheckout ? "/checkout" : "/shifts", "/jobs"] : [canCheckout ? "/checkout" : canHandOff ? "/patients" : "/dashboard",
+    canCheckout ? "/jobs" : "/appointments", "/sync"];
   const phonePrimary = priority.flatMap((path) => secondary.filter((entry) => entry[0] && entry[1] === path));
   function nav(path: string, label: string) {
     const href = path === "/eye-exams" ? "/patients?" + query({branch:effectiveBranch || clinicianBranch?.id || "",tab:"checkups",

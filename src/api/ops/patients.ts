@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import { inTransaction } from "./access.ts";
-import { auditPatient, branchParams, branchRole, clinicalParams, clinicalRoles, dateField, patientFor, patientRoles,
+import { auditPatient, branchParams, branchRole, clinicalParams, clinicalRoles, dateField, latestPrescriptions, patientFor, patientRoles,
   patientScope, validDate, viewRole, type ClinicalParams } from "./clinical-access.ts";
 import { createOnce } from "./create-once.ts";
 import { newCorrection, type ExamValues } from "./exam-fields.ts";
@@ -39,7 +39,6 @@ const eligibility = `CASE WHEN p.profile->>'discountType' IN ('senior','pwd')
   AND (nullif(p.profile->>'discountExpiry','') IS NULL OR (p.profile->>'discountExpiry')::date >= (now() AT TIME ZONE 'Asia/Manila')::date)
   THEN p.profile->>'discountType' END AS "discountEligibility"`;
 
-const today = "(now() AT TIME ZONE 'Asia/Manila')::date";
 const pageSize = 25;
 
 function checkContact(profile: Record<string, unknown>) {
@@ -56,28 +55,27 @@ export function phoneDigits(entry: string) {
 }
 
 export function registerPatients(app: FastifyInstance, pool: Pool, currentActor: CurrentActor) {
-  app.post<{ Params: Branch; Body: { search: string; page?: number } }>("/api/clinical/:branchId/patients/search",
-    { schema: { ...branchParams, ...body({ search: text(120), page: { type: "integer", minimum: 1, maximum: 100000 } }, ["search"]) } }, async (request) => {
+  app.post<{ Params: Branch; Body: { search: string; page?: number; expired?: boolean } }>("/api/clinical/:branchId/patients/search",
+    { schema: { ...branchParams, ...body({ search: text(120), page: { type: "integer", minimum: 1, maximum: 100000 },
+      expired: { type: "boolean" } }, ["search"]) } }, async (request) => {
       const { branchId } = request.params;
       await viewRole(pool, await currentActor(request), branchId, patientRoles);
       const search = request.body.search.trim().toLowerCase();
       const page = request.body.page ?? 1;
       const { rows } = await pool.query(
         `SELECT ${basePatient},${eligibility},p.profile->>'mobile' AS mobile,count(*) OVER()::int AS total FROM ops.patients p
-         WHERE p.merged_into IS NULL AND ${patientScope} AND ($1='' OR lower('P-'||p.patient_no)=$1
+         LEFT JOIN ${latestPrescriptions} rx ON rx.patient_id=p.id
+         WHERE p.merged_into IS NULL AND ${patientScope} AND (NOT $6::boolean OR rx.expired) AND ($1='' OR lower('P-'||p.patient_no)=$1
            OR lower(p.id::text)=$1 OR p.birth_date::text=$1
            OR strpos(lower(concat_ws(' ',p.first_name,p.middle_name,p.last_name)), $1)>0
            OR strpos(lower(concat_ws(' ',p.first_name,p.last_name)), $1)>0
            OR strpos(lower(concat_ws(' ',p.last_name,p.first_name)), $1)>0
            OR ($3<>'' AND strpos(regexp_replace(COALESCE(p.profile->>'mobile',''),'\\D','','g'), $3)>0))
-         ORDER BY p.last_name,p.first_name,p.id LIMIT $4 OFFSET $5`, [search, branchId, phoneDigits(search), pageSize, (page - 1) * pageSize],
+         ORDER BY p.last_name,p.first_name,p.id LIMIT $4 OFFSET $5`, [search, branchId, phoneDigits(search), pageSize, (page - 1) * pageSize, request.body.expired ?? false],
       );
       const { rows: [counts] } = await pool.query<{ registered: number; expired: number }>(
-        `SELECT count(*)::int AS registered,count(*) FILTER (WHERE rx.valid_until<${today})::int AS expired
-         FROM ops.patients p LEFT JOIN LATERAL (
-           SELECT r.valid_until FROM ops.prescriptions r WHERE r.patient_id IN (SELECT ops.patient_identity_ids(p.id))
-           ORDER BY r.created_at DESC,r.version DESC,r.id LIMIT 1
-         ) rx ON true WHERE p.merged_into IS NULL AND (p.home_branch_id=$1 OR EXISTS (
+        `SELECT count(*)::int AS registered,count(*) FILTER (WHERE rx.expired)::int AS expired
+         FROM ops.patients p LEFT JOIN ${latestPrescriptions} rx ON rx.patient_id=p.id WHERE p.merged_into IS NULL AND (p.home_branch_id=$1 OR EXISTS (
            SELECT 1 FROM ops.patient_grants g WHERE g.patient_id=p.id AND g.branch_id=$1 AND g.active))`, [branchId],
       );
       return { rows: rows.map(({ total, ...row }) => row), total: rows[0]?.total ?? 0, page, pageSize, ...counts };

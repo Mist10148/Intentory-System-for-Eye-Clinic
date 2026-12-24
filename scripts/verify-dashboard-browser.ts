@@ -31,6 +31,10 @@ export async function verifyDashboardBrowser(browser: Browser, origin: string, d
         assert.equal(await page.getByRole("heading", { name: "Monthly targets" }).count(), 0);
         pending.resolve();
       }
+      const cards = page.locator(".kpis a > span");
+      await cards.first().waitFor();
+      assert.deepEqual(await cards.allTextContents(), ["Sales today", "Open job orders", "Low-stock items", "Expired prescriptions"]);
+      await page.getByText("Dates and more figures", { exact: true }).click();
       await page.getByRole("heading", { name: "Stock health" }).waitFor();
       assert.equal(performanceReads, 0);
       const current = page.getByRole("region", { name: "Current snapshot" });
@@ -39,10 +43,10 @@ export async function verifyDashboardBrowser(browser: Browser, origin: string, d
       await selected.getByRole("link", { name: /Net collections/ }).waitFor();
       const attention = page.getByRole("region", { name: "Needs attention" }).getByRole("link");
       const titles = await attention.allTextContents();
-      const priorities = [/Late jobs/, /Transfer discrepancies/, /Low-stock positions/, /Overdue balances/, /Unreviewed variances/];
+      const priorities = [/^(Low stock|Out of stock)/, /^Late/, /^Transfer/, /^Shift/, /^Balance/, /^Recall/, /^Pickup/];
       const ordered = titles.map((title) => priorities.findIndex((pattern) => pattern.test(title)));
       assert.deepEqual(ordered, ordered.toSorted((a, b) => a - b));
-      assert(titles.every((title) => /View (jobs|transfers|stock|balances|shifts)/.test(title)));
+      assert(titles.length > 0 && !ordered.includes(-1), "Every notice says what kind it is: " + titles.join(" | "));
       assert.match(await page.locator(".brand").innerText(), /Demo data/);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1),
         "Dashboard overflows at " + width + " CSS px");
@@ -136,6 +140,7 @@ export async function verifyDashboardBrowser(browser: Browser, origin: string, d
       await page.getByLabel("Through", { exact: true }).fill(fixture.today);
       await page.getByRole("button", { name: "Apply dates" }).click();
       assert.equal(await lastSeven.getAttribute("aria-pressed"), "false");
+      await dailyValues.click();
       const oneDay = page.locator(".dashboard-day time");
       await oneDay.waitFor();
       assert.equal(await oneDay.getAttribute("datetime"), fixture.today);
@@ -164,7 +169,7 @@ export async function verifyDashboardBrowser(browser: Browser, origin: string, d
           compare: fixture.id, from: fixture.today, to: fixture.today,
         });
         await page.goto(origin + "/dashboard?" + original);
-        await page.getByRole("link", { name: /Low-stock positions.*View stock/ }).click();
+        await page.getByRole("link", { name: /Low-stock items/ }).click();
         await page.getByRole("heading", { name: "Stock needing attention" }).waitFor();
         const exceptionScope = new URL(page.url()).searchParams;
         assert.equal(exceptionScope.get("compare"), fixture.id);
@@ -198,7 +203,7 @@ export async function verifyDashboardBrowser(browser: Browser, origin: string, d
         assert(await page.getByText(/Stale snapshot/).isVisible());
         await page.route(request, (route) => route.fulfill({ status: 503 }));
         await refresh.click();
-        await page.getByRole("alert").filter({ hasText: "Select Refresh to retry" }).waitFor();
+        await page.getByRole("alert").filter({ hasText: "Try again" }).waitFor();
         assert(await page.getByText(/Stale snapshot/).isVisible());
         assert(await page.getByRole("heading", { name: "Stock health" }).isVisible());
         assert(await page.getByRole("heading", { name: "Monthly targets" }).isVisible());
@@ -207,7 +212,7 @@ export async function verifyDashboardBrowser(browser: Browser, origin: string, d
         await page.getByText(/Stale snapshot/).waitFor({ state: "hidden" });
         await page.route(request, (route) => route.fulfill({ status: 403 }));
         await refresh.click();
-        await page.getByRole("alert").filter({ hasText: "Select Refresh to retry" }).waitFor();
+        await page.getByRole("alert").filter({ hasText: "Try again" }).waitFor();
         assert.equal(await page.getByRole("heading", { name: "Stock health" }).count(), 0);
         assert.equal(await page.getByRole("heading", { name: "Monthly targets" }).count(), 0);
         await page.unroute(request);

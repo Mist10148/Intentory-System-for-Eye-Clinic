@@ -157,6 +157,17 @@ export async function verifyPhase3(connectionString: string) {
     assert.equal(slip.issuerLicense, "SYNTHETIC-OPT-01");
     assert.equal(slip.snapshot.newODSphere, "-3.00");
     await expect(call("PUT", `/clinical-admin/diagnoses/${myopia.id}`, owner, { name: "Myopia revised catalog name", active: false }));
+    // The expired list and the dashboard count the newest prescription only.
+    const expiredCount = async () => (await expect(call("POST", base + searchPath, clinician, { search: "", expired: true }))).total;
+    const beforeExpiry = await expiredCount();
+    await pool.query("ALTER TABLE ops.prescriptions DISABLE TRIGGER USER");
+    await pool.query("UPDATE ops.prescriptions SET valid_until='2024-05-01' WHERE id=$1", [firstRx.id]);
+    assert.equal(await expiredCount(), beforeExpiry + 1);
+    const summary = await expect(call("GET", "/reports/dashboard?branches=" + city, owner));
+    assert.equal(summary.expired.reduce((sum: number, row: { count: number }) => sum + row.count, 0), beforeExpiry + 1);
+    await pool.query("UPDATE ops.prescriptions SET valid_until='2090-01-01' WHERE id=$1", [firstRx.id]);
+    await pool.query("ALTER TABLE ops.prescriptions ENABLE TRIGGER USER");
+    assert.equal(await expiredCount(), beforeExpiry);
     await expect(call("PUT", visit, clinician, {
       visitDate: "2024-04-01", version: 1, reason: "Synthetic amendment",
       data: { ...exam, values: { ...values, newODSphere: "-3.25" } },

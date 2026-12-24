@@ -96,3 +96,10 @@ Walk-in cash remains available offline on prepared devices. A card or e-wallet c
 - The demo has one full-name box. The app keeps first and last names apart because Filipino surnames can be several words and duplicate checks depend on the surname.
 - Date of birth is required, because duplicate warnings, senior eligibility and guardian rules use it.
 - The notes hint leaves out allergies. Counter staff can read these notes, and allergies belong in the medical history.
+
+### Dashboard
+
+- First view: sales today, open job orders, low-stock items and expired prescriptions, then branches today, needs attention, the sales line and orders in progress.
+- Each notice opens the place to act on it. A low item opens a transfer with the item and destination filled in, a late job opens that job, and the recall notice opens the expired-prescription list.
+- Date choices, stock health, the reorder queue, item movement and targets sit under **Dates and more figures**. The page remembers whether it is open for that browser session.
+- An owner with a counter assignment also gets **New sale** and **Sales**. The demo owner has one at every branch.
