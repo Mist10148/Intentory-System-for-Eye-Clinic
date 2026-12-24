@@ -1,3 +1,6 @@
+import { Track } from "./charts";
+import { shortDate } from "./clinical-patients";
+import { shortRef } from "./counter-forms";
 import { useState } from "react";
 import { query, useData, type Stock } from "./api";
 import { BranchOptions, cents, dataText, DraftLines, money, stockBranches, timestamp, today, useDraftLines,
@@ -54,7 +57,7 @@ function Suppliers(props: ViewProps) {
     {canAdd && selected === undefined && <div className="toolbar"><button onClick={() => setSelected(null)}>Add supplier</button></div>}
     {selected !== undefined && <SupplierForm key={selected?.id ?? "new"} props={props} supplier={selected ?? undefined} close={close} />}
     <RequestMessage error={suppliers?.error} loading={!suppliers} />
-    {suppliers?.data?.length === 0 && <p className="notice">No suppliers in this branch scope.</p>}
+    {suppliers?.data?.length === 0 && <p className="notice">No suppliers yet. Add one before the first purchase order.</p>}
     <div className="cards">{suppliers?.data?.map((supplier) => <article className="panel record-card" key={supplier.id}>
       <h2>{supplier.name}</h2><p className="muted">{supplier.branchName}</p>
       {supplier.contact && <p>{supplier.contact}</p>}
@@ -121,8 +124,8 @@ function ReceiveOrder({ props, order }: { props: ViewProps; order: OrderDetail }
       }, "Delivery posted.");
     }}>
       <div className="field-grid">
-        {order.lines.filter((line) => line.remaining > 0).map((line) => <label key={line.productId}>{line.sku} · {line.name}
-          <small>{line.quantity} ordered · {line.received} received · {line.remaining} remaining</small>
+        {order.lines.filter((line) => line.remaining > 0).map((line) => <label key={line.productId}>{line.name}
+          <small>{line.sku}, {line.remaining} of {line.quantity} still due</small>
           <input name={line.productId} type="number" min={0} max={line.remaining} defaultValue="0" required />
         </label>)}
         <label className="full">Delivery reference <small>Optional</small><input name="reference" maxLength={80} /></label>
@@ -170,23 +173,24 @@ function OrderView({ props, id }: { props: ViewProps; id: string }) {
     <RequestMessage error={detail?.error} loading={!detail} />
     {order && <>
       <section className="panel item-detail">
-        <header className="record-header"><div><h2>{order.supplier}</h2><p>{order.branchName} · Expected {order.expectedDate}</p><p>PO {order.id}</p></div>
+        <header className="record-header"><div><h2>{order.supplier}</h2><p>{order.branchName}, expected {shortDate(order.expectedDate)}</p><p className="muted">Purchase order {shortRef(order.id)}</p></div>
           <span className={`badge ${order.remaining ? "low" : ""}`}>{orderStatus(order)}</span></header>
         {order.notes && <p>{order.notes}</p>}
         <dl className="stats"><div><dt>Ordered</dt><dd>{order.ordered}</dd></div><div><dt>Received</dt><dd>{order.received}</dd></div>
           <div><dt>Remaining</dt><dd>{order.remaining}</dd></div></dl>
+        <Track value={order.received} max={order.ordered} />
         <div className="document-lines">{order.lines.map((line) => <div className="document-line" key={line.productId}>
-          <strong>{line.sku} · {line.name}</strong><p>{line.quantity} ordered · {line.received} received · {line.remaining} remaining</p>
-          <p className="muted">{money(line.unitCost)} per unit · {money(line.quantity * line.unitCost)} ordered</p>
+          <strong>{line.name}</strong><p>{line.received} of {line.quantity} received, {line.sku}</p>
+          <p className="muted">{money(line.unitCost)} each, {money(line.quantity * line.unitCost)} in total</p>
         </div>)}</div>
       </section>
       {writable && order.remaining > 0 && <ReceiveOrder props={props} order={order} />}
       <section className="panel item-detail"><h2>Deliveries</h2>
         {order.receipts.length === 0 && <p className="muted">No deliveries posted.</p>}
         <div className="document-lines">{order.receipts.map((receipt) => <article className="document-line" key={receipt.id}>
-          <strong>{receipt.reference || `Receipt ${receipt.id}`}</strong><p className="muted">{timestamp(receipt.createdAt)} · {receipt.actor}</p>
+          <strong>{receipt.reference || `Receipt ${shortRef(receipt.id)}`}</strong><p className="muted">{timestamp(receipt.createdAt)}, {receipt.actor}</p>
           <ul>{receipt.lines.map((line) => <li key={line.productId}>
-            {order.lines.find((product) => product.productId === line.productId)?.sku} · {line.quantity} units
+            {order.lines.find((product) => product.productId === line.productId)?.name}, {line.quantity} {line.quantity === 1 ? "unit" : "units"}
             {line.movementId && <button className="link movement-link" onClick={() => showMovement(order.branchId, line.movementId!)}>View movement</button>}
           </li>)}</ul>
         </article>)}</div>
@@ -194,10 +198,10 @@ function OrderView({ props, id }: { props: ViewProps; id: string }) {
       <section className="panel"><h2>Supplier payables</h2>
         {order.bills.length === 0 && <p className="muted">No supplier bills recorded.</p>}
         <div className="document-lines">{order.bills.map((bill) => <article className="document-line" key={bill.id}>
-          <strong>{bill.reference}</strong><p>Due {bill.dueDate} · Recorded by {bill.actor}</p>
-          <p>{money(bill.amount)} billed · {money(bill.paid)} paid · <strong>{money(bill.outstanding)} outstanding</strong></p>
+          <strong>{bill.reference}</strong><p>Due {shortDate(bill.dueDate)}, recorded by {bill.actor}</p>
+          <p>{money(bill.paid)} of {money(bill.amount)} paid, <strong>{money(bill.outstanding)} still to pay</strong></p>
           {bill.payments.length > 0 && <ul>{bill.payments.map((payment) => <li key={payment.id}>
-            {money(payment.amount)} · {payment.paidDate} · {payment.reference} · {payment.actor}
+            {money(payment.amount)} on {shortDate(payment.paidDate)}, {payment.reference}, {payment.actor}
           </li>)}</ul>}
           {writable && bill.outstanding > 0 && <PayableForm props={props} orderId={id} bill={bill} />}
         </article>)}</div>
@@ -215,10 +219,10 @@ function Payables(props: ViewProps) {
     <div className="toolbar"><label className="check"><input type="checkbox" checked={showPaid} onChange={(event) =>
       setShowPaid(event.target.checked)} /> Include paid bills</label></div>
     <RequestMessage error={result?.error} loading={!result} />
-    {rows?.length === 0 && <p className="notice">{showPaid ? "No supplier bills in this branch scope." : "No outstanding supplier bills."}</p>}
+    {rows?.length === 0 && <p className="empty">{showPaid ? "No supplier bills yet. Record one from its purchase order." : "No supplier bills to pay."}</p>}
     <div className="cards">{rows?.map((bill) => <article className="panel record-card" key={bill.id}>
-      <h2>{bill.supplier}</h2><p>{bill.reference} · {bill.branchName}</p>
-      <p>Due {bill.dueDate} · {money(bill.paid)} paid</p><p><strong>{money(bill.outstanding)} outstanding</strong></p>
+      <h2>{bill.supplier}</h2><p>{bill.reference}, {bill.branchName}</p>
+      <p>Due {shortDate(bill.dueDate)}, {money(bill.paid)} paid</p><p><strong>{money(bill.outstanding)} still to pay</strong></p>
       <button className="link" onClick={() => props.navigate(purchasePath(bill.branchId, { order: bill.orderId }))}>View purchase order</button>
     </article>)}</div>
   </>;
@@ -232,9 +236,10 @@ function ReorderRow({ row, props }: { row: Suggestion; props: ViewProps }) {
   const routes = stockBranches(props.session).filter((branch) => branch.active);
   const defaults = row.supplierId && row.unitCost !== null && row.quantity !== null;
   return <article className="panel record-card">
-    <div className="record-header"><div><h2>{row.name}</h2><p>{row.sku} · {row.branchName}</p></div><span className="badge low">Low stock</span></div>
-    <p>{row.available} available · Reorder point {row.reorderPoint} · {row.pending} on open purchase orders</p>
-    {defaults && <p>{row.orderQuantity} to order · {row.supplier} · {money(row.unitCost!)} per unit</p>}
+    <div className="record-header"><div><h2>{row.name}</h2><p>{row.sku}, {row.branchName}</p></div><span className={row.available <= 0 ? "badge down" : "badge low"}>{row.available <= 0 ? "Out of stock" : "Low stock"}</span></div>
+    <Track value={row.available} max={Math.max(row.reorderPoint * 1.5, row.available, 1)} marker={row.reorderPoint} tone={row.available <= 0 ? "late" : "low"} />
+    <p><strong>{row.available}</strong> available, reorder at {row.reorderPoint}{row.pending > 0 && `, ${row.pending} already ordered`}</p>
+    {defaults && <p>{row.orderQuantity} to order from {row.supplier} at {money(row.unitCost!)} each</p>}
     <div className="actions">
       {defaults && row.orderQuantity > 0 && <button disabled={ordering.busy} onClick={() =>
         void ordering.post<{ id: string }>("/reorder-purchase-orders", {
@@ -286,8 +291,8 @@ function ReorderQueue(props: ViewProps & Params) {
       props.discard(() => { props.refresh(""); });
     }}>Refresh reorder queue</button></div>
     <RequestMessage error={rows?.error} loading={!rows} />
-    {rows?.data?.length === 0 && <p className="notice">No active stock positions at or below their reorder point.</p>}
-    <div className="document-lines">{rows?.data?.map((row) => <ReorderRow key={row.branchId + row.productId} row={row} props={props} />)}</div>
+    {rows?.data?.length === 0 && <p className="empty">Nothing needs reordering. Every item is above its reorder point.</p>}
+    <div className="cards">{rows?.data?.map((row) => <ReorderRow key={row.branchId + row.productId} row={row} props={props} />)}</div>
   </>;
 }
 
@@ -306,11 +311,12 @@ function Orders(props: ViewProps) {
     </div>
     {adding && <OrderForm props={props} close={() => { props.discard(() => { setAdding(false); }); }} />}
     <RequestMessage error={result?.error} loading={!result} />
-    {rows?.length === 0 && <p className="notice">No purchase orders match this view.</p>}
+    {rows?.length === 0 && <p className="empty">No purchase orders here. Choose another status, or create one.</p>}
     <div className="cards">{rows?.map((order) => <article className="panel record-card" key={order.id}>
       <div className="record-header"><h2>{order.supplier}</h2><span className={`badge ${order.remaining ? "low" : ""}`}>{orderStatus(order)}</span></div>
-      <p>{order.branchName} · Expected {order.expectedDate}</p>
-      <p>{order.ordered} ordered · {order.received} received · {order.remaining} remaining</p>
+      <p>{order.branchName}, expected {shortDate(order.expectedDate)}</p>
+      <Track value={order.received} max={order.ordered} />
+      <p>{order.received} of {order.ordered} units received</p>
       <button className="link" onClick={() => props.navigate(purchasePath(order.branchId, { order: order.id }))}>View purchase order</button>
     </article>)}</div>
   </>;
@@ -322,10 +328,10 @@ export function Purchasing(props: ViewProps & Params) {
   const view = props.params.get("view") ?? "orders";
   const views = [["orders", "Purchase orders"], ["suppliers", "Suppliers"], ["reorder", "Reorder queue"], ["payables", "Supplier payables"]];
   return <>
-    <div className="toolbar" role="group" aria-label="Purchasing views">
-      {views.map(([key, label]) => <button key={key} aria-pressed={view === key} className={view === key ? "" : "secondary"}
+    <div className="toolbar"><div className="segmented" role="group" aria-label="Purchasing views">
+      {views.map(([key, label]) => <button key={key} aria-pressed={view === key}
         onClick={() => props.navigate(purchasePath(props.branchId, key === "orders" ? {} : { view: key }))}>{label}</button>)}
-    </div>
+    </div></div>
     {view === "suppliers" ? <Suppliers {...props} /> : view === "reorder" ? <ReorderQueue {...props} />
       : view === "payables" ? <Payables {...props} /> : <Orders {...props} />}
   </>;
