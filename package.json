@@ -35,7 +35,8 @@
     "check:phase4": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4",
     "check:phase5": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5",
     "check:phase6": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5 --offline-browser",
-    "check:phase7": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5 --offline-browser --phase7 --activity",
+    "check:phase7": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5 --offline-browser --phase7 && npm run check:records",
+    "check:records": "node --env-file-if-exists=.env scripts/check-phase0.ts --activity",
     "check:api": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5 --phase7 --activity",
     "check:offline-browser": "node --env-file-if-exists=.env scripts/check-phase0.ts --offline-browser",
     "check:screens": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5 --screens"
