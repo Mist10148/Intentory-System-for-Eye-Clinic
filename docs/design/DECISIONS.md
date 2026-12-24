@@ -33,6 +33,7 @@ This file records what has been decided for the redesign and why. Read it before
 | D-19 | 2026-12-24 | Use `AUTH_MODE=demo` only for the local app that is opened in a browser. Every other local command uses `disabled`. | The three demo accounts exist only in demo mode, and the API allows it only on this computer. | Owner approved the plan; Claude proposed it | Active |
 | D-20 | 2026-12-24 | Build the three previews from the owner's three moods, without the `impeccable` random concept picker. | The moods were already the owner's decision. | Claude | Active |
 | D-21 | 2026-12-24 | Give payment types one color in three shades, separate from branch colors. | Payment colors now repeat branch colors, which suggests a link that isn't there. | Claude | Active |
+| D-22 | 2026-12-24 | Build direction A, warm and premium. | Chosen from three previews. Claude had recommended B. | Owner | Active |
 
 The current [DESIGN.md](../../DESIGN.md) records the look before the redesign. It is a reference, not a rule. Replace it once a direction is chosen.
 
@@ -40,7 +41,7 @@ The current [DESIGN.md](../../DESIGN.md) records the look before the redesign. I
 
 | Question | Needed before | Answer |
 | --- | --- | --- |
-| Which of the three directions? | Building shared styles | |
-| Is the branch plan approved? | Building shared styles | |
-| Where does the Light, Dark or Match device choice go? | Navigation work | |
-| Does any chart need data the API doesn't have? | Chart work | |
+| Which of the three directions? | Building shared styles | A, warm and premium (D-22) |
+| Is the [branch plan](BRANCH-PLAN.md) approved? | Building shared styles | |
+| Where does the Light, Dark or Match device choice go? | Navigation work | Proposed in the branch plan: the More menu |
+| Does any chart need data the API doesn't have? | Chart work | Two [suggestions](CHARTS.md#data-the-app-does-not-have) were asked about. No answer yet, so they are left out |

@@ -4,10 +4,10 @@ Read this first when a session starts or restarts. Update it after every branch.
 
 ## Now
 
-- **Stage:** 1, review and directions. Finished, waiting for a choice
+- **Stage:** 2, branch plan. Written, waiting for approval
 - **Current branch:** `design_prototype`
-- **Next step:** after the choice, write the branch plan and stop for approval
-- **Waiting for the owner:** the direction, and yes or no to the two data suggestions in [CHARTS.md](CHARTS.md#data-the-app-does-not-have)
+- **Next step:** after approval, start `design/foundation`
+- **Waiting for the owner:** approval of the [branch plan](BRANCH-PLAN.md), and yes or no to the two data suggestions in [CHARTS.md](CHARTS.md#data-the-app-does-not-have)
 
 ## Stages
 
@@ -17,8 +17,8 @@ Read this first when a session starts or restarts. Update it after every branch.
 | List every screen, dialog, printout, export and chart | Done | [Screens](SCREENS.md) and [charts](CHARTS.md) |
 | Take before screenshots | Done | 288 images in `.local/`. Still missing: New sale with no open shift |
 | Review the current app | Done | Findings below |
-| Show three directions | Shown | Stop for the owner's choice |
-| Propose the branch plan | Not started | Stop for the owner's approval |
+| Show three directions | Done | The owner chose A, warm and premium |
+| Propose the branch plan | Shown | Stop for the owner's approval |
 | Build | Not started | |
 | Final checks and handover | Not started | |
 
@@ -53,4 +53,4 @@ Measured on the demo data on 2026-12-24.
 
 Add a short dated entry each session: what was finished, what failed and what comes next.
 
-- **2026-12-24:** Reviewed the app at phone, tablet and desktop width for every role. Built previews of three directions in `.local/design/preview/`. Text contrast and sideways scrolling were checked on all of them, in light and dark. Next is the owner's choice.
+- **2026-12-24:** Reviewed the app at phone, tablet and desktop width for every role. Built previews of three directions in `.local/design/preview/`. Text contrast and sideways scrolling were checked on all of them, in light and dark. The owner chose A, warm and premium. The branch plan is written and needs approval.
