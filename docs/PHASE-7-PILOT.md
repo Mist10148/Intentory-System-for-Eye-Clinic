@@ -1,5 +1,7 @@
 # Iloilo V1 pilot handoff
 
+Use the [pilot checklist](PILOT.md) for the steps in order and the [staff guide](STAFF-GUIDE.md) for training. This page holds the approvals to record.
+
 ## Operator job aids
 
 | Role | Daily checks and recovery |

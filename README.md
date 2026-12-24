@@ -27,6 +27,9 @@ For a fresh Supabase project, follow the [database bootstrap guide](docs/SUPABAS
 | [Additional V1 operations](docs/V1-OPERATIONS.md) | Review the nine required additions, including offline checkout and booking. |
 | [UX and UI specification](docs/UX-UI.md) | Design navigation, screens, mobile interactions and accessible states. |
 | [Mobile and tablet plan](docs/MOBILE-TABLET.md) | Review current layout gaps, phone and tablet views, and device verification. |
+| [Staff guide](docs/STAFF-GUIDE.md) | Learn the daily steps for each role. |
+| [Moving in, backup and pilot](docs/PILOT.md) | Import records, back up, open the first branch and roll back if needed. |
+| [What works offline](docs/OFFLINE-BEHAVIOR.md) | See what a counter can do without internet and how held sales are settled. |
 | [Offline checkout, stock counts and sync plan](docs/OFFLINE-SYNC.md) | Review device storage, reconnect replay, and multi-user and multi-branch reconciliation. |
 | [Technical design](docs/ARCHITECTURE.md) | Implement branch scope, stock posting, clinical handoff and durable transactions. |
 | [Iloilo launch requirements](docs/ILOILO.md) | Validate patient privacy, clinical practice and the clinic’s external finance procedures. |
