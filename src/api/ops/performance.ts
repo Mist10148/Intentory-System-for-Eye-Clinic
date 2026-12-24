@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { inTransaction, requireOwner } from "./access.ts";
 import { dateField, validDate } from "./clinical-access.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
-import { manila, reportContext } from "./reporting.ts";
+import { filterFields, manila, monthlySalesEvents, monthlyTargets, reportContext } from "./reporting.ts";
 import { body, object, text, uuid } from "./validation.ts";
 
 const monthField = { type: "string", pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$" };
@@ -12,31 +12,24 @@ type Target = { branchId: string; staffId: string | null; month: string; target:
 type Rule = { branchId: string; effectiveOn: string; name: string; basisPoints: number };
 
 export function registerPerformance(app: FastifyInstance, pool: Pool, currentActor: CurrentActor, demo: boolean) {
-  app.get<{ Querystring: { branch?: string; month?: string; page?: number } }>(base, { schema: {
-    querystring: object({ branch: uuid, month: monthField, page: { type: "integer", minimum: 1, maximum: 100000 } }, []),
+  app.get<{ Querystring: { branch?: string; branches?: string[]; month?: string; page?: number } }>(base, { schema: {
+    querystring: object({ branch: uuid, branches: filterFields.branches, month: monthField,
+      page: { type: "integer", minimum: 1, maximum: 100000 } }, []),
   } }, async (request) => {
     const actor = await currentActor(request);
-    const { month, branch, page = 1 } = request.query;
+    const { month, branch, branches, page = 1 } = request.query;
+    if (branch && branches) throw new OperationError(400, "Choose one branch filter.");
     return inTransaction(pool, async (db) => {
       await db.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
-      const scope = await reportContext(db, actor, { branches: branch ? [branch] : undefined });
+      const scope = await reportContext(db, actor, { branches: branch ? [branch] : branches });
       const first = validDate((month ?? scope.today.slice(0, 7)) + "-01");
-      const args = [scope.branches.map((item) => item.id), first];
-      const events = `SELECT e.* FROM ops.report_sale_events e WHERE branch_id=ANY($1::uuid[])
-        AND ${manila("posted_at")} >= $2::date AND ${manila("posted_at")} < $2::date+interval '1 month'`;
-      const { rows: targets } = await db.query(`WITH events AS (${events})
-        SELECT t.branch_id AS "branchId",b.name AS branch,t.staff_id AS "staffId",s.name AS cashier,t.target::float8,
-          coalesce(sum(e.amount),0)::float8 AS actual,
-          round(coalesce(sum(e.amount),0)*100.0/t.target,1)::float8 AS progress
-        FROM ops.sales_targets t JOIN ops.branches b ON b.id=t.branch_id LEFT JOIN ops.staff s ON s.id=t.staff_id
-        LEFT JOIN events e ON e.branch_id=t.branch_id AND (t.staff_id IS NULL OR t.staff_id=e.cashier_id)
-        WHERE t.branch_id=ANY($1::uuid[]) AND t.month=$2 GROUP BY t.branch_id,b.name,t.staff_id,s.name,t.target
-        ORDER BY b.name,s.name NULLS FIRST`, args);
+      const args = [scope.args[0], first] as const;
+      const targets = await monthlyTargets(db, args[0], first);
       const rules = actor.owner ? (await db.query(`SELECT r.id,r.branch_id AS "branchId",b.name AS branch,r.name,
         r.basis_points AS "basisPoints",r.effective_on::text AS "effectiveOn",r.synthetic
         FROM ops.commission_rules r JOIN ops.branches b ON b.id=r.branch_id
         WHERE r.branch_id=ANY($1::uuid[]) AND r.synthetic=$2 ORDER BY b.name,r.effective_on DESC`, [args[0], demo])).rows : [];
-      const { rows: [reconciliation] } = actor.owner ? await db.query(`WITH events AS (${events}), valued AS (
+      const { rows: [reconciliation] } = actor.owner ? await db.query(`WITH events AS (${monthlySalesEvents}), valued AS (
         SELECT e.id,e.sale_id AS "saleId",e.branch_id AS "branchId",b.name AS branch,s.name AS cashier,
           e.kind,${manila("e.posted_at")}::text AS day,e.amount::float8 AS amount,
           r.name AS rule,r.effective_on::text AS "effectiveOn",r.id AS "ruleId",r.basis_points AS "basisPoints",

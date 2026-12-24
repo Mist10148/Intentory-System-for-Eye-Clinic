@@ -15,6 +15,21 @@ export const manila = (column: string) => `(${column} AT TIME ZONE 'Asia/Manila'
 export const dates = (column: string) => `${column} >= ($2::date::timestamp AT TIME ZONE 'Asia/Manila')
   AND ${column} < (($3::date+1)::timestamp AT TIME ZONE 'Asia/Manila')`;
 
+export const monthlySalesEvents = `SELECT e.* FROM ops.report_sale_events e WHERE branch_id=ANY($1::uuid[])
+  AND posted_at >= ($2::date::timestamp AT TIME ZONE 'Asia/Manila')
+  AND posted_at < (($2::date+interval '1 month') AT TIME ZONE 'Asia/Manila')`;
+
+export async function monthlyTargets(db: PoolClient, branchIds: string[], first: string) {
+  const { rows } = await db.query(`WITH events AS (${monthlySalesEvents})
+    SELECT t.branch_id AS "branchId",b.name AS branch,t.staff_id AS "staffId",s.name AS cashier,t.target::float8,
+      coalesce(sum(e.amount),0)::float8 AS actual,
+      round(coalesce(sum(e.amount),0)*100.0/t.target,1)::float8 AS progress
+    FROM ops.sales_targets t JOIN ops.branches b ON b.id=t.branch_id LEFT JOIN ops.staff s ON s.id=t.staff_id
+    LEFT JOIN events e ON e.branch_id=t.branch_id AND (t.staff_id IS NULL OR t.staff_id=e.cashier_id)
+    WHERE t.branch_id=ANY($1::uuid[]) AND t.month=$2 GROUP BY t.branch_id,b.name,t.staff_id,s.name,t.target
+    ORDER BY b.name,s.name NULLS FIRST,t.branch_id,t.staff_id`, [branchIds, first]);
+  return rows;
+}
 export async function reportContext(db: PoolClient, actor: Actor, filter: ReportFilter) {
   const allowed = await allowedBranches(db, actor, ["manager"]);
   const requested = filter.branches?.map((id) => id.toLowerCase()) ?? allowed;
@@ -164,7 +179,13 @@ export async function dashboard(db: PoolClient, context: Awaited<ReturnType<type
     LEFT JOIN (${drilldowns.sales}) s ON s.day=d::date::text GROUP BY d ORDER BY d`, [...context.args]);
   const { rows: pipeline } = await db.query(`SELECT kind,count(*)::int AS count FROM (${drilldowns.jobs}) jobs GROUP BY kind ORDER BY kind`, [context.args[0]]);
   const movement = await customerMovement(db, context.args);
-  return { metrics, priorSales: prior[0].net, trend, pipeline, salesActivity: metrics.sales!.events! > 0, movement };
+  const { rows: reorder } = await db.query<MovementRank & { threshold: number }>(`
+    SELECT "branchId","recordId" AS "productId",reference AS sku,name,available AS units,threshold
+    FROM (${drilldowns.stock}) stock WHERE low ORDER BY available,reference,"branchId" LIMIT 6`, [context.args[0]]);
+  const month = context.today.slice(0, 7);
+  const targets = await monthlyTargets(db, context.args[0], month + "-01");
+  return { metrics, priorSales: prior[0].net, trend, pipeline, salesActivity: metrics.sales!.events! > 0, movement, reorder,
+    monthlyTargets: { month, targets } };
 }
 
 export function registerReporting(app: FastifyInstance, pool: Pool, currentActor: CurrentActor) {

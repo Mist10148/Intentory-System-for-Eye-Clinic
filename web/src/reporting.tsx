@@ -10,7 +10,8 @@ export type ReportContext = {
 };
 type RecordData = ReportContext & { page: number; totalRows: number; rows: ReportRow[] };
 type ReportRow = Record<string, string | number | boolean | null> & { id: string; branchId: string; recordId: string };
-export const pesos = (value: number) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(value / 100);
+const money = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
+export const pesos = (value: number) => money.format(value / 100);
 export const manilaTime = (value: string) => new Intl.DateTimeFormat("en-PH", {
   timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short",
 }).format(new Date(value));
@@ -74,7 +75,8 @@ export function Trend({ title, values, summary }: { title: string; values: numbe
 
 export function ReportRecords({ params, ...props }: ViewProps & { params: URLSearchParams }) {
   const kind = params.get("kind") ?? "sales";
-  const filters = reportFilters(props.branchId, params, "14d");
+  const positionBranch = kind === "stock" && params.has("record") ? params.get("positionBranch") : null;
+  const filters = reportFilters(positionBranch || props.branchId, params, "14d");
   for (const key of ["page", "exception", "record", "status"]) {
     const value = params.get(key);
     if (value) filters.set(key, value);
@@ -82,7 +84,7 @@ export function ReportRecords({ params, ...props }: ViewProps & { params: URLSea
   const result = useData<RecordData>("/reports/records/" + encodeURIComponent(kind) + "?" + filters, props.token, props.revision);
   const report = result?.data;
   const back = new URLSearchParams(params);
-  for (const key of ["kind", "page", "exception", "record", "status"]) back.delete(key);
+  for (const key of ["kind", "page", "exception", "record", "status", "positionBranch"]) back.delete(key);
   function page(number: number) {
     const next = new URLSearchParams(params);
     next.set("page", String(number));

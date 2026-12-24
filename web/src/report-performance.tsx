@@ -4,9 +4,10 @@ import { manilaTime, pesos, ReportLink, ReportTable } from "./reporting";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 
 const base = "/reports/performance";
+export type TargetRow = { branch: string; cashier: string | null; target: number; actual: number; progress: number };
 type Performance = {
   branches: { id: string; name: string }[]; month: string; asOf: string; synthetic: boolean; rulesEnabled: boolean; page: number;
-  targets: { branch: string; cashier: string | null; target: number; actual: number; progress: number }[];
+  targets: TargetRow[];
   rules: { id: string; branch: string; name: string; basisPoints: number; effectiveOn: string }[];
   cashiers: { id: string; branchId: string; name: string }[];
   reconciliation?: { count: number; total: number; unruledEvents: number; entries: {
@@ -16,26 +17,17 @@ type Performance = {
   }[] };
 };
 
-export function MonthlyTargets({ props }: { props: ViewProps }) {
-  const url = new URLSearchParams(props.branchId ? { branch: props.branchId } : {});
-  const result = useData<Performance>(base + "?" + url, props.token, props.revision);
-  if (!result?.data) return <RequestMessage error={result?.error} loading={!result} />;
-  return <section className="panel"><h2>Monthly targets</h2>
-    <p>{result.data.month} · Read {manilaTime(result.data.asOf)} Manila time</p>
-    <TargetsTable report={result.data} />
-    <ReportLink navigate={props.navigate} to="/performance">View monthly performance</ReportLink>
-  </section>;
-}
-
-function TargetsTable({ report }: { report: Performance }) {
+export function TargetsTable({ targets }: { targets: TargetRow[] }) {
+  if (!targets.length) return <p>No targets set for these branches this month.</p>;
   return <ReportTable title="Branch and cashier sales targets" headings={["Branch", "Cashier", "Target", "Actual", "Progress"]}
-    rows={report.targets.map((row) => [row.branch, row.cashier ?? "All cashiers", pesos(row.target), pesos(row.actual), row.progress + "%"])} />;
+    rows={targets.map((row) => [row.branch, row.cashier ?? "All cashiers", pesos(row.target), pesos(row.actual), row.progress + "%"])} />;
 }
 
 export function ReportPerformance({ params, ...props }: ViewProps & { params: URLSearchParams }) {
   const [branch, setBranch] = useState(props.branchId);
   const save = useSave(props);
   const url = new URLSearchParams(props.branchId ? { branch: props.branchId } : {});
+  if (!props.branchId) for (const id of params.getAll("compare")) url.append("branches", id);
   for (const key of ["month", "page"]) {
     const value = params.get(key);
     if (value) url.set(key, value);
@@ -56,7 +48,7 @@ export function ReportPerformance({ params, ...props }: ViewProps & { params: UR
       <label>Business month<input type="month" value={report.month} onChange={(event) => {
         if (event.target.value) props.navigate(local("month", event.target.value));
       }} /></label>
-      <TargetsTable report={report} />
+      <TargetsTable targets={report.targets} />
       {props.session.actor.owner && <section className="panel">
         <h2>Set a monthly target</h2>
         <form className="report-form-grid" onSubmit={(event) => {

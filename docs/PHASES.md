@@ -80,10 +80,10 @@ Use the [Phase 5 local walkthrough](PHASE-5.md) and `npm run check:phase5` for i
 | --- | --- | --- |
 | P5.1 Build dashboard and drilldowns (OV-01) | P2.4, P3.4, P4.8 | Reuse Phase 4 definitions for scoped dashboard cards, stock and job status or age comparisons. Alert shortcuts land at the relevant workflow. |
 | P5.1a Add owner-only staff records (HR-01) | P3.2, P4.7, P5.1 | Verify all record groups, staff flags, cross-branch access, logged reveals, monthly contributions, 60/30-day PRC alerts, and attributed performance counts. |
-| P5.1b Add targets and commissions (V1-05) | P4.6, P5.1a | Set branch and cashier monthly targets, compare against sales, and reconcile commissions using approved rules. |
+| P5.1b Add targets and commissions (V1-05) | P4.6, P5.1a | Set branch and cashier monthly targets, check the current Manila month's figures against the scoped dashboard snapshot, and reconcile commissions using approved rules. |
 | P5.1c Add owner summary and instant alerts (V1-06) | P4.5a, P4.7, P5.1 | Deliver one synthetic daily summary per Manila business day and retry variance, late job and low-stock events without duplicate delivery. Confirm provider and clinic policy before live delivery. |
 | P5.2 Add comparative analytics and real export (AN-01) | P4.8, P5.1 | Compare authorized branches over 7 days, 30 days or 12 months. Reconcile sales, collections, aging and variance to the same scoped PDF and Excel snapshot. Deny direct exports across accounts or after a role revocation. Document technical telemetry separately. |
-| P5.3 Improve dashboard decisions and adaptive rendering (OV-01) | P1.4, P2.4, P4.0a, P4.5, P5.1 | Verify scoped stock health, open transfer and pickup actions, responsive geometry and data parity in reduced mode. Exercise refresh failure and branch changes. |
+| P5.3 Improve dashboard decisions and adaptive rendering (OV-01) | P1.4, P2.4, P4.0a, P4.5, P5.1 | Verify scoped stock health and reorder preview, open transfer and pickup actions, responsive geometry and data parity in reduced mode. Exercise refresh failure, branch changes and returning from a stock record. |
 | P5.4 Show customer issue movement (OV-01) | P4.2, P4.5, P5.1, P6.3a | Reconcile gross posted issue links with legacy retail, current checkout and collected components. Verify zero activity, date filtering, scope denial and stock drilldown. See [dashboard acceptance](DASHBOARD.md#delivery-order-and-checks). |
 
 ## Phase 6 · Offline sales

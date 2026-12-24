@@ -41,6 +41,17 @@ export async function verifyPhase5(connectionString: string) {
     const stock = await check(send("GET", "/reports/records/stock", manager.token));
     assert.equal(dashboard.metrics.stock.available, dashboard.metrics.stock.units - dashboard.metrics.stock.reserved);
     assert.equal(dashboard.metrics.stock.low + dashboard.metrics.stock.healthy, stock.totalRows);
+    const lowStock = await check(send("GET", "/reports/records/stock?exception=true", manager.token));
+    assert.equal(dashboard.reorder.length, Math.min(6, lowStock.totalRows));
+    for (const position of dashboard.reorder) {
+      const match = lowStock.rows.find((row: { recordId: string }) => row.recordId === position.productId);
+      assert.equal(position.branchId, city);
+      assert.equal(position.units, match.available);
+      assert.equal(position.threshold, match.threshold);
+      assert(position.units <= position.threshold);
+    }
+    assert.deepEqual(dashboard.reorder.map((position: { units: number }) => position.units),
+      dashboard.reorder.map((position: { units: number }) => position.units).sort((a: number, b: number) => a - b));
     const today = dashboard.today as string;
     const month = today.slice(0, 7);
     const { rows: [calendar] } = await pool.query(`SELECT ($1::date-1)::text AS yesterday,
@@ -127,8 +138,17 @@ export async function verifyPhase5(connectionString: string) {
     const performance = await check(send("GET", "/reports/performance?month=" + month, owner));
     assert.equal(performance.targets.length, 4);
     assert.equal(performance.targets.find((target: { staffId: string }) => target.staffId === cashier.id).actual, 0);
+    const previousDay = "from=" + calendar.yesterday + "&to=" + calendar.yesterday;
+    const targetSummary = await check(send("GET", "/reports/dashboard?" + previousDay, owner));
+    assert.deepEqual(targetSummary.monthlyTargets, { month, targets: performance.targets });
+    const cityPerformance = await check(send("GET", "/reports/performance?branches=" + city, manager.token));
+    await check(send("GET", "/reports/performance?" + both, manager.token), 403);
+    const citySummary = await check(send("GET", "/reports/dashboard?" + previousDay, manager.token));
+    assert.deepEqual(citySummary.monthlyTargets.targets, cityPerformance.targets);
+    assert(citySummary.monthlyTargets.targets.every((target: { branchId: string }) => target.branchId === city));
     const entries = performance.reconciliation.entries.filter((entry: { saleId: string }) => entry.saleId === sale.id);
-    assert.deepEqual(entries.map((entry: { commission: number }) => entry.commission).sort((a: number,b: number) => a-b), [-1250,1250]);
+    assert.deepEqual(entries.map((entry: { commission: number }) => entry.commission).sort((a: number,b: number) => a-b), [-1250,1250],
+      JSON.stringify({ today, entries, rules: performance.rules }));
     assert(entries.every((entry: { linkedPayments: number; linkedRefunds: number }) =>
       entry.linkedPayments === 10003 && entry.linkedRefunds === -10003));
 

@@ -7,16 +7,32 @@ export async function verifyDashboardBrowser(browser: Browser, origin: string, d
     SELECT id, (now() AT TIME ZONE 'Asia/Manila')::date::text AS today
     FROM ops.branches WHERE code='ILOILO-CITY-DEMO'`);
   assert(fixture);
-  for (const width of [1440, 768, 360, 320]) {
+  for (const width of [1440, 1024, 768, 390, 360, 320]) {
+    const touch = width <= 1024;
     const context = await browser.newContext({
-      viewport: { width, height: 900 }, hasTouch: width < 1000, serviceWorkers: "block",
+      viewport: { width, height: width === 1024 ? 768 : 900 }, hasTouch: touch, serviceWorkers: "block",
       reducedMotion: width === 320 ? "reduce" : "no-preference",
     });
     try {
       const page = await context.newPage();
+      const request = "**/api/reports/dashboard?**";
+      const pending = Promise.withResolvers<void>();
+      let performanceReads = 0;
+      page.on("request", (entry) => {
+        if (new URL(entry.url()).pathname === "/api/reports/performance") performanceReads++;
+      });
+      if (width === 1440) {
+        await page.route(request, async (route) => { await pending.promise; await route.continue(); }, { times: 1 });
+      }
       await page.goto(origin + "/dashboard");
       await page.getByRole("button", { name: "Demo Owner", exact: true }).click();
+      if (width === 1440) {
+        await page.getByRole("status").filter({ hasText: "Loading dashboard" }).waitFor();
+        assert.equal(await page.getByRole("heading", { name: "Monthly targets" }).count(), 0);
+        pending.resolve();
+      }
       await page.getByRole("heading", { name: "Stock health" }).waitFor();
+      assert.equal(performanceReads, 0);
       assert.match(await page.locator(".brand").innerText(), /Demo data/);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1),
         "Dashboard overflows at " + width + " CSS px");
@@ -26,8 +42,15 @@ export async function verifyDashboardBrowser(browser: Browser, origin: string, d
         await page.getByRole("button", { name: "Hide navigation" }).click();
       }
       const dashboard = page.locator(".dashboard");
-      await page.getByText("View daily values", { exact: true }).click();
+      const dailyValues = page.getByText("View daily values", { exact: true });
       const trend = page.getByRole("table", { name: "Sales by posting date" });
+      assert.equal(await trend.count(), 0);
+      if (touch) await dailyValues.tap();
+      else {
+        await dailyValues.focus();
+        await page.keyboard.press("Enter");
+      }
+      await trend.waitFor();
       const values = await trend.innerText();
       const hasTrend = await page.locator(".dashboard-trend svg").count();
       if (width === 320) {
@@ -40,6 +63,8 @@ export async function verifyDashboardBrowser(browser: Browser, origin: string, d
       assert.equal(await page.locator(".dashboard-trend-detail").count(), 0);
       assert.equal(await page.getByLabel("From", { exact: true }).evaluate((element) => getComputedStyle(element).boxShadow), "none");
       assert.equal(await trend.innerText(), values);
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1),
+        "Dashboard with expanded daily values overflows at " + width + " CSS px");
       await page.getByLabel("Active branch").selectOption(fixture.id);
       await page.getByRole("heading", { name: "Stock health" }).waitFor();
       assert.equal(await page.getByLabel("Display", { exact: true }).inputValue(), "reduced");
@@ -58,21 +83,49 @@ export async function verifyDashboardBrowser(browser: Browser, origin: string, d
       await page.getByRole("heading", { name: "Stock health" }).waitFor();
       const movement = page.getByRole("region", { name: "Item movement" });
       const item = movement.getByRole("link").first();
-      await item.click();
+      if (touch) await item.tap(); else await item.click();
       await page.getByRole("heading", { name: "Stock", exact: true }).waitFor();
       const stockPage = new URL(page.url()).searchParams;
       assert.equal(stockPage.get("branch"), fixture.id);
+      assert.equal(stockPage.get("positionBranch"), fixture.id);
       assert(stockPage.has("record"));
       await page.getByRole("link", { name: "Back to dashboard" }).click();
       await page.getByRole("heading", { name: "Stock health" }).waitFor();
       if (width === 1440) {
-        const request = "**/api/reports/dashboard?**";
-        await page.route(request, (route) => route.fulfill({ status: 503 }));
+        const original = new URLSearchParams({
+          compare: fixture.id, from: fixture.today, to: fixture.today,
+        });
+        await page.goto(origin + "/dashboard?" + original);
+        const reorder = page.getByRole("heading", { name: "Reorder queue" }).locator("..");
+        await reorder.getByRole("link").first().click();
+        await page.getByRole("heading", { name: "Stock", exact: true }).waitFor();
+        const positions = page.getByRole("table", { name: "Stock", exact: true }).getByRole("row");
+        assert.equal(await positions.count(), 2);
+        await page.getByRole("link", { name: "Back to dashboard" }).click();
+        await page.getByRole("heading", { name: "Reorder queue" }).waitFor();
+        assert.deepEqual([...new URL(page.url()).searchParams], [...original]);
+        await page.getByRole("link", { name: "View monthly performance" }).click();
+        const targetRows = page.getByRole("table", { name: "Branch and cashier sales targets" });
+        await targetRows.waitFor();
+        assert.equal(await targetRows.getByText(/Pavia/).count(), 0);
+        await page.goto(origin + "/dashboard?" + original);
+        await page.getByRole("heading", { name: "Stock health" }).waitFor();
+        await page.route(request, async (route) => {
+          const response = await route.fetch();
+          const report = await response.json();
+          await route.fulfill({ response, json: { ...report, asOf: new Date(Date.now() - 360_000).toISOString() } });
+        }, { times: 1 });
         const refresh = page.getByRole("button", { name: "Refresh dashboard" });
+        await refresh.click();
+        await page.getByText(/Stale snapshot/).waitFor();
+        await page.getByText("Refreshing dashboard…").waitFor({ state: "hidden" });
+        assert(await page.getByText(/Stale snapshot/).isVisible());
+        await page.route(request, (route) => route.fulfill({ status: 503 }));
         await refresh.click();
         await page.getByRole("alert").filter({ hasText: "Select Refresh to retry" }).waitFor();
         assert(await page.getByText(/Stale snapshot/).isVisible());
         assert(await page.getByRole("heading", { name: "Stock health" }).isVisible());
+        assert(await page.getByRole("heading", { name: "Monthly targets" }).isVisible());
         await page.unroute(request);
         await refresh.click();
         await page.getByText(/Stale snapshot/).waitFor({ state: "hidden" });
@@ -80,10 +133,16 @@ export async function verifyDashboardBrowser(browser: Browser, origin: string, d
         await refresh.click();
         await page.getByRole("alert").filter({ hasText: "Select Refresh to retry" }).waitFor();
         assert.equal(await page.getByRole("heading", { name: "Stock health" }).count(), 0);
+        assert.equal(await page.getByRole("heading", { name: "Monthly targets" }).count(), 0);
+        await page.unroute(request);
+        await page.goto(origin + "/dashboard?from=2000-01-01&to=2000-01-01");
+        await page.getByText("No sales or corrections posted in these dates.").waitFor();
+        await page.getByText("No customer issues in these dates.").waitFor();
       }
       console.log("Dashboard layout, scope and reduced display passed at " + width + " CSS px.");
     } finally {
       await context.close();
     }
   }
+  return fixture.today as string;
 }

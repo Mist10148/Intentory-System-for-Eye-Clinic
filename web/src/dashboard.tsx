@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
-import { MonthlyTargets } from "./report-performance";
+import { TargetsTable, type TargetRow } from "./report-performance";
 import { pesos, ReportContextLine, reportFilters, ReportLink, ReportTable, type ReportContext } from "./reporting";
 import type { ViewProps } from "./workspace";
 import "./dashboard.css";
@@ -11,8 +11,11 @@ type DashboardData = ReportContext & {
   salesActivity: boolean;
   trend: { day: string; net: number }[];
   pipeline: { kind: string; count: number }[];
-  movement: Record<"issued" | "noIssues", { productId: string; branchId: string; sku: string; name: string; units: number }[]>;
+  movement: Record<"issued" | "noIssues", ItemPosition[]>;
+  reorder: (ItemPosition & { threshold: number })[];
+  monthlyTargets: { month: string; targets: TargetRow[] };
 };
+type ItemPosition = { productId: string; branchId: string; sku: string; name: string; units: number };
 
 const displayKey = "optical-dashboard-reduced";
 const maxAge = 5 * 60 * 1000;
@@ -92,7 +95,7 @@ type Link = { label: string; to?: string; count: number };
 
 function Breakdown({ rows, navigate }: { rows: Link[]; navigate: ViewProps["navigate"] }) {
   const max = Math.max(1, ...rows.map(({ count }) => count));
-  return <ul className="dashboard-breakdown">{rows.map(({ label, count, to }) => <li key={label}>
+  return <ul className="dashboard-breakdown">{rows.map(({ label, count, to }) => <li key={to ?? label}>
     <div>{to ? <ReportLink to={to} navigate={navigate}>{label}</ReportLink> : <span>{label}</span>}
       <strong>{quantity.format(count)}</strong></div>
     <span className="dashboard-track" aria-hidden="true"><span style={{ width: `${100 * count / max}%` }} /></span>
@@ -100,6 +103,7 @@ function Breakdown({ rows, navigate }: { rows: Link[]; navigate: ViewProps["navi
 }
 
 function SalesTrend({ report, reduced }: { report: DashboardData; reduced: boolean }) {
+  const [showValues, setShowValues] = useState(false);
   const { trend } = report;
   const values = trend.map(({ net }) => net);
   const min = Math.min(0, ...values);
@@ -129,9 +133,9 @@ function SalesTrend({ report, reduced }: { report: DashboardData; reduced: boole
         <div className="dashboard-axis" aria-hidden="true"><span>{report.from}</span>{report.from !== report.to && <span>{report.to}</span>}</div>
       </div>
     </figure> : <p>No sales or corrections posted in these dates.</p>}
-    <details><summary>View daily values</summary>
-      <ReportTable title="Sales by posting date" headings={["Date", "Net sales"]}
-        rows={trend.map(({ day, net }) => [day, pesos(net)])} />
+    <details onToggle={(event) => setShowValues(event.currentTarget.open)}><summary>View daily values</summary>
+      {showValues && <ReportTable title="Sales by posting date" headings={["Date", "Net sales"]}
+        rows={trend.map(({ day, net }) => [day, pesos(net)])} />}
     </details>
   </section>;
 }
@@ -144,12 +148,27 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
   const display = useDashboardDisplay();
   const period = new URLSearchParams(params);
   if (report) { period.set("from", report.from); period.set("to", report.to); }
+  const performanceScope = new URLSearchParams();
+  if (report) performanceScope.set("month", report.monthlyTargets.month);
+  if (props.branchId) performanceScope.set("branch", props.branchId);
+  else for (const id of params.getAll("compare")) performanceScope.append("compare", id);
   function records(kind: string, options: { exception?: boolean; status?: string } = {}) {
     const next = new URLSearchParams(period);
     next.set("kind", kind);
     if (options.exception) next.set("exception", "true");
     if (options.status) next.set("status", options.status);
     return "/report-records?" + next;
+  }
+  function stockRecord(row: ItemPosition) {
+    const next = new URLSearchParams(period);
+    next.set("kind", "stock");
+    next.set("positionBranch", row.branchId);
+    next.set("record", row.productId);
+    return "/report-records?" + next;
+  }
+  function itemLabel(row: ItemPosition) {
+    const branch = report?.branches.find(({ id }) => id === row.branchId)?.name;
+    return `${row.name} · ${row.sku} · ${branch}`;
   }
   const metric = (group: string, name: string) => report?.metrics[group]?.[name] ?? 0;
   const attention = [
@@ -224,6 +243,14 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
                 { label: "Low with stock", count: metric("stock", "low") - metric("stock", "out") },
                 { label: "Above reorder", count: metric("stock", "healthy") },
               ]} />
+            </section>
+            <section className="dashboard-panel"><h2>Reorder queue</h2>
+              {report.reorder.length === 0 ? <p>No positions at or below reorder.</p> :
+                <ul className="dashboard-breakdown">{report.reorder.map((row) =>
+                  <li key={row.branchId + row.productId}><div>
+                    <ReportLink to={stockRecord(row)} navigate={props.navigate}>{itemLabel(row)}</ReportLink>
+                    <span><strong>{quantity.format(row.units)}</strong> available · {quantity.format(row.threshold)} reorder point</span>
+                  </div></li>)}</ul>}
               <ReportLink to={records("stock", { exception: true })} navigate={props.navigate}>View all low positions</ReportLink>
             </section>
             <section className="dashboard-panel"><h2>Transfer status</h2>
@@ -256,7 +283,11 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
           <ReportLink to={"/analytics?" + period}
             navigate={props.navigate}>Compare branches in Analytics</ReportLink>
         </section>
-        <MonthlyTargets props={props} />
+        <section className="dashboard-panel"><h2>Monthly targets</h2>
+          <p>Current Manila month · {report.monthlyTargets.month}</p>
+          <TargetsTable targets={report.monthlyTargets.targets} />
+          <ReportLink navigate={props.navigate} to={"/performance?" + performanceScope}>View monthly performance</ReportLink>
+        </section>
       </>}
     </>}
   </div>;
@@ -265,19 +296,9 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
     const rows = report?.movement[group] ?? [];
     return <section className="dashboard-panel">
       <h3>{title}</h3><p>{description}</p>
-      {rows.length === 0 ? <p>{empty}</p> : <Breakdown navigate={props.navigate} rows={rows.map((row) => {
-        const next = new URLSearchParams(period);
-        next.delete("compare");
-        next.set("branch", row.branchId);
-        next.set("kind", "stock");
-        next.set("record", row.productId);
-        const branch = report?.branches.find(({ id }) => id === row.branchId)?.name;
-        return {
-          label: `${row.name} · ${row.sku} · ${branch}`,
-          count: row.units,
-          to: "/report-records?" + next,
-        };
-      })} />}
+      {rows.length === 0 ? <p>{empty}</p> : <Breakdown navigate={props.navigate} rows={rows.map((row) => ({
+        label: itemLabel(row), count: row.units, to: stockRecord(row),
+      }))} />}
     </section>;
   }
 
