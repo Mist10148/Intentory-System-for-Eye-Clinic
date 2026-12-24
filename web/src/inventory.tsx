@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { categoryNames, stockRoles, query, useData, type Movement, type Stock } from "./api";
+import { centavos, pesosInput } from "./counter-forms";
 import { PageButtons } from "./reporting";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 
@@ -99,6 +100,38 @@ function StockControls({ props, item, correction }: { props: ViewProps; item: St
   </div>;
 }
 
+const unpriced = (row: Stock) => row.active && row.unitPrice === null;
+
+function PriceForm({ props, item, children }: { props: ViewProps; item: Stock; children?: ReactNode }) {
+  const mutation = useSave(props);
+  return <form onSubmit={(event) => {
+    event.preventDefault();
+    void mutation.save(`/operations/${item.branchId}/prices`, "PUT", { productId: item.productId,
+      unitPrice: centavos(new FormData(event.currentTarget).get("price")) }, `Price of ${item.name} at ${item.branchName} saved.`);
+  }}>{children}
+    <input {...pesosInput} key={String(item.unitPrice)} aria-label={`Price of ${item.name} at ${item.branchName} (PHP)`} min=".01" name="price" required
+      defaultValue={item.unitPrice === null ? "" : item.unitPrice / 100} />
+    <button className="secondary" disabled={mutation.busy} aria-label={`Save price of ${item.name} at ${item.branchName}`}>Save price</button>
+    <RequestMessage error={mutation.error} />
+  </form>;
+}
+
+function PriceList({ props, rows }: { props: ViewProps; rows: Stock[] }) {
+  const [missing, setMissing] = useState(false);
+  const [page, setPage] = useState(1);
+  const active = rows.filter((row) => row.active);
+  const count = active.filter(unpriced).length;
+  const found = missing ? active.filter(unpriced) : active;
+  const current = Math.min(page, Math.max(1, Math.ceil(found.length / 50)));
+  return <>
+    <label className="check"><input type="checkbox" checked={missing} onChange={(event) => { setMissing(event.target.checked); setPage(1); }} />Only items with no price ({values.format(count)})</label>
+    {!found.length ? <p className="notice">{missing ? "Every item here has a price." : "No items match."}</p>
+      : <section className="panel price-list" aria-label="Selling prices">{found.slice((current - 1) * 50, current * 50).map((row) =>
+        <PriceForm key={row.productId + row.branchId} props={props} item={row}><div><b>{row.name}</b><small>{row.sku}{!props.branchId && " · " + row.branchName}</small></div></PriceForm>)}</section>}
+    <PageButtons page={current} pageSize={50} total={found.length} onPage={setPage} />
+  </>;
+}
+
 export function Inventory(props: InventoryProps) {
   const [search, setSearch] = useState(props.params.get("search") ?? "");
   const [category, setCategory] = useState(props.params.get("category") ?? "");
@@ -109,6 +142,8 @@ export function Inventory(props: InventoryProps) {
   const positionId = props.params.get("position") || props.branchId;
   const filters = query({ branchId: props.branchId, search, category });
   const [matrix, setMatrix] = useState(true);
+  const owner = props.session.actor.owner;
+  const [pricing, setPricing] = useState(owner && props.params.get("view") === "prices");
   const branches = props.session.branches.filter(b => props.session.actor.owner || b.roles.some(role => stockRoles.includes(role)));
   const transferBranches = branches.filter(b => b.active && (props.session.actor.owner || b.roles.includes("counter")));
   const list = useData<Stock[]>(itemId ? null : "/inventory?" + filters, props.token, props.revision);
@@ -119,13 +154,14 @@ export function Inventory(props: InventoryProps) {
   const manage = Boolean(position?.active && (props.session.actor.owner || roles.includes("counter")));
   const history = props.session.actor.owner || roles.includes("counter");
   const listed = list?.data;
+  const missing = listed?.filter(unpriced).length ?? 0;
   useEffect(() => {
     if (!listed) return;
     const products = new Set(listed.map((row) => row.productId)).size;
     const short = listed.filter((row) => row.low).length;
     props.setSubtitle(`${values.format(products)} product${products === 1 ? "" : "s"} · ${values.format(short)} branch item${short === 1 ? "" : "s"} at or below reorder level`);
   }, [listed]);
-  const browse = { branch: props.branchId, search, category, low: low ? "yes" : "" };
+  const browse = { branch: props.branchId, search, category, low: low ? "yes" : "", view: pricing ? "prices" : "" };
   const inventoryLink = "/inventory?" + query(browse);
   function selectPosition(row: Stock) {
     props.navigate("/inventory?" + query({ ...browse, item: row.productId, position: row.branchId }));
@@ -145,7 +181,7 @@ export function Inventory(props: InventoryProps) {
         </div>
         <StockTable rows={detail.data!} onSelect={selectPosition} />
         {position && history && <div className="actions">
-          <button className="secondary" onClick={() => props.navigate("/ledger?" + query({ branch: position.branchId, item: item.productId }))}>View branch ledger</button>
+          <button className="secondary" onClick={() => props.navigate("/ledger?" + query({ branch: position.branchId, item: item.productId }))}>View stock history</button>
           {manage && position.low && <button className="secondary" onClick={() => props.navigate("/purchasing?" + query({
             branch: position.branchId, view: "reorder", product: item.productId,
           }))}>Replenish low stock</button>}
@@ -157,6 +193,9 @@ export function Inventory(props: InventoryProps) {
         </div>}
       </section>
       {editing && <ProductForm props={props} item={item} close={() => { props.setDirty(false); setEditing(false); }} />}
+      {position?.active && owner && !editing && <section className="panel price-list item-price"><h2>Selling price · {position.branchName}</h2>
+        {position.unitPrice === null && <p className="muted">This item cannot be sold here until it has a price.</p>}
+        <PriceForm props={props} item={position} /></section>}
       {position && manage && !editing && <StockControls props={props} item={position} correction={correction} />}
     </>}
   </>;
@@ -167,9 +206,12 @@ export function Inventory(props: InventoryProps) {
       {[{id:"",name:"All branches"},...branches].map(b => <button key={b.id} aria-pressed={b.id === props.branchId}
         className={b.id === props.branchId ? "" : "secondary"} onClick={() => props.navigate("/inventory?"+query({...browse,branch:b.id}))}>{b.name}</button>)}
       <button className={(low ? "" : "secondary ") + "push"} aria-pressed={low} onClick={() => setLow(!low)}>Low stock only</button>
+      {owner && <button className={pricing ? "" : "secondary"} aria-pressed={pricing} onClick={() => setPricing(!pricing)}>Prices</button>}
     </div>
+    {owner && !pricing && missing > 0 && <p className="notice">{missing === 1 ? "1 item has no price at a branch, so it cannot be sold there." : `${values.format(missing)} prices are missing. Items cannot be sold at a branch without one.`}{" "}
+      <button className="link" onClick={() => setPricing(true)}>Set prices</button></p>}
     <RequestMessage error={list?.error} loading={!list} />
-    {list?.data && (matrix ? <StockMatrix rows={list.data} low={low} select={selectPosition}
+    {list?.data && (pricing ? <PriceList props={props} rows={list.data.filter((row) => !low || row.low)} /> : matrix ? <StockMatrix rows={list.data} low={low} select={selectPosition}
       transferIds={transferBranches.map(b => b.id)} transfer={row => props.navigate("/transfers?" + query({
         branch:row.branchId,destination:row.branchId,draft:"yes",product:row.productId,
       }))} /> : <StockTable rows={list.data.filter(row => !low || row.low)} onSelect={selectPosition} singleBranch={Boolean(props.branchId)} />)}
@@ -181,6 +223,7 @@ export function Inventory(props: InventoryProps) {
       {props.session.actor.owner && !editing && <button onClick={() => setEditing(true)}>Add product</button>}
     </div>
     </details>
+    <button className="link" onClick={() => props.navigate("/ledger?" + query({ branch: props.branchId }))}>See all stock movements</button>
     {editing && <ProductForm props={props} item={null} close={() => { props.setDirty(false); setEditing(false); }} />}
   </>;
 }
@@ -272,6 +315,7 @@ export function Ledger(props: InventoryProps) {
     branchId: props.branchId, productId: item, search, offset: String(offset),
   }), props.token, props.revision);
   return <>
+    <button className="link back-search" onClick={() => props.navigate("/inventory?" + query({ branch: props.branchId, item, position: item && props.branchId }))}>{item ? "Back to item" : "Back to inventory"}</button>
     <div className="toolbar">
       <label>Search movement history<input type="search" value={search} maxLength={120} onChange={(event) => { setSearch(event.target.value); setOffset(0); }} placeholder="Item, movement, reason or reference" /></label>
       {item && <button className="secondary" onClick={() => props.navigate("/ledger?" + query({ branch: props.branchId }))}>Clear item filter</button>}

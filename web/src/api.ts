@@ -77,7 +77,7 @@ export type BranchSummary = Omit<Branch, "roles"> & { address: string; onHand: n
 export type Stock = {
   branchId: string; branchName: string; active: boolean; productId: string; sku: string; barcode: string | null;
   name: string; variant: string; category: string; productReorderPoint: number; reorderPoint: number;
-  reorderOverride: number | null; onHand: number; reserved: number; available: number; low: boolean;
+  reorderOverride: number | null; onHand: number; reserved: number; available: number; low: boolean; unitPrice: number | null;
 };
 export type Movement = {
   id: string; branchId: string; branchName: string; productId: string; sku: string; name: string;
