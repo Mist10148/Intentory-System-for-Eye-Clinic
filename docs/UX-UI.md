@@ -28,7 +28,7 @@ Validate text and focus contrast in actual states. Use the operating system's re
 
 | Surface | Desktop | Narrow and touch behavior |
 | --- | --- | --- |
-| Dashboard | Sales today, open jobs, low stock and balances lead into the branch comparison. Attention rows put late jobs and transfer discrepancies first. Clickable metric cards separate the current snapshot from the selected dates. Offer 7, 14 and 30-day presets and custom dates. Show a sales trend, reorder preview and current Manila-month targets. Return from a drilldown to the original dashboard filters. See the [dashboard specification](DASHBOARD.md). | Wrap metric cards to two columns in narrow containers and stack panels on phones. Select a chart day by touch, pointer or keyboard, and keep exact values available in both display modes. |
+| Dashboard | Sales today, open job orders, low-stock items and expired prescriptions lead into the branch comparison and needs attention. Daily sales, orders in progress and the current Manila-month targets follow. Return from a drilldown to the original dashboard filters. See the [dashboard specification](DASHBOARD.md). | Wrap the cards to two columns and stack panels on phones. Select a chart day by touch, pointer or keyboard, and keep exact values available. |
 | Inventory | Search above category-filtered branch matrix. Cells show stock and status, selectable low cells open a replenishment workflow. Detailed balances and item routes show per-branch totals and movements. | Use a labeled table scroll region for cross-branch comparison and stacked cards for single-branch detailed balances. Keep item and SKU visible. |
 | Catalog / adjustments | Detail and edit dialogs for items and variants, branch/category thresholds, and manual receipt/issue/count. Show available quantity, movement reason and before/after counts. | Use one-column form and a footer that stays visible while scrolling. |
 | Supplier / purchase | Branch-scoped supplier cards and editor, orders with status filters, multi-line editor, order detail and delivery history. The payables view links bills to their orders and shows due date, paid and outstanding amounts. | Stack labeled cards and fields. Add and remove lines without losing other entered values. Show ordered, received and remaining units above receipt quantity entry. |
@@ -101,9 +101,8 @@ Walk-in cash remains available offline on prepared devices. A card or e-wallet c
 
 ### Dashboard
 
-- First view: sales today, open job orders, low-stock items and expired prescriptions, then branches today, needs attention, the sales line and orders in progress.
+- First view: sales today, open job orders, low-stock items and expired prescriptions, then branches today, needs attention, the sales line, orders in progress and monthly targets.
 - Each notice opens the place to act on it. A low item opens a transfer with the item and destination filled in, a late job opens that job, and the recall notice opens the expired-prescription list.
-- Date choices, stock health, the reorder queue, item movement and targets sit under **Dates and more figures**. The page remembers whether it is open for that browser session.
 - An owner with a counter assignment also gets **New sale** and **Sales**. The demo owner has one at every branch.
 
 ### New sale

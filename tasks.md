@@ -28,7 +28,7 @@ This is the record of the first redesign, kept for its screen comparisons. Work 
 
 | Demo | React surfaces | Acceptance |
 | --- | --- | --- |
-| dash, analytics | dashboard, report-analytics, reporting, report-performance | Compare KPI cards, attention rows, trends and branch breakdowns. Check presets, drilldowns, stale data, targets and scoped PDF and spreadsheet exports. |
+| dash, analytics | dashboard, report-analytics, reporting, report-performance | Compare KPI cards, attention rows, trends and branch breakdowns. Check drilldowns, stale data, targets and scoped PDF and spreadsheet exports. |
 | pos, shift | operations, checkout-payment, counter-records | Check product list, cart, payment and shift totals. Exercise cash, deposit, account billing, discounts, corrections and variance review. |
 | inv, stock | inventory, purchasing, transfers, branches | Check branch quantities, low badges, filters and movement detail. Receive purchase, dispatch and receive transfer once. |
 | pat, exam | clinical, clinical-patients, clinical-exams, clinical-appointments | Check patient selection, exam history, right and left eye fields, recalls, restricted handoffs, booking and guardian visibility. |

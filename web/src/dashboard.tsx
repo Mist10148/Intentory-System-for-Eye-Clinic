@@ -1,69 +1,24 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, query } from "./api";
 import { TargetsTable, type TargetRow } from "./report-performance";
-import { change, gridFor, pesos, quantity, ReportContextLine, reportFilters, ReportLink, ReportTable, thousands, useNarrow, wholePesos, type ReportContext } from "./reporting";
+import { change, gridFor, pesos, quantity, reportFilters, ReportLink, ReportTable, thousands, useNarrow, wholePesos, type ReportContext } from "./reporting";
 import { shortDate } from "./clinical-patients";
 import type { ViewProps } from "./workspace";
 
 type DashboardData = ReportContext & {
   metrics: Record<string, Record<string, number>>;
-  priorSales: number;
   today: string;
   branchesToday: { id: string; name: string; today: number; yesterday: number; low: number; open: number }[];
   salesActivity: boolean;
   trend: { day: string; net: number }[];
   pipeline: { kind: string; count: number }[];
-  movement: Record<"issued" | "noIssues", ItemPosition[]>;
-  reorder: (ItemPosition & { threshold: number })[];
+  reorder: { productId: string; branchId: string; name: string; units: number }[];
   expired: { branchId: string; count: number }[];
   lateJobs: { id: string; branchId: string; reference: string; promisedOn: string; labAge: number | null; patient: string }[];
   monthlyTargets: { month: string; targets: TargetRow[] };
 };
-type ItemPosition = { productId: string; branchId: string; sku: string; name: string; units: number };
 
-const displayKey = "optical-dashboard-reduced";
-const moreKey = "optical-dashboard-more";
 const maxAge = 5 * 60 * 1000;
-const datePresets = [
-  ["7d", "Last 7 days"], ["14d", "Last 14 days"], ["30d", "Last 30 days"],
-] as const;
-const stages = [
-  ["reserved", "Reserved"], ["at_lab", "At lab"], ["ready", "Ready for pickup"],
-  ["collected", "Collected"], ["cancelled", "Cancelled"],
-];
-
-function useDashboardDisplay() {
-  const [preferred, setPreferred] = useState(() => {
-    try { return localStorage.getItem(displayKey) === "true"; } catch { return false; }
-  });
-  const [automatic, setAutomatic] = useState(false);
-  useEffect(() => {
-    const media = ["(prefers-reduced-motion: reduce)", "(prefers-reduced-data: reduce)", "(forced-colors: active)"]
-      .map((query) => window.matchMedia(query));
-    const hints = navigator as Navigator & {
-      deviceMemory?: number;
-      connection?: EventTarget & { saveData?: boolean };
-    };
-    function update() {
-      setAutomatic(media.some((query) => query.matches) || hints.connection?.saveData === true ||
-        (hints.deviceMemory ?? Infinity) <= 4);
-    }
-    update();
-    for (const query of media) query.addEventListener("change", update);
-    hints.connection?.addEventListener("change", update);
-    return () => {
-      for (const query of media) query.removeEventListener("change", update);
-      hints.connection?.removeEventListener("change", update);
-    };
-  }, []);
-  return {
-    preferred, automatic, reduced: preferred || automatic,
-    select(reduced: boolean) {
-      setPreferred(reduced);
-      try { localStorage.setItem(displayKey, String(reduced)); } catch { /* Keep the current view choice. */ }
-    },
-  };
-}
 
 function useDashboardReport(path: string, token: string, revision: number) {
   const scope = JSON.stringify([token, path]);
@@ -97,18 +52,7 @@ function useDashboardReport(path: string, token: string, revision: number) {
   return { data, loading, error, minutes: data ? Math.max(0, Math.floor((now - Date.parse(data.asOf)) / 60_000)) : 0, stale: data && (loading || current?.error || now - Date.parse(data.asOf) >= maxAge) };
 }
 
-type Link = { label: string; to?: string; count: number };
-
-function Breakdown({ rows, navigate }: { rows: Link[]; navigate: ViewProps["navigate"] }) {
-  const max = Math.max(1, ...rows.map(({ count }) => count));
-  return <ul className="dashboard-breakdown">{rows.map(({ label, count, to }) => <li key={to ?? label}>
-    <div>{to ? <ReportLink to={to} navigate={navigate}>{label}</ReportLink> : <span>{label}</span>}
-      <strong>{quantity.format(count)}</strong></div>
-    <span className="dashboard-track" aria-hidden="true"><span style={{ width: `${100 * count / max}%` }} /></span>
-  </li>)}</ul>;
-}
-
-function SalesTrend({ report, reduced, title }: { report: DashboardData; reduced: boolean; title: string }) {
+function SalesTrend({ report, title }: { report: DashboardData; title: string }) {
   const [showValues, setShowValues] = useState(false);
   const [selectedDay, setSelectedDay] = useState<number>();
   const narrow = useNarrow();
@@ -139,7 +83,7 @@ function SalesTrend({ report, reduced, title }: { report: DashboardData; reduced
         } : undefined}>
         {grid.map((value) => <g key={value}><line x1={left} x2={width} y1={y(value)} y2={y(value)} className="trend-grid" />
           <text x="0" y={y(value) + 4} className="trend-scale">{thousands(value)}</text></g>)}
-        {!reduced && points.length > 1 && <path className="dashboard-trend-detail trend-area" d={`M${points.join(" L")} L${right} ${base} L${left} ${base}Z`} />}
+        {points.length > 1 && <path className="trend-area" d={`M${points.join(" L")} L${right} ${base} L${left} ${base}Z`} />}
         {points.length > 1 && <path className="trend-line" d={"M" + points.join(" L")} />}
         {selected && <><circle className="trend-point" cx={x(index)} cy={y(selected.net)} r="6" />
           <text className="trend-label" textAnchor={anchor} x={x(index)} y={y(selected.net) + (above ? -14 : 26)}>{label}</text></>}
@@ -169,14 +113,6 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
   const filters = reportFilters(props.branchId, params, "14d");
   const { data: report, loading, error, stale, minutes } = useDashboardReport(
     "/reports/dashboard?" + filters, props.token, props.revision + revision);
-  const display = useDashboardDisplay();
-  const [more, setMore] = useState(() => {
-    try { return sessionStorage.getItem(moreKey) === "true"; } catch { return false; }
-  });
-  function toggleMore(open: boolean) {
-    setMore(open);
-    try { sessionStorage.setItem(moreKey, String(open)); } catch { /* Keep the current view choice. */ }
-  }
   const scopeName = !report ? "" : report.branches.length === 1 ? report.branches[0]!.name
     : props.branchId || params.has("compare") ? `${report.branches.length} branches` : "All branches";
   useEffect(() => {
@@ -185,6 +121,7 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
       .format(new Date(report.today + "T00:00:00Z")).replace(",", "");
     props.setSubtitle(`${scopeName} · ${day} · updated ${minutes < 1 ? "just now" : minutes === 1 ? "1 minute ago" : minutes + " minutes ago"}`);
   }, [report, minutes, scopeName]);
+  const refresh = () => setRevision((value) => value + 1);
   const custom = Boolean(params.get("from") || params.get("to"));
   const period = new URLSearchParams(params);
   if (report) { period.set("from", report.from); period.set("to", report.to); }
@@ -194,6 +131,7 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
     todayScope.set("from",report.today);
     todayScope.set("to",report.today);
     todayScope.delete("period");
+    if (!custom) todayScope.set("dashboardPreset", "true");
   }
   const recordScope = new URLSearchParams(period);
   if (!custom) recordScope.set("dashboardPreset", "true");
@@ -208,17 +146,6 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
     if (options.status) next.set("status", options.status);
     return "/report-records?" + next;
   }
-  function stockRecord(row: ItemPosition) {
-    const next = new URLSearchParams(recordScope);
-    next.set("kind", "stock");
-    next.set("positionBranch", row.branchId);
-    next.set("record", row.productId);
-    return "/report-records?" + next;
-  }
-  function itemLabel(row: ItemPosition) {
-    const branch = report?.branches.find(({ id }) => id === row.branchId)?.name;
-    return `${row.name} · ${row.sku} · ${branch}`;
-  }
   const metric = (group: string, name: string) => report?.metrics[group]?.[name] ?? 0;
   const branchName = (id: string) => report?.branches.find((branch) => branch.id === id)?.name ?? "";
   const expired = report?.expired.reduce((sum, row) => sum + row.count, 0) ?? 0;
@@ -227,7 +154,7 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
   const yesterday = report?.branchesToday.reduce((sum, row) => sum + row.yesterday, 0) ?? 0;
   type Notice = { key: string; tag: string; tone: string; text: string; where: string; to: string };
   const attention: Notice[] = !report ? [] : [
-    ...report.reorder.slice(0, 3).map((row): Notice => ({ key: row.branchId + row.productId, tag: row.units <= 0 ? "Out of stock" : "Low stock",
+    ...report.reorder.map((row): Notice => ({ key: row.branchId + row.productId, tag: row.units <= 0 ? "Out of stock" : "Low stock",
       tone: "low", text: `${row.name}: ${row.units <= 0 ? "none" : row.units + " left"}`, where: branchName(row.branchId),
       to: "/transfers?" + query({ branch: row.branchId, destination: row.branchId, draft: "yes", product: row.productId }) })),
     ...report.lateJobs.map((job): Notice => ({ key: job.id, tag: "Late", tone: "down",
@@ -249,32 +176,14 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
   const pipeline = [["reserved", "Ordered"], ["at_lab", "At lab"], ["ready", "Ready"]].map(([kind, label]) => ({
     kind: kind!, label: label!, count: report?.pipeline.find((row) => row.kind === kind)?.count ?? 0 }));
   const trendTitle = !report ? "" : custom ? "Sales, " + (report.from === report.to ? shortDate(report.from) : `${shortDate(report.from)} to ${shortDate(report.to)}`)
-    : "Sales, " + (datePresets.find(([preset]) => preset === filters.get("period"))?.[1] ?? "last 12 months").toLowerCase();
-  const currentMetrics = [
-    { kind: "stock", label: "Stock available", value: quantity.format(metric("stock", "available")),
-      note: `${quantity.format(metric("stock", "units"))} on hand · ${quantity.format(metric("stock", "reserved"))} reserved` },
-    { kind: "jobs", label: "Open optical jobs", value: quantity.format(metric("jobs", "open")), status: "open",
-      note: `${metric("jobs", "ready")} ready · ${metric("jobs", "late")} late` },
-    { kind: "transfers", label: "Pending transfers", value: quantity.format(metric("transfers", "pending")),
-      note: `${quantity.format(metric("transfers", "units"))} units in transit` },
-    { kind: "purchasing", label: "Open purchase orders", value: quantity.format(metric("purchasing", "open")),
-      note: `${quantity.format(metric("purchasing", "units"))} units still due` },
-    { kind: "balances", label: "Outstanding balances", value: pesos(metric("balances", "due")),
-      note: `${pesos(metric("balances", "overdue"))} overdue · ${pesos(Math.abs(metric("balances", "credit")))} credit` },
-  ];
-  const periodMetrics = [
-    { kind: "sales", label: "Net sales", value: pesos(metric("sales", "net")),
-      note: `${metric("sales", "count")} sales · ${pesos(metric("sales", "net") - (report?.priorSales ?? 0))} change vs prior period` },
-    { kind: "collections", label: "Net collections", value: pesos(metric("collections", "net")), note: "Payments less posted refunds" },
-    { kind: "shifts", label: "Closed shifts", value: quantity.format(metric("shifts", "closed")),
-      note: `${metric("shifts", "exceptions")} variances to review` },
-  ];
-  return <div className="dashboard" data-display={display.reduced ? "reduced" : "standard"}>
+    : "Sales, last 14 days";
+  return <div className="dashboard">
     {loading && <p className="dashboard-state" role="status">{report ? "Refreshing dashboard…" : "Loading dashboard…"}</p>}
     {error && <p className="notice error dashboard-state" role="alert">{error} <button type="button" className="link"
-      onClick={() => setRevision((value) => value + 1)}>Try again</button></p>}
+      onClick={refresh}>Try again</button></p>}
     {report && <>
-      {stale && <p className="dashboard-state" role="status">Stale snapshot. Showing values from the last successful read.</p>}
+      {stale && <p className="dashboard-state" role="status">Stale snapshot. Showing values from the last successful read.{" "}
+        <button type="button" className="link" disabled={loading} onClick={refresh}>Refresh</button></p>}
       {report.branches.length === 0 ? <p>No branches are configured for this report.</p> : <>
         <div className="kpis">
           <ReportLink to={"/report-records?" + todayScope} navigate={props.navigate}>
@@ -303,132 +212,17 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
           </section>
         </div>
         <div className="overview-row">
-          <SalesTrend report={report} reduced={display.reduced} title={trendTitle} />
+          <SalesTrend report={report} title={trendTitle} />
           <section className="panel progress"><h2>Orders in progress</h2>
             <div className="pipeline">{pipeline.map(({ kind, label, count }) =>
               <ReportLink key={kind} navigate={props.navigate} to={records("jobs",{status:kind})}><strong>{count}</strong>{label}</ReportLink>)}</div>
           </section>
         </div>
-      </>}
-    </>}
-    <details className="dashboard-more" open={more} onToggle={(event) => toggleMore(event.currentTarget.open)}>
-      <summary>Dates and more figures</summary>
-    <div className="dashboard-toolbar">
-      <div className="dashboard-presets" role="group" aria-label="Date presets">
-        {datePresets.map(([preset, label]) => {
-          const active = !custom && filters.get("period") === preset;
-          return <button key={preset} type="button" className={active ? "" : "secondary"}
-            aria-pressed={active} onClick={() => {
-              if (active) return;
-              const next = new URLSearchParams(params);
-              next.delete("from");
-              next.delete("to");
-              next.set("period", preset);
-              props.navigate("/dashboard?" + next);
-            }}>{label}</button>;
-        })}
-      </div>
-      <form className="report-filters" onSubmit={(event) => {
-        event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        const next = new URLSearchParams(params);
-        for (const key of ["from", "to"]) {
-          const value = String(form.get(key) ?? "");
-          if (value) next.set(key, value); else next.delete(key);
-        }
-        props.navigate("/dashboard" + (next.size ? "?" + next : ""));
-      }}>
-        <label>From<input type="date" name="from" defaultValue={params.get("from") ?? ""} /></label>
-        <label>Through<input type="date" name="to" defaultValue={params.get("to") ?? ""} /></label>
-        <button>Apply dates</button>
-        <button type="button" className="secondary" aria-label="Refresh dashboard"
-          onClick={() => setRevision((value) => value + 1)}>Refresh</button>
-      </form>
-      <label>Display<select aria-label="Display" value={display.preferred ? "reduced" : "auto"}
-        onChange={(event) => display.select(event.target.value === "reduced")}>
-        <option value="auto">{display.automatic ? "Automatic (reduced)" : "Automatic"}</option>
-        <option value="reduced">Reduced</option>
-      </select></label>
-    </div>
-      {report && report.branches.length > 0 && <>
-        <ReportContextLine report={report} />
-        <section aria-labelledby="dashboard-operations">
-          <h2 id="dashboard-operations">Current snapshot</h2>
-          <ul className="dashboard-metrics">{currentMetrics.map(metricLink)}</ul>
-          <div className="dashboard-panels">
-            <section className="dashboard-panel"><h2>Stock health</h2>
-              <p>Branch and SKU positions against their reorder points.</p>
-              <Breakdown navigate={props.navigate} rows={[
-                { label: "Out of stock", count: metric("stock", "out") },
-                { label: "Low with stock", count: metric("stock", "low") - metric("stock", "out") },
-                { label: "Above reorder", count: metric("stock", "healthy") },
-              ]} />
-            </section>
-            <section className="dashboard-panel"><h2>Reorder queue</h2>
-              {report.reorder.length === 0 ? <p>No positions at or below reorder.</p> :
-                <ul className="dashboard-breakdown">{report.reorder.map((row) =>
-                  <li key={row.branchId + row.productId}><div>
-                    <ReportLink to={stockRecord(row)} navigate={props.navigate}>{itemLabel(row)}</ReportLink>
-                    <span><strong>{quantity.format(row.units)}</strong> available · {quantity.format(row.threshold)} reorder point</span>
-                  </div></li>)}</ul>}
-              <ReportLink to={records("stock", { exception: true })} navigate={props.navigate}>View all low positions</ReportLink>
-            </section>
-            <section className="dashboard-panel"><h2>Transfer status</h2>
-              <Breakdown navigate={props.navigate} rows={[
-                { label: "Draft", count: metric("transfers", "drafts"), to: records("transfers", { status: "draft" }) },
-                { label: "In transit", count: metric("transfers", "dispatched"), to: records("transfers", { status: "in_transit" }) },
-              ]} />
-            </section>
-            <section className="dashboard-panel"><h2>Job progression</h2>
-              <Breakdown navigate={props.navigate} rows={stages.map(([kind, label]) => ({
-                label, count: report.pipeline.find((row) => row.kind === kind)?.count ?? 0,
-                to: records("jobs", { status: kind }),
-              }))} />
-            </section>
-          </div>
-        </section>
-        <section aria-labelledby="dashboard-movement">
-          <h2 id="dashboard-movement">Item movement</h2>
-          <div className="dashboard-panels">
-            {movementPanel("issued", "Most issued", "Posted units from retail sales and collected jobs.", "No customer issues in these dates.")}
-            {movementPanel("noIssues", "Stock with zero issues",
-              "Available now, with no customer issues during these dates. Recent receipts can appear here.",
-              "No available positions with zero issues in these dates.")}
-          </div>
-        </section>
-        <section aria-labelledby="dashboard-finances">
-          <h2 id="dashboard-finances">Selected dates</h2>
-          <ul className="dashboard-metrics">{periodMetrics.map(metricLink)}</ul>
-
-          <ReportLink to={"/analytics?" + period}
-            navigate={props.navigate}>Compare branches in Analytics</ReportLink>
-        </section>
-        <section className="dashboard-panel"><h2>Monthly targets</h2>
-          <p>Current Manila month · {report.monthlyTargets.month}</p>
+        <section className="panel dashboard-targets"><h2>Monthly targets</h2>
           <TargetsTable targets={report.monthlyTargets.targets} />
           <ReportLink navigate={props.navigate} to={"/performance?" + performanceScope}>View monthly performance</ReportLink>
         </section>
       </>}
-    </details>
+    </>}
   </div>;
-
-  function movementPanel(group: keyof DashboardData["movement"], title: string, description: string, empty: string) {
-    const rows = report?.movement[group] ?? [];
-    return <section className="dashboard-panel">
-      <h3>{title}</h3><p>{description}</p>
-      {rows.length === 0 ? <p>{empty}</p> : <Breakdown navigate={props.navigate} rows={rows.map((row) => ({
-        label: itemLabel(row), count: row.units, to: stockRecord(row),
-      }))} />}
-    </section>;
-  }
-
-  function metricLink({ kind, label, value, status, note }: typeof currentMetrics[number]) {
-    return <li key={kind} className="dashboard-metric">
-      <ReportLink to={records(kind, { status })} navigate={props.navigate}>
-        <span className="dashboard-metric-label">{label}</span>
-        <strong>{value}</strong>
-        <span className="dashboard-metric-note">{note}</span>
-      </ReportLink>
-    </li>;
-  }
 }

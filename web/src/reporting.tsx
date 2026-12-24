@@ -18,7 +18,7 @@ export const manilaTime = (value: string) => new Intl.DateTimeFormat("en-PH", {
 }).format(new Date(value));
 export const kindLabels: Record<string, string> = {
   sales: "Sales", collections: "Collections", balances: "Balances", jobs: "Jobs",
-  stock: "Stock", purchasing: "Purchasing", transfers: "Transfers", shifts: "Closed shifts",
+  stock: "Stock", transfers: "Transfers", shifts: "Closed shifts",
   original: "Original sale", sale: "Sale correction", job: "Job correction", reserved: "Reserved",
   at_lab: "At lab", ready: "Ready", collected: "Collected", cancelled: "Cancelled",
   in_transit: "In transit", draft: "Draft", cash: "Cash", card: "Card", ewallet: "E-wallet",
@@ -124,8 +124,7 @@ export function Trend({ title, values, summary }: { title: string; values: numbe
 
 export function ReportRecords({ params, ...props }: ViewProps & { params: URLSearchParams }) {
   const kind = params.get("kind") ?? "sales";
-  const positionBranch = kind === "stock" && params.has("record") ? params.get("positionBranch") : null;
-  const filters = reportFilters(positionBranch || props.branchId, params, "14d");
+  const filters = reportFilters(props.branchId, params, "14d");
   for (const key of ["page", "exception", "record", "status"]) {
     const value = params.get(key);
     if (value) filters.set(key, value);
@@ -137,7 +136,7 @@ export function ReportRecords({ params, ...props }: ViewProps & { params: URLSea
     back.delete("from");
     back.delete("to");
   }
-  for (const key of ["kind", "page", "exception", "record", "status", "positionBranch", "dashboardPreset"]) back.delete(key);
+  for (const key of ["kind", "page", "exception", "record", "status", "dashboardPreset"]) back.delete(key);
   function page(number: number) {
     const next = new URLSearchParams(params);
     next.set("page", String(number));
@@ -162,9 +161,8 @@ export function ReportRecords({ params, ...props }: ViewProps & { params: URLSea
           const procurement = props.session.actor.owner || roles.includes("counter");
           const destination = ["sales", "collections", "balances"].includes(kind) ? "/sales"
             : kind === "jobs" ? "/jobs" : kind === "shifts" ? "/shifts" : stock && kind === "stock" ? "/inventory"
-            : procurement && kind === "purchasing" ? "/purchasing"
             : procurement && kind === "transfers" ? "/transfers" : "";
-          if (destination) scope.set(({ "/sales": "sale", "/jobs": "job", "/shifts": "shift", "/inventory": "item", "/purchasing": "order", "/transfers": "transfer" })[destination]!, row.recordId);
+          if (destination) scope.set(({ "/sales": "sale", "/jobs": "job", "/shifts": "shift", "/inventory": "item", "/transfers": "transfer" })[destination]!, row.recordId);
           return [destination ? <ReportLink to={destination + "?" + scope} navigate={props.navigate}>{reference}</ReportLink> : reference,
             report.branches.find((branch) => branch.id === row.branchId)?.name, String(row.name ?? kindLabels[String(row.kind)] ?? ""),
             row.day, value];

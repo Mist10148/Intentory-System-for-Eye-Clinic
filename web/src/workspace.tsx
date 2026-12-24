@@ -262,7 +262,7 @@ export function Workspace({ token, seedSession, signOut }: {
           <select aria-label="Active branch" value={selected?.id || ""} onChange={(event) => {
           const reporting = ["/dashboard", "/analytics", "/report-records", "/performance", "/owner-alerts"].includes(section);
           const filters = new URLSearchParams(reporting ? route.search : "");
-          for (const key of ["branch", "compare", "page", "record", "positionBranch"]) filters.delete(key);
+          for (const key of ["branch", "compare", "page", "record"]) filters.delete(key);
           if (event.target.value) filters.set("branch", event.target.value);
           const next = filters.toString();
           navigate(section + (next ? "?" + next : ""));
