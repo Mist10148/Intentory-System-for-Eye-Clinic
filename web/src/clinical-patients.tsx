@@ -11,6 +11,7 @@ export type PatientPage = { rows: PatientSummary[]; total: number; registered: n
 export type Patient = PatientSummary & { profile: Record<string, string | number | boolean>; clinical: boolean; signs: boolean; since: number;
   prescriptionStatus: "none" | "valid" | "recheck" | "expired";
   prescription: { id: string; snapshot: ExamValues; validUntil: string; followUpDue: string; issuedOn: string } | null;
+  handoffId: string | null;
   visits: { id: string; date: string; type: string | null; status: string }[];
   order: { id: string; reference: string; status: string; promisedOn: string; items: string[] } | null };
 export type PatientProps = { props: ViewProps; patient: Patient; base: string };

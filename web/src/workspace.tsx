@@ -10,7 +10,8 @@ import { Purchasing } from "./purchasing";
 import { Transfers } from "./transfers";
 import { ClinicalAdmin, Handoffs, Patients } from "./clinical";
 import { Appointments } from "./clinical-appointments";
-import { Checkout, PriceSettings, StockCounts, SyncQueue } from "./operations";
+import { Checkout } from "./checkout";
+import { PriceSettings, StockCounts, SyncQueue } from "./operations";
 import { useOfflineSync } from "./offline-sync";
 import { OpticalJobs } from "./optical-jobs";
 import { CounterSales, CounterSettingsView, CounterShifts } from "./counter-records";
@@ -211,7 +212,7 @@ export function Workspace({ token, seedSession, signOut }: {
     [canReviewSales,"/shifts","Close shift"], [owner,"/counter-settings","Counter setup"],
     [canReadStock,"/stock-counts","Stock counts"], [owner,"/prices","Checkout prices"], [true,"/sync","Sync queue"],
   ] as const;
-  const order = ["/dashboard","/analytics","/inventory","/transfers","/patients","/eye-exams","/jobs","/checkout","/shifts"];
+  const order = [...(!owner && canCheckout ? ["/checkout"] : []), "/dashboard","/analytics","/inventory","/transfers","/patients","/eye-exams","/jobs","/checkout","/shifts"];
   const primary = order.flatMap((key) => secondary.filter(([visible,path]) => visible && path === key));
   const extra = secondary.filter(([visible,path]) => visible && !order.includes(path));
   const priority = owner ? ["/dashboard", canCheckout ? "/checkout" : "/shifts", "/jobs"] : [canCheckout ? "/checkout" : canHandOff ? "/patients" : "/dashboard",

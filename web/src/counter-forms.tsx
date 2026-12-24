@@ -38,11 +38,12 @@ export function PatientPicker({ props, label, selected, onSelect }: {
     <button className="link" type="button" onClick={() => { setResults(undefined); onSelect(null); }}>Change {label.toLowerCase()}</button>
   </div>;
   return <div className="counter-selection">
-    <form className="toolbar counter-search" onSubmit={(event) => { event.preventDefault(); void find(); }}>
+    <div className="toolbar counter-search">
       <label>{label}<input type="search" placeholder="Name, phone, ID or birth date" value={search}
-        onChange={(event) => { setSearch(event.target.value); setResults(undefined); }} required /></label>
-      <button className="secondary" disabled={busy}>Find</button>
-    </form>
+        onChange={(event) => { setSearch(event.target.value); setResults(undefined); }}
+        onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void find(); } }} /></label>
+      <button type="button" className="secondary" disabled={busy} onClick={() => void find()}>Find</button>
+    </div>
     <RequestMessage error={error} loading={busy} />
     {results?.length === 0 && <p role="status">No matching patients at this branch.</p>}
     {results && results.length > 0 && <ul className="patient-options">

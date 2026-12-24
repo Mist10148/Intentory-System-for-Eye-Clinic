@@ -112,6 +112,32 @@ export async function verifyRolloutBrowser(browser: Browser, origin: string, db:
       await page.waitForFunction(() => document.querySelectorAll(".patient-choice").length === 1);
       await page.getByRole("button", { name: "Start a sale" }).click();
       await page.waitForURL(/checkout.*patient=/);
+      // A full sale: the customer follows from the record, the total comes from the server, and the result stays on screen.
+      const openShift = page.getByRole("button", { name: "Open cash shift", exact: true });
+      const code = page.getByLabel("Scan or type an item code");
+      await openShift.or(code).first().waitFor();
+      if (await openShift.isVisible()) await openShift.click();
+      await page.locator(".sale-person").getByText("Browser Check" + width).waitFor();
+      await code.fill("NO-SUCH-CODE");
+      await code.press("Enter");
+      await page.getByRole("alert").filter({ hasText: "No item has this code" }).waitFor();
+      await code.fill("");
+      await page.locator(".sale-products li button:enabled").first().click();
+      await page.locator(".sale-complete:enabled").waitFor();
+      await reflows(page);
+      if (width === 320) {
+        await page.getByRole("button", { name: "Review order" }).click();
+        assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Order summary");
+      }
+      await page.getByRole("button", { name: "Card", exact: true }).click();
+      await page.getByLabel("Payment reference").fill("BROWSER-CARD-" + width);
+      await page.locator(".sale-complete:enabled").click();
+      await page.locator(".cart-pane .sale-banner").filter({ hasText: "in full by card" }).waitFor();
+      await reflows(page);
+      assert.equal((await db.query(`SELECT count(*)::int AS sales FROM ops.counter_sales s JOIN ops.patients p ON p.id=s.patient_id
+        JOIN ops.counter_payment_events e ON e.sale_id=s.id AND e.tender='card' AND e.amount=s.total WHERE p.last_name=$1`, ["Check" + width])).rows[0].sales, 1);
+      await page.getByRole("button", { name: "Start a new sale" }).click();
+      await page.locator(".sale-person").getByText("Walk-in customer").waitFor();
       console.log("Connected booking, patient form, exam draft and purchase receipt passed at " + width + " CSS px.");
     } finally { await context.close(); }
   }
