@@ -15,7 +15,7 @@ const icons = {
 const routes: Record<string, keyof typeof icons> = {
   "/dashboard":"dash", "/inventory":"inv", "/transfers":"stock", "/patients":"pat",
   "/eye-exams":"exam", "/handoffs":"exam", "/analytics":"analytics", "/jobs":"orders", "/checkout":"pos",
-  "/shifts":"shift", "/owner-alerts":"bell", "/appointments":"shift", "/branches":"inv",
+  "/shifts":"shift", "/owner-alerts":"bell", "/activity":"orders", "/appointments":"shift", "/branches":"inv",
   "/staff-records":"pat", "/access":"pat", "/sync":"stock", "/performance":"analytics",
   "/clinical-admin":"exam", "/sales":"pos", more:"more",
 };

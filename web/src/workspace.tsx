@@ -1,3 +1,4 @@
+import { ActivityLog } from "./activity";
 import { AccessManagement } from "./accounts";
 import { Brand, Icon } from "./brand";
 import { useEffect, useRef, useState } from "react";
@@ -175,7 +176,7 @@ export function Workspace({ token, seedSession, signOut }: {
   const headings: Record<string, string> = {
     "/dashboard": "Dashboard", "/report-records": "Report records",
     "/staff-records": "Staff records", "/access":"Access management",
-    "/analytics": "Analytics", "/performance": "Targets and commissions", "/owner-alerts": "Owner alerts",
+    "/analytics": "Analytics", "/performance": "Targets and commissions", "/owner-alerts": "Owner alerts", "/activity": "Activity log",
     "/branches": "Branches", "/inventory": "Inventory", "/ledger": "Stock ledger",
     "/purchasing": "Purchasing", "/transfers": "Stock transfers",
     "/patients": "Patient records", "/handoffs": "Prescription handoffs", "/appointments": "Appointments", "/clinical-admin": "Clinical settings",
@@ -187,7 +188,7 @@ export function Workspace({ token, seedSession, signOut }: {
   const secondary = [
     [owner,"/dashboard","Dashboard"],
     [owner,"/staff-records","Staff records"], [manageAccess,"/access","Access management"],
-    [owner,"/analytics","Analytics"], [owner,"/performance","Targets and commissions"], [owner,"/owner-alerts","Owner alerts"],
+    [owner,"/analytics","Analytics"], [owner,"/performance","Targets and commissions"], [owner,"/owner-alerts","Owner alerts"], [owner,"/activity","Activity log"],
     [true,"/branches","Branches"], [canReadStock,"/inventory","Inventory"], [canReadStock,"/purchasing","Purchasing"],
     [canReadStock,"/transfers","Transfers"], [canReadStock,"/ledger","Stock ledger"], [canFindPatients,"/patients","Patients"],
     [hasRole(["optometrist"]),"/eye-exams","Eye exams"], [canFindPatients,"/handoffs","Prescription handoffs"], [canSchedule,"/appointments","Appointments"],
@@ -260,6 +261,7 @@ export function Workspace({ token, seedSession, signOut }: {
           : section === "/staff-records" && owner ? <StaffRecords key={route.href} {...props} params={route.searchParams} />
           : section === "/analytics" && owner ? <ReportAnalytics key={route.href} {...props} params={route.searchParams} />
           : section === "/performance" && owner ? <ReportPerformance key={route.href} {...props} params={route.searchParams} />
+          : section === "/activity" && owner ? <ActivityLog {...props} params={route.searchParams} />
           : section === "/owner-alerts" && owner ? <OwnerAlerts key={route.href} {...props} params={route.searchParams} />
           : section === "/branches" ? <Branches key={effectiveBranch} {...props} />
           : section === "/inventory" && canReadStock ? <Inventory key={route.href} {...props} params={route.searchParams} />

@@ -221,3 +221,5 @@ button.counter-metric:hover, .counter-row:hover { border-color: #1d3f9e; }
 .report-form-grid input, .report-form-grid select, .report-form-grid textarea { width: 100%; min-width: 0; }
 .report-form-grid .check input { width: auto; }
 .staff-flags { margin: 0; padding-inline-start: 1rem; color: #9a2c37; }
+
+.plain-list {list-style:none;margin:0;padding:0}
