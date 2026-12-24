@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useData } from "./api";
-import { manilaTime, pesos, ReportLink, ReportTable } from "./reporting";
+import { manilaTime, pesos, Pager, ReportLink, ReportTable } from "./reporting";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 
 const base = "/reports/performance";
@@ -69,7 +69,7 @@ export function ReportPerformance({ params, ...props }: ViewProps & { params: UR
         </form>
       </section>}
       {reconciliation && <section className="panel">
-        <h2>{report.synthetic ? "Synthetic commission reconciliation" : "Commission reconciliation"}</h2>
+        <h2>Commission reconciliation</h2>
         <p>{pesos(reconciliation.total)} for {report.month} · {reconciliation.unruledEvents} events without an effective rule</p>
         <p>Rules apply from the original sale date. Related payments and refunds shown per sale are reconciliation evidence.</p>
         <ReportTable title="Commission rule versions" headings={["Branch", "Rule", "Rate", "Effective Manila date"]}
@@ -95,10 +95,7 @@ export function ReportPerformance({ params, ...props }: ViewProps & { params: UR
             row.rule ? `${row.rule} (${row.effectiveOn})` : "Unruled",
             row.commission === null ? "—" : pesos(row.commission), pesos(row.linkedPayments), pesos(row.linkedRefunds),
           ])} />
-        <div className="report-filters">
-          {report.page > 1 && <ReportLink to={local("page", String(report.page-1))} navigate={props.navigate}>Previous page</ReportLink>}
-          {report.page*25 < reconciliation.count && <ReportLink to={local("page", String(report.page+1))} navigate={props.navigate}>Next page</ReportLink>}
-        </div>
+        <Pager page={report.page} total={reconciliation.count} href={(next) => local("page", String(next))} navigate={props.navigate} />
       </section>}
     </>}
   </>;

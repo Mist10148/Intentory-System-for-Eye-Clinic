@@ -105,12 +105,9 @@ function Recalls({ props, patient, base }: PatientProps) {
       <h2>Due {row.cycleDate}</h2><p>{row.channel.toUpperCase()} · {row.status}</p>
       <ul>{row.events.map((event, index) => <li key={index}>{event.status} · {manilaTime.format(new Date(event.createdAt))}</li>)}</ul>
       {result.data?.syntheticDelivery && ["queued", "failed"].includes(row.status) && <div className="actions">
-        <button className="secondary" disabled={mutation.busy} onClick={() => void mutation.save(
-          base + `/recalls/${row.id}/deliver`, "POST", { simulateFailure: true }, "Synthetic failure recorded.",
-        )}>Simulate failure</button>
         <button disabled={mutation.busy} onClick={() => void mutation.save(
-          base + `/recalls/${row.id}/deliver`, "POST", { simulateFailure: false }, "Synthetic attempt recorded.",
-        )}>{row.status === "failed" ? "Retry synthetic delivery" : "Simulate delivery"}</button>
+          base + `/recalls/${row.id}/deliver`, "POST", { simulateFailure: false }, "Reminder marked as sent. No message leaves the demo.",
+        )}>{row.status === "failed" ? "Send again" : "Send reminder"}</button>
       </div>}
     </article>)}</div>
   </>;

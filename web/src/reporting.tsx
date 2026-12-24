@@ -57,6 +57,17 @@ export function ReportLink({ to, navigate, children }: { to: string; navigate: V
   }}>{children}</a>;
 }
 
+export function Pager({ page, pageSize = 25, total, href, navigate }: {
+  page: number; pageSize?: number; total: number; href: (page: number) => string; navigate: ViewProps["navigate"];
+}) {
+  if (!total) return null;
+  return <nav className="pager" aria-label="Pages">
+    <span>Showing {Math.min(total, (page - 1) * pageSize + 1)}–{Math.min(total, page * pageSize)} of {total.toLocaleString("en-PH")}</span>
+    {page > 1 && <ReportLink to={href(page - 1)} navigate={navigate}>Previous page</ReportLink>}
+    {page * pageSize < total && <ReportLink to={href(page + 1)} navigate={navigate}>Next page</ReportLink>}
+  </nav>;
+}
+
 export function Trend({ title, values, summary }: { title: string; values: number[]; summary: string }) {
   const min = Math.min(0, ...values);
   const max = Math.max(1, ...values);
@@ -120,10 +131,7 @@ export function ReportRecords({ params, ...props }: ViewProps & { params: URLSea
             report.branches.find((branch) => branch.id === row.branchId)?.name, String(row.name ?? labels[String(row.kind)] ?? ""),
             row.day, value];
         })} />
-      {report.totalRows > 0 && <p>Page {report.page} · {report.totalRows} matching records</p>}
-      {report.page > 1 && <ReportLink to={page(report.page - 1)} navigate={props.navigate}>Previous page</ReportLink>}
-      {" "}
-      {report.page * 25 < report.totalRows && <ReportLink to={page(report.page + 1)} navigate={props.navigate}>Next page</ReportLink>}
+      <Pager page={report.page} total={report.totalRows} href={page} navigate={props.navigate} />
     </section>}
   </>;
 }
