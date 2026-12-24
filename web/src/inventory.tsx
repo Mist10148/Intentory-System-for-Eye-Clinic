@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { categoryNames, query, useData, type Movement, type Stock } from "./api";
+import { categoryNames, stockRoles, query, useData, type Movement, type Stock } from "./api";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 
 type InventoryProps = ViewProps & { params: URLSearchParams };
@@ -101,7 +101,10 @@ export function Inventory(props: InventoryProps) {
   const itemId = props.params.get("item") || "";
   const correction = props.params.get("corrects") || "";
   const positionId = props.params.get("position") || props.branchId;
-  const filters = query({ branchId: props.branchId, search, category, lowOnly: low ? "true" : "" });
+  const filters = query({ branchId: props.branchId, search, category });
+  const [matrix, setMatrix] = useState(true);
+  const branches = props.session.branches.filter(b => props.session.actor.owner || b.roles.some(role => stockRoles.includes(role)));
+  const transferBranches = branches.filter(b => b.active && (props.session.actor.owner || b.roles.includes("stock")));
   const list = useData<Stock[]>(itemId ? null : "/inventory?" + filters, props.token, props.revision);
   const detail = useData<Stock[]>(itemId ? "/inventory?" + query({ productId: itemId }) : null, props.token, props.revision);
   const item = detail?.data?.[0];
@@ -151,12 +154,63 @@ export function Inventory(props: InventoryProps) {
       <label>Category<select value={category} onChange={(event) => setCategory(event.target.value)}>
         <option value="">All categories</option>{categoryNames.map((name) => <option key={name}>{name}</option>)}
       </select></label>
-      <label className="check"><input type="checkbox" checked={low} onChange={(event) => setLow(event.target.checked)} /> Low stock only</label>
+
       {props.session.actor.owner && !editing && <button onClick={() => setEditing(true)}>Add product</button>}
+    </div>
+    <div className="cats" role="group" aria-label="Stock filters">
+      {[{id:"",name:"All branches"},...branches].map(b => <button key={b.id} aria-pressed={b.id === props.branchId}
+        className={b.id === props.branchId ? "" : "secondary"} onClick={() => props.navigate("/inventory?"+query({...browse,branch:b.id}))}>{b.name}</button>)}
+      <button className={low ? "" : "secondary"} aria-pressed={low} onClick={() => setLow(!low)}>Low stock only</button>
+      <button className="secondary" onClick={() => setMatrix(!matrix)}>{matrix ? "Detailed balances" : "Stock matrix"}</button>
     </div>
     {editing && <ProductForm props={props} item={null} close={() => { props.setDirty(false); setEditing(false); }} />}
     <RequestMessage error={list?.error} loading={!list} />
-    {list?.data && <StockTable rows={list.data} onSelect={selectPosition} singleBranch={Boolean(props.branchId)} />}
+    {list?.data && (matrix ? <StockMatrix rows={list.data} low={low} select={selectPosition}
+      transferIds={transferBranches.map(b => b.id)} transfer={row => props.navigate("/transfers?" + query({
+        branch:row.branchId,destination:row.branchId,draft:"yes",product:row.productId,
+      }))} /> : <StockTable rows={list.data.filter(row => !low || row.low)} onSelect={selectPosition} singleBranch={Boolean(props.branchId)} />)}
+  </>;
+}
+
+function StockMatrix({ rows, low, select, transferIds, transfer }: {
+  rows:Stock[]; low:boolean; select:(row:Stock)=>void; transferIds:string[]; transfer:(row:Stock)=>void;
+}) {
+  const branches = new Map(rows.map(row => [row.branchId,row.branchName]));
+  const groups = new Map<string,Map<string,Stock>>();
+  for (const row of rows) {
+    if (!groups.has(row.productId)) groups.set(row.productId,new Map());
+    groups.get(row.productId)!.set(row.branchId,row);
+  }
+  const products = [...groups.values()].filter(group => !low || [...group.values()].some(row => row.low));
+  if (!products.length) return <p className="notice">No stock positions match these filters.</p>;
+  return <>
+    <div className="table-region stock-matrix" role="region" aria-label="Available stock by branch" tabIndex={0}>
+      <table><thead><tr><th>Item</th><th>Category</th>
+        {[...branches].map(([id,name]) => <th key={id}>{name}</th>)}
+        {branches.size > 1 && <th>Total</th>}<th>Reorder at</th>
+      </tr></thead><tbody>{products.map(group => {
+        const positions = [...group.values()];
+        const item = positions[0]!;
+        const thresholds = new Set(positions.map(row => row.reorderPoint));
+        return <tr key={item.productId}>
+          <th scope="row"><button className="link" onClick={() => select(item)}>{item.name}</button>
+            <small>{item.sku} · {item.variant}</small></th><td>{item.category}</td>
+          {[...branches.keys()].map(id => {
+            const row = group.get(id);
+            if (!row) return <td key={id}>—</td>;
+            const plan = row.low && transferIds.length > 1 && transferIds.includes(id);
+            return <td key={id}><button className={row.low ? "cell low" : "cell"}
+              aria-label={row.branchName + " · " + row.available + " available · " + (plan ? "Plan a transfer" : "View stock details")}
+              onClick={() => plan ? transfer(row) : select(row)}>{row.available}
+              {row.low && <span>{row.available === 0 ? "Out" : "Low"}</span>}</button>
+              {thresholds.size > 1 && <small>Reorder at {row.reorderPoint}</small>}</td>;
+          })}
+          {branches.size > 1 && <td className="mono">{positions.reduce((n,row) => n + row.available,0)}</td>}
+          <td className="mono">{thresholds.size > 1 ? "Varies" : item.reorderPoint}</td>
+        </tr>;
+      })}</tbody></table>
+    </div>
+    <p className="muted">Quantities show available stock after reservations. {transferIds.length > 1 && "Select a low quantity at a managed branch to plan a transfer."}</p>
   </>;
 }
 

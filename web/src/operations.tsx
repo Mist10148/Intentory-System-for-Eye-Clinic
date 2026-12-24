@@ -1,3 +1,4 @@
+import { ProductIcon } from "./brand";
 import { useEffect, useRef, useState } from "react";
 import { api, categoryNames, query, stockRoles, useData, write, type Stock } from "./api";
 import { eligibleScope, enrolledDevice, readScope, saveIntent, saveScope, scopeKey, updateIntent,
@@ -247,8 +248,10 @@ export function Checkout(props: OperationView & { handoffId?: string }) {
         {matches.length === 0 && <p className="notice">No priced products match this branch search.</p>}
         {matches.length > 80 && <p className="muted">Showing 80 of {matches.length} matches. Search or filter to find another item.</p>}
         <div className="document-lines">{matches.slice(0, 80).map((item) => <article className="document-line record-header" key={item.id}>
-          <div><strong>{item.name}</strong><p>{item.sku} · {money(item.unitPrice ?? 0)} · {item.onHand-item.reserved} available{online ? "" : " in snapshot"}</p></div>
-          <div><button className="secondary" disabled={awaitingCheckout || item.onHand-item.reserved <= (cart[item.id]?.quantity ?? 0)}
+          {item.category && <ProductIcon category={item.category} />}
+          <div className="product-info"><strong>{item.name}</strong><p>{item.sku} · {item.onHand-item.reserved} available{online ? "" : " in snapshot"}</p></div>
+          <strong>{money(item.unitPrice ?? 0)}</strong>
+          <div className="product-actions"><button className="secondary" disabled={awaitingCheckout || item.onHand-item.reserved <= (cart[item.id]?.quantity ?? 0)}
             onClick={() => { if (setQuantity(item,(cart[item.id]?.quantity ?? 0)+1)) setScanStatus(`Added ${item.sku}.`); }}>Add {item.sku}</button>
             {canCheckOtherStock && online && <button className="link" aria-expanded={alternateProduct === item.id}
               onClick={() => setAlternateProduct(alternateProduct === item.id ? "" : item.id)}>Other branch stock</button>}</div>

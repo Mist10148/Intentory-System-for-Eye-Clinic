@@ -172,6 +172,8 @@ export async function verifyPhase5(connectionString: string) {
     }
     const analytics = await check(send("GET", "/reports/analytics?" + date, manager.token));
     assert.equal(analytics.tables[0].rows[0][1], money.totals.net);
+    assert.equal(analytics.branchSales.reduce((sum:number,row:{net:number}) => sum + row.net, 0), money.totals.net);
+    assert(analytics.branchSales.every((row:{id:string}) => row.id === analytics.branches[0].id));
     assert.equal(analytics.tables[1].rows[0][2], todayReport.metrics.collections.net);
     const exports = "/reports/exports/" + analytics.snapshotId;
     const pdf = await send("GET", exports + "/pdf", manager.token);

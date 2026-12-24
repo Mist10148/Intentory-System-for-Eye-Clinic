@@ -53,6 +53,7 @@ function Login({ onSignIn, message }: { onSignIn: (token: string) => Promise<voi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
+    document.title = "Staff sign-in · Your Optical Co.";
     const retry = () => setAttempt((value) => value + 1);
     window.addEventListener("online", retry);
     return () => window.removeEventListener("online", retry);

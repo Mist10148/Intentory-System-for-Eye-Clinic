@@ -4,8 +4,45 @@ import { manilaTime, pesos, ReportContextLine, reportFilters, ReportTable, Trend
 import { RequestMessage, type ViewProps } from "./workspace";
 
 type Table = { title: string; headings: string[]; money: number[]; rows: (string | number | null)[][] };
-type Analytics = ReportContext & { definitions: string[]; tables: Table[]; snapshotId: string; expiresAt: string };
+type Analytics = ReportContext & { branchSales: {id:string;day:string;net:number}[]; definitions: string[]; tables: Table[]; snapshotId: string; expiresAt: string };
 const choices = [["7d", "7 days"], ["30d", "30 days"], ["12m", "12 months"]];
+
+const colors = ["#25468c","#0c8177","#d57833","#7754be","#b23659"];
+function BranchChart({report,series}:{report:Analytics;series:Table}) {
+  const [hidden,setHidden] = useState<string[]>([]);
+  const sales = new Map(report.branchSales.map(row => [row.id+row.day,row.net]));
+  const lines = report.branches.map((branch,index) => ({
+    ...branch,color:colors[index%colors.length],values:series.rows.map(row => sales.get(branch.id+row[0]) ?? 0),
+  }));
+  const active = lines.filter(line => !hidden.includes(line.id));
+  const values = active.flatMap(line => line.values);
+  const min = Math.min(0,...values), max = Math.max(100,...values);
+  const x = (i:number) => 96 + 748*i/Math.max(1, series.rows.length-1);
+  const y = (value:number) => 200-178*(value-min)/(max-min);
+  return <section className="panel branch-chart">
+    <div className="record-header"><h2>Revenue by branch over time</h2>
+      <div className="cats">{lines.map(line => <button className="secondary" key={line.id}
+        aria-pressed={!hidden.includes(line.id)} disabled={active.length===1 && active[0].id===line.id}
+        onClick={() => setHidden(hidden.includes(line.id) ? hidden.filter(id => id !== line.id) : [...hidden,line.id])}>
+        <i style={{background:line.color}}/>{line.name}</button>)}</div>
+    </div>
+    <div className="branch-table"><svg viewBox="0 0 900 240" aria-hidden="true">
+      {[0,1,2,3,4].map(i => {
+        const value = min+(max-min)*i/4;
+        return <g key={i}><line x1="96" x2="844" y1={y(value)} y2={y(value)} stroke="#e3e8f0"/>
+          <text x="88" y={y(value)+4} textAnchor="end">{pesos(Math.round(value))}</text></g>;
+      })}
+      {series.rows.map((row,i) => i%Math.ceil(series.rows.length/7)===0 &&
+        <text key={i} x={x(i)} y="228" textAnchor="middle">{row[0]}</text>)}
+      {active.map(line => <g key={line.id} stroke={line.color} strokeWidth="3" fill="none">
+        <polyline points={line.values.map((n,i) => x(i)+","+y(n)).join(" ")} strokeLinejoin="round"/>
+        <circle cx={x(line.values.length-1)} cy={y(line.values.at(-1)!)} r="5" fill="white"/>
+      </g>)}
+    </svg></div>
+    <details><summary>View branch values</summary><ReportTable title="Branch net sales" headings={["Date",...active.map(line => line.name)]}
+      rows={series.rows.map((row,i) => [String(row[0]),...active.map(line => pesos(line.values[i]))])}/></details>
+  </section>;
+}
 
 export function ReportAnalytics({ params, ...props }: ViewProps & { params: URLSearchParams }) {
   const [error, setError] = useState("");
@@ -45,6 +82,7 @@ export function ReportAnalytics({ params, ...props }: ViewProps & { params: URLS
       <div className="panel kpi"><span>Average sale</span><strong>{sum(2) ? pesos(Math.round(sum(1)/sum(2))) : "—"}</strong></div>
       <div className="panel kpi"><span>Eye exams</span><strong>{sum(5)}</strong></div>
     </div>}
+    {report && series && <BranchChart report={report} series={series} />}
     {!props.branchId && <form className="panel" onSubmit={(event) => {
       event.preventDefault();
       const options = new FormData(event.currentTarget).getAll("compare").map(String);

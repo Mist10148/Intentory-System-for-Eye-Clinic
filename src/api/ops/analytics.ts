@@ -10,6 +10,7 @@ export type ReportTable = { title: string; headings: string[]; money: number[]; 
 export type Analytics = {
   branches: { id: string; name: string }[];
   from: string; to: string; today: string; asOf: string; period: string;
+  branchSales: { id: string; day: string; net: number }[];
   definitions: string[]; tables: ReportTable[];
 };
 const definitions = [
@@ -83,7 +84,10 @@ async function readAnalytics(db: PoolClient, scope: Awaited<ReturnType<typeof re
     products + " SELECT sku,name,category,sum(quantity)::float8,sum(net)::float8 FROM line_events GROUP BY sku,name,category ORDER BY sum(net) DESC,sku");
   await table("Payment mix", ["Tender", "Net collections"], [1],
     `SELECT kind,sum(amount) FROM (${drilldowns.collections}) p GROUP BY kind ORDER BY sum(amount) DESC,kind`);
-  return { ...context, asOf: context.asOf.toISOString(), definitions, tables };
+  const { rows: branchSales } = await db.query(`
+    SELECT "branchId" AS id,${bucket("day")}::text AS day,sum(amount)::float8 AS net
+      FROM (${drilldowns.sales}) events GROUP BY 1,2 ORDER BY 1,2`,params);
+  return { ...context, branchSales, asOf: context.asOf.toISOString(), definitions, tables };
 }
 
 export function registerAnalytics(app: FastifyInstance, pool: Pool, currentActor: CurrentActor) {

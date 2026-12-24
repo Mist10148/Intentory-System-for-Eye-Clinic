@@ -7,7 +7,7 @@ export async function verifyDashboardBrowser(browser: Browser, origin: string, d
     SELECT id, (now() AT TIME ZONE 'Asia/Manila')::date::text AS today
     FROM ops.branches WHERE code='ILOILO-CITY-DEMO'`);
   assert(fixture);
-  for (const width of [1440, 1024, 768, 390, 360, 320]) {
+  for (const width of [1440, 1280, 1024, 768, 390, 360, 320]) {
     const touch = width <= 1024;
     const context = await browser.newContext({
       viewport: { width, height: width === 1024 ? 768 : 900 }, hasTouch: touch, serviceWorkers: "block",

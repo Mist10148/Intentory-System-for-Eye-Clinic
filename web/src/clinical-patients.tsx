@@ -146,7 +146,8 @@ export function PatientSearch({ props, base, clinical, canEdit }: { props: ViewP
       if (props.canDiscard()) { props.setDirty(false); setAdding(false); }
     }} />}
     {rows?.length === 0 && <p className="notice">No matching patients in this branch.</p>}
-    <div className="cards">{rows?.map((row) => <article className="panel record-card" key={row.id}>
+    <div className="patient-list">{rows?.map((row) => <article className="panel record-card" key={row.id}>
+      <span className="avatar" aria-hidden="true">{patientName(row).slice(0,1)}</span>
       <h2>{patientName(row)}</h2><p>{row.patientNumber} · {row.birthDate}</p>
       <button className="link" onClick={() => props.navigate(patientRoute(props.branchId, { patient: row.id }))}>Open profile</button>
     </article>)}</div>

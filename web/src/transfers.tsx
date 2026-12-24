@@ -57,9 +57,10 @@ function TransferForm({ props, close }: { props: ViewProps & Params; close: () =
         preview={(line) => {
           const source = products.find((row) => row.productId === line.productId)?.available ?? 0;
           const incoming = destination.find((row) => row.productId === line.productId)?.available ?? 0;
-          return <p className="muted">Source available {source} → {source - line.quantity} after dispatch.
-            {destinationId && <> Destination available {incoming} → {incoming + line.quantity} after receipt.</>}
-          </p>;
+          return <div className="forecast">
+            <div>Source available<strong>{source} → {source-line.quantity}</strong>After dispatch</div>
+            {destinationId && <div>Destination available<strong>{incoming} → {incoming+line.quantity}</strong>After receipt</div>}
+          </div>;
         }} />}
       {tooMany && <p className="notice error" role="alert">A line exceeds available stock at the source.</p>}
       <RequestMessage error={mutation.error} />

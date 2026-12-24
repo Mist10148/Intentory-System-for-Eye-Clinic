@@ -137,9 +137,9 @@ function JobDetail({ props, id, canWork, canReview, canCounter }: { props: ViewP
 }
 
 export function OpticalJobs(props: ViewProps & { params: URLSearchParams }) {
-  const [filter, setFilter] = useState("open");
-  const [board, setBoard] = useState(false);
-  const [oldestFirst, setOldestFirst] = useState(false);
+  const [filter, setFilter] = useState("all");
+  const [board, setBoard] = useState(true);
+  const [oldestFirst, setOldestFirst] = useState(true);
   const [search, setSearch] = useState("");
   const [searched, setSearched] = useState<{ query: string; rows: Row[] }>();
   const [error, setError] = useState("");
@@ -200,7 +200,7 @@ export function OpticalJobs(props: ViewProps & { params: URLSearchParams }) {
             <button className={board ? "" : "secondary"} aria-pressed={board} onClick={() => { setBoard(true); setFilter("all"); }}>Status board</button>
           </div>}
           <div className={board && !id ? "job-rows board-fallback" : "job-rows"}>{filtered.map(renderJob)}</div>
-          {board && !id && <div className="job-board">{Object.entries(labels).slice(0, 5).map(([status, title]) => {
+          {board && !id && <div className="job-board">{Object.entries(labels).slice(0, 5).filter(([status]) => status !== "cancelled" || filtered.some(job => job.status === status)).map(([status, title]) => {
             const group = filtered.filter((job) => job.status === status);
             return <section key={status} aria-label={title}><h3>{title} <span className="badge neutral">{group.length}</span></h3>
               <div className="job-rows">{group.map(renderJob)}</div></section>;

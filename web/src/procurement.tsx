@@ -57,8 +57,14 @@ export function DraftLines({ draft, products, cost, preview, onEdit }: {
             {product.sku} · {product.name}
           </option>)}
         </select></label>
-        <label>Units<input type="number" value={line.quantity} min={1} max={999999} required
+        <div className="stepper">
+          <button type="button" className="secondary" aria-label="Decrease units" disabled={Number(line.quantity) <= 1}
+            onClick={() => { draft.change(line.id,{quantity:String(Number(line.quantity)-1)}); onEdit(); }}>−</button>
+          <label>Units<input type="number" value={line.quantity} min={1} max={999999} required
           onChange={(event) => draft.change(line.id, { quantity: event.target.value })} /></label>
+          <button type="button" className="secondary" aria-label="Increase units" disabled={Number(line.quantity) >= 999999}
+            onClick={() => { draft.change(line.id,{quantity:String(Number(line.quantity)+1)}); onEdit(); }}>+</button>
+        </div>
         {cost && <label>Unit cost (PHP)<input type="number" value={line.cost} min={0} max="99999999.99" step=".01" required
           onChange={(event) => draft.change(line.id, { cost: event.target.value })} /></label>}
       </div>

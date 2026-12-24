@@ -157,6 +157,7 @@ export function Workspace({ token, seedSession, signOut }: {
   }, []);
   useEffect(() => {
     heading.current?.focus();
+    if (heading.current) document.title = heading.current.textContent + " · Your Optical Co.";
   }, [location]);
   useEffect(() => {
     if (more) document.querySelector<HTMLAnchorElement>("#phone-links a")?.focus();
@@ -173,10 +174,10 @@ export function Workspace({ token, seedSession, signOut }: {
     "/staff-records": "Staff records", "/access":"Access management",
     "/analytics": "Analytics", "/performance": "Targets and commissions", "/owner-alerts": "Owner alerts",
     "/branches": "Branches", "/inventory": "Inventory", "/ledger": "Stock ledger",
-    "/purchasing": "Purchasing", "/transfers": "Transfers",
-    "/patients": "Patients", "/handoffs": "Prescription handoffs", "/appointments": "Appointments", "/clinical-admin": "Clinical settings",
-    "/checkout": "Checkout", "/stock-counts": "Physical stock counts", "/sync": "Sync queue", "/prices": "Checkout prices",
-    "/jobs": "Optical jobs", "/sales": "Sales and balances", "/shifts": "Cashier shifts", "/counter-settings": "Counter setup",
+    "/purchasing": "Purchasing", "/transfers": "Stock transfers",
+    "/patients": "Patient records", "/handoffs": "Prescription handoffs", "/appointments": "Appointments", "/clinical-admin": "Clinical settings",
+    "/checkout": "New sale", "/stock-counts": "Physical stock counts", "/sync": "Sync queue", "/prices": "Checkout prices",
+    "/jobs": "Job orders", "/sales": "Sales and balances", "/shifts": "Close shift", "/counter-settings": "Counter setup",
   };
   const localRoute = section === "/checkout" || section === "/stock-counts" || section === "/sync";
   const pending = sync.entries.filter((entry) => entry.status === "pending" || entry.status === "review" || entry.status === "staged").length;
@@ -187,9 +188,9 @@ export function Workspace({ token, seedSession, signOut }: {
     [true,"/branches","Branches"], [canReadStock,"/inventory","Inventory"], [canReadLedger,"/purchasing","Purchasing"],
     [canReadLedger,"/transfers","Transfers"], [canReadLedger,"/ledger","Stock ledger"], [canFindPatients,"/patients","Patients"],
     [canFindPatients,"/handoffs","Prescription handoffs"], [canSchedule,"/appointments","Appointments"],
-    [owner,"/clinical-admin","Clinical settings"], [canCheckout,"/checkout","Checkout"],
-    [canUseJobs,"/jobs","Optical jobs"], [canReviewSales,"/sales","Sales and balances"],
-    [canReviewSales,"/shifts","Cashier shifts"], [canManageCounter,"/counter-settings","Counter setup"],
+    [owner,"/clinical-admin","Clinical settings"], [canCheckout,"/checkout","Sales"],
+    [canUseJobs,"/jobs","Job orders"], [canReviewSales,"/sales","Sales and balances"],
+    [canReviewSales,"/shifts","Close shift"], [canManageCounter,"/counter-settings","Counter setup"],
     [canReadLedger,"/stock-counts","Stock counts"], [owner,"/prices","Checkout prices"], [true,"/sync","Sync queue"],
   ] as const;
   const order = ["/dashboard","/analytics","/inventory","/transfers","/patients","/jobs","/checkout","/shifts"];

@@ -66,6 +66,14 @@ export async function verifyRolloutBrowser(browser: Browser, origin: string, db:
       await page.getByText("Delivery posted.", { exact: true }).waitFor();
       assert.equal((await db.query("SELECT sum(quantity)::int AS units FROM ops.purchase_receipt_lines WHERE order_id=$1",
         [po.id])).rows[0].units, 1);
+      await page.goto(origin + "/inventory");
+      await page.getByRole("region", { name: "Available stock by branch" }).waitFor();
+      await reflows(page);
+      await page.getByRole("button", { name: "Detailed balances" }).click();
+      await page.getByRole("region", {name:"Stock by branch", exact:true}).waitFor();
+      await page.getByRole("button", { name: "Stock matrix" }).click();
+      await page.getByRole("button", {name:"Low stock only"}).click();
+      await reflows(page);
       console.log("Connected booking, exam draft and purchase receipt passed at " + width + " CSS px.");
     } finally { await context.close(); }
   }

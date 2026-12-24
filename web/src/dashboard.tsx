@@ -178,6 +178,13 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
   const custom = Boolean(params.get("from") || params.get("to"));
   const period = new URLSearchParams(params);
   if (report) { period.set("from", report.from); period.set("to", report.to); }
+  const todayScope = new URLSearchParams(period);
+  if (report) {
+    todayScope.set("kind","sales");
+    todayScope.set("from",report.today);
+    todayScope.set("to",report.today);
+    todayScope.delete("period");
+  }
   const recordScope = new URLSearchParams(period);
   if (!custom) recordScope.set("dashboardPreset", "true");
   const performanceScope = new URLSearchParams();
@@ -234,11 +241,11 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
     {loading && <p className="dashboard-state" role="status">{report ? "Refreshing dashboard…" : "Loading dashboard…"}</p>}
     {error && <p className="notice error dashboard-state" role="alert">{error} Select Refresh to retry.</p>}
     {report && <>
-      <ReportContextLine report={report} />
+
       {stale && <p className="dashboard-state" role="status">Stale snapshot. Showing values from the last successful read.</p>}
       {report.branches.length === 0 ? <p>No branches are configured for this report.</p> : <>
         <div className="kpis">
-          <ReportLink to={"/report-records?" + new URLSearchParams({kind:"sales", branch:props.branchId, from:report.today, to:report.today}).toString().replace("branch=&","")} navigate={props.navigate}>
+          <ReportLink to={"/report-records?" + todayScope} navigate={props.navigate}>
             <span>Sales today</span><strong>{pesos(report.branchesToday.reduce((n,b) => n+b.today,0))}</strong><small>Posted net sales</small>
           </ReportLink>
           <ReportLink to={records("jobs",{status:"open"})} navigate={props.navigate}><span>Open job orders</span>
@@ -275,6 +282,7 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
               </ReportLink>)}</div>
           </section>
         </div>
+        <ReportContextLine report={report} />
         <section aria-labelledby="dashboard-operations">
           <h2 id="dashboard-operations">Current snapshot</h2>
           <ul className="dashboard-metrics">{currentMetrics.map(metricLink)}</ul>

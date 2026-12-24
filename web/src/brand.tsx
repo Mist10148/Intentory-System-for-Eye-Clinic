@@ -9,7 +9,6 @@ const icons = {
   orders: <><path d="M5 4h14v17H5zM9 4v3h6V4M9 12h6M9 16h4"/></>,
   analytics: <><path d="M4 20V11M10 20V4M16 20v-6M22 20H2"/></>,
   shift: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
-  arrow: <><path d="M4 12h15M13 6l6 6-6 6"/></>,
   bell: <path d="M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4"/>,
   more: <path d="M4 6h16M4 12h16M4 18h16"/>,
 };
@@ -28,4 +27,18 @@ export function Brand() {
   return <div className="mark"><svg width="30" height="30" viewBox="0 0 46 46" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true">
     <circle cx="23" cy="23" r="20"/><circle cx="23" cy="23" r="11" opacity=".55"/><circle cx="23" cy="23" r="4" fill="currentColor" stroke="none"/>
   </svg>Your Optical Co.</div>;
+}
+
+const products = {
+  round: <><circle cx="15" cy="19" r="11"/><circle cx="41" cy="19" r="11"/><path d="M26 17q2-2 4 0M4 15L1 11M52 15l3-4"/></>,
+  lens: <><circle cx="19" cy="18" r="14"/><circle cx="37" cy="18" r="14"/><path d="M12 12q3-4 8-4"/></>,
+  cl: <><path d="M8 20a20 12 0 0140 0z"/><path d="M12 26h32"/></>,
+  drop: <><path d="M28 3c7 9 10 14 10 19a10 10 0 01-20 0c0-5 3-10 10-19z"/></>,
+  case: <><rect x="4" y="9" width="48" height="20" rx="6"/><path d="M4 19h48M26 15h4v8h-4z"/></>,
+};
+export function ProductIcon({category}:{category:string}) {
+  const shape = category === "Frames" ? products.round : category === "Lenses" ? products.lens :
+    category === "Contacts" ? products.cl : category === "Solutions" ? products.drop : products.case;
+  return <svg viewBox="0 0 56 36" width="44" height="28" fill="none" stroke="currentColor" strokeWidth="2"
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{shape}</svg>;
 }

@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { Brand } from "./brand";
+import { useEffect, useRef, useState } from "react";
 import { api, ApiError, useData, write } from "./api";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 
@@ -8,6 +9,7 @@ type Confirmation = { id: string; branch: string; startsAt: string };
 export const manilaTime = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" });
 
 export function Booking() {
+  useEffect(() => { document.title = "Book an eye appointment · Your Optical Co."; }, []);
   const [revision, setRevision] = useState(0);
   const [confirmed, setConfirmed] = useState<Confirmation>();
   const [slot, setSlot] = useState("");
@@ -16,7 +18,7 @@ export function Booking() {
   const submitting = useRef(false);
   const slots = useData<Slot[]>("/public/appointments/slots", "", revision);
   return <main className="login-wrap">
-    <div className="login-heading"><img src="/icon-192.png" width="48" height="48" alt="" /><h1>Book an eye appointment</h1></div>
+    <Brand /><div className="login-heading"><h1>Book an eye appointment</h1></div>
     {confirmed ? <section className="panel" role="status"><h2>Appointment confirmed</h2>
       <p>{confirmed.branch} · {manilaTime.format(new Date(confirmed.startsAt))}</p><p>Booking reference {confirmed.id}</p>
     </section> : <section className="panel editor">

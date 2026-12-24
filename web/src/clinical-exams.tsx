@@ -67,7 +67,7 @@ function VisitForm({ args, visit, previous, close }: { args: PatientProps; visit
       }}>Copy previous values</button></div>}
       {examSections.map((section) => <fieldset key={section.title} className="document-line clinical-group">
         <legend>{section.title}</legend>
-        <div className="field-grid">{section.fields.map((field) => <ExamInput key={field.key} field={field} value={values[field.key]}
+        <div className={section.title === "New correction" || section.title === "Old correction" ? "field-grid correction" : "field-grid"}>{section.fields.map((field) => <ExamInput key={field.key} field={field} value={values[field.key]}
           update={(value) => setValues((state) => ({ ...state, [field.key]: value }))} />)}</div>
       </fieldset>)}
       <fieldset className="document-line clinical-group"><legend>Diagnoses</legend>
@@ -289,7 +289,7 @@ export function PrescriptionList(args: PatientProps) {
     {rx?.data?.length === 0 && <p className="notice">No prescriptions issued.</p>}
     <div className="document-lines">{rx?.data?.map((record, index) => <article className="panel record-card" key={record.id}>
       <div className="record-header"><h2>Prescription · v{record.version}</h2>
-        <span className="badge">{record.valid ? "Valid" : "Expired"}</span></div>
+        <span className={record.valid ? "badge" : "badge down"}>{record.valid ? "Valid" : "Expired"}</span></div>
       <p>{record.issuerName} · {record.issuerLicense} · Valid through {record.validUntil}</p>
       <p className="muted">Follow-up {record.followUpDue} · Checkup version {record.encounterVersion}</p>
       <RxValues snapshot={record.snapshot} />
@@ -311,8 +311,18 @@ export function PrescriptionList(args: PatientProps) {
 }
 
 export function RxValues({ snapshot }: { snapshot: ExamValues }) {
-  return <dl className="profile-values">{newCorrection.filter((field) => Boolean(snapshot[field.key])).map((field) => <div key={field.key}>
-    <dt>{field.label}</dt><dd>{snapshot[field.key]}</dd></div>)}</dl>;
+  return <>
+    <div className="lenses" aria-hidden="true">
+      {["OD","OS"].map(eye => <div key={eye}>
+        <b>{eye === "OD" ? "Right eye" : "Left eye"} ({eye})</b>
+        <div className="lens"><strong>{snapshot["new"+eye+"Sphere"] || "—"}</strong>
+          <span>Sphere (D)</span>
+          <span>Cyl {snapshot["new"+eye+"Cylinder"] || "—"} · Axis {snapshot["new"+eye+"Axis"] || "—"}</span>
+        </div>
+      </div>)}
+    </div>
+    <dl className="profile-values">{newCorrection.filter((field) => Boolean(snapshot[field.key])).map((field) => <div key={field.key}>
+    <dt>{field.label}</dt><dd>{snapshot[field.key]}</dd></div>)}</dl></>;
 }
 
 function PrintSlip({ args, id, close }: { args: PatientProps; id: string; close: () => void }) {
