@@ -127,3 +127,7 @@ Follow the [release evidence and cutover guide](PHASE-7.md) and [operator handof
 | Offline sale and close | Lose connectivity at two branches, save sales from several counters, and restart the screens. Reconnect concurrently and verify that branch ledgers, stock conflicts, retries and pending tenders all reconcile with shift close. |
 | Clinical longitudinal review | Link a guardian to two children, compare three exams with an exact 0.50 D change, and print then hand off a saved exam to checkout. |
 | Owner view and public booking | Verify two branches' staff flags, masked identifiers and logged reveals as owner, exercise daily and immediate alerts, and book into the private calendar from a public link. |
+
+## Phase 8 · Demo alignment and staff access
+
+Follow [P8.1–P8.5](../tasks.md) in order. Verify UX-01, BR-01 and AUTH-01–03 alongside the joint release scenarios. Keep physical device and live email checks separate from synthetic checks.

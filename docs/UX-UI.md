@@ -65,3 +65,9 @@ Use the [PDF coverage index](ADDITIONAL-FEATURES.md) for field-level requirement
 | Balances, company and loyalty | Show deposit, installments, aging filters and payments in checkout and Orders and payments. Capture company/HMO payer plus guarantee letter number. Display points or referral discount and linked family context only where authorized. |
 | Dashboard and owner alerts | Show attention links first, then financial and operational cards, job progression and monthly targets. Links preserve applicable dates, branch and exception scope. Owners open supported workflow records from the alert inbox and can inspect delivery state and failed attempts. |
 | Appointments | Public mobile-first booking link offers slot selection and confirmation. Internal calendar shows the booking with branch and scheduling details under staff authorization. Show capacity conflicts and return to slot selection. |
+
+## Demo alignment and accounts
+
+The final styles of [optical-system-demo](../inventory_context/optical-system-demo.html) govern shared screens. Use its white rail, blue selection, navy actions and sticky branch bar. At 860 px use bottom tabs and More for additional destinations. Preserve branch identity and connection status. The signed-in account replaces the simulated role switch.
+
+Use a centered card with labeled fields for sign-in, registration and recovery. Each password starts hidden and has an independent Show or Hide action. A pending applicant sees the next step without clinic data. Owners review applicants and invite by email in Access management. Offer both a reset link and a code. Explain expired credentials and return to sign-in after success.

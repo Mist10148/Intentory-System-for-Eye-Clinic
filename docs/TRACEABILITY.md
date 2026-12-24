@@ -40,3 +40,7 @@ Both HTML prototypes are included as source exhibits. This matrix maps their scr
 | Branches · `branches`, `showBranch` | Add/edit location, compare stock and open work, open branch-specific stock. | BR-02, INV-02. Limit changes and data to assigned permissions. |
 
 Read [research notes](RESEARCH.md) for market patterns and where each source influenced the plan.
+
+## Redesign extensions
+
+Use the final light sidebar overrides and nav, topHtml and mobile tabs in the optical branch system. The [screen checklist](../tasks.md) covers production additions. AUTH-01–03 have no demo handler. They extend the same card, form and feedback styles. Keep posted reversals, actual exports and permission checks in place of demo simulations.

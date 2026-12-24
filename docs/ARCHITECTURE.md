@@ -105,3 +105,7 @@ Instrument posting errors and retries, payment reconciliation, reminder delivery
 For a live transition, stage the clinic's agreed catalog, branch opening balances and pending work in a restricted import environment. Map source IDs, SKUs, units and branch names before importing. Preserve opening balance references and reconcile on-hand, reservations, open purchase and transfer quantities, and outstanding customer balances. Import any clinical history only under a clinic-approved migration and retention plan. Test cutover and rollback with synthetic records first.
 
 Confirm deployment and identity provider, counter hardware, online and outage payment procedures, lab exchange, reminder and alert channels, scheduling capacity and pilot volume before making integration commitments. Validate the required offline sales flow on actual counter devices before launch.
+
+## Staff activation boundary
+
+Supabase verifies email and credentials. Fastify associates a verified subject with a pending request or an owner invitation. Only the owner may select active branches and roles. Create staff and memberships in one transaction and record the decision actor. Never derive permissions from user metadata. Resetting a password changes no grants. Demo and Cognito retain their existing sign-in paths. See [setup](SUPABASE.md).
