@@ -4,6 +4,7 @@ import { centavos, ChooseBranch, counterPath, counterRoute, manilaToday, payment
 import type { CounterSettings } from "./checkout";
 import { taxLabel } from "../../src/api/ops/tax";
 import { shortDate } from "./clinical-patients";
+import { Stack, tenderColor } from "./charts";
 import { clearCapturedShift, currentDevice, pendingShiftSales, readIntents, type Shift } from "./offline-store";
 import type { Sync } from "./operations";
 import { money, timestamp } from "./procurement";
@@ -25,7 +26,7 @@ type SaleDetail = SaleRow & { tax: number; taxBasisPoints: number; taxIncluded: 
 export function PaymentTable({ props, rows, link = false }: { props: ViewProps; rows: PaymentRow[]; link?: boolean }) {
   if (!rows.length) return <p className="muted">No posted payments in this view.</p>;
   return <div className="table-region" role="region" tabIndex={0} aria-label="Posted payments">
-    <table><thead><tr><th>Time</th><th>Tender</th><th>Amount</th>{link && <th>Sale</th>}</tr></thead>
+    <table className="fold-table plain"><thead><tr><th>Time</th><th>Tender</th><th className="number">Amount</th>{link && <th>Sale</th>}</tr></thead>
       <tbody>{rows.map((p) => <tr key={p.id}><td>{timestamp(p.postedAt)}</td><td>{tenderNames[p.tender]}</td>
         <td className="number">{money(p.amount)}</td>{link && <td><button className="link"
           onClick={() => props.navigate(counterRoute("/sales", props.branchId, { sale: p.saleId }))}>{shortRef(p.saleId)}</button></td>}</tr>)}</tbody></table>
@@ -46,14 +47,13 @@ function SalesDetail({ props, id, manager, cashier }: { props: ViewProps; id: st
   const allowsCorrection = manager && !sale.corrected && (!sale.jobStatus || ["cancelled", "collected"].includes(sale.jobStatus));
   return <>
     <article className="panel counter-detail prescription-slip">
-      <div className="record-header"><div><h2>Internal sale summary · {shortRef(sale.id)}</h2>
-        <p>{sale.branch} · {sale.cashier} · {timestamp(sale.createdAt)}</p></div>
+      <div className="record-header"><div><h2>Internal sale summary {shortRef(sale.id)}</h2>
+        <p>{sale.branch}, {timestamp(sale.createdAt)}, served by {sale.cashier}</p></div>
         <span className={sale.balance ? "badge low" : "badge"}>{sale.balance > 0 ? "Balance due" : sale.balance < 0 ? "Credit to refund" : "Settled"}</span></div>
-      <p className="muted">Internal reference {sale.id}</p>
-      {sale.payer && <p>Billed to {sale.payer} · Guarantee {sale.guaranteeReference}</p>}
+      <p className="print-only">Internal reference {sale.id}</p>
+      {sale.payer && <p>Billed to {sale.payer}, guarantee letter {sale.guaranteeReference}</p>}
       {sale.externalReference && <p>External document reference {sale.externalReference}</p>}
-      <ul className="sale-lines">{sale.lines.map((line) => <li key={line.id}><span>{line.name} · {line.sku} × {line.quantity}
-        {line.reserved && !line.issueId && " · Reserved for job"}</span><strong className="number">{money(line.unitPrice * line.quantity - line.discount)}</strong></li>)}</ul>
+      <ul className="sale-lines">{sale.lines.map((line) => <li key={line.id}><span>{line.name}<small>{line.quantity} × {money(line.unitPrice)}, {line.sku}{line.reserved && !line.issueId && ", reserved for the job"}</small></span><strong className="number">{money(line.unitPrice * line.quantity - line.discount)}</strong></li>)}</ul>
       <dl className="counter-totals">
         <div><dt>Subtotal</dt><dd>{money(sale.subtotal)}</dd></div>
         {sale.discount > 0 && <div><dt>{sale.discountKind?.toUpperCase()} discount</dt><dd>{money(sale.discount)}</dd></div>}
@@ -62,10 +62,10 @@ function SalesDetail({ props, id, manager, cashier }: { props: ViewProps; id: st
         <div><dt>Net payments</dt><dd>{money(sale.paid)}</dd></div>
         <div><dt>{sale.balance < 0 ? "Credit to refund" : "Outstanding balance"}</dt><dd>{money(Math.abs(sale.balance))}</dd></div>
       </dl>
-      {sale.correctionReason && <p>Correction · {sale.correctionReason}</p>}
+      {sale.correctionReason && <p>Corrected: {sale.correctionReason}</p>}
       <h3>Payment history</h3><PaymentTable props={props} rows={sale.payments} />
       {sale.payments.filter((entry) => entry.cashReceived != null).map((entry) => <p key={entry.id}>
-        Cash received {money(entry.cashReceived!)} · Change {money(entry.cashReceived! - entry.amount)}
+        Cash received {money(entry.cashReceived!)}, change {money(entry.cashReceived! - entry.amount)}
       </p>)}
     </article>
     <div className="toolbar"><button className="secondary" onClick={() => window.print()}>Print internal summary</button>
@@ -90,7 +90,7 @@ function SalesDetail({ props, id, manager, cashier }: { props: ViewProps; id: st
       }}>
         <p>Confirm each issued line that physically returned in full and can go back into stock.</p>
         {sale.lines.filter((line) => line.issueId).map((line) => <label className="check full" key={line.id}>
-          <input type="checkbox" name="returned" value={line.issueId} />{line.sku} × {line.quantity}
+          <input type="checkbox" name="returned" value={line.issueId} />{line.quantity} × {line.name} ({line.sku})
         </label>)}
         <label>Correction reason<textarea name="reason" required maxLength={240} /></label>
         <div className="actions"><button disabled={mutation.busy}>Post sale correction</button></div>
@@ -106,7 +106,7 @@ function SalesDetail({ props, id, manager, cashier }: { props: ViewProps; id: st
       }}>
         <label>Original payment<select value={refundId} required onChange={(event) => setRefundId(event.target.value)}>
           <option value="">Choose payment</option>{sale.payments.filter((p) => p.refundable > 0).map((p) => <option key={p.id} value={p.id}>
-            {tenderNames[p.tender]} · {money(p.refundable)} · {timestamp(p.postedAt)}
+            {tenderNames[p.tender]}, {money(p.refundable)}, {timestamp(p.postedAt)}
           </option>)}
         </select></label>
         {refund && (sale.legacy ? <p>Refund {money(-sale.balance)} cash.</p> : <>
@@ -138,17 +138,17 @@ export function CounterSales(props: ViewProps & { params: URLSearchParams }) {
   const current = mode === "balances" ? balances : sales;
   const rows = current?.data?.rows;
   return <>
-    <div className="toolbar" role="group" aria-label="Sales views">{["sales", "collections", "balances"].map((key) =>
-      <button key={key} className={mode === key ? "" : "secondary"} aria-pressed={mode === key} onClick={() => { setMode(key); setPage(1); }}>
+    <div className="toolbar"><div className="segmented" role="group" aria-label="Sales views">{["sales", "collections", "balances"].map((key) =>
+      <button key={key} aria-pressed={mode === key} onClick={() => { setMode(key); setPage(1); }}>
         {key[0].toUpperCase() + key.slice(1)}
-      </button>)}</div>
-    {mode !== "balances" ? <form className="toolbar" onSubmit={(event) => {
+      </button>)}</div></div>
+    {mode !== "balances" ? <form className="toolbar date-range" onSubmit={(event) => {
       event.preventDefault(); const form = new FormData(event.currentTarget);
       setPage(1);
       setFilter({ from: String(form.get("from")), to: String(form.get("to")) });
     }}>
-      <label>From · Manila date<input type="date" name="from" defaultValue={filter.from} /></label>
-      <label>To · Manila date<input type="date" name="to" defaultValue={filter.to} /></label>
+      <label>From<input type="date" name="from" defaultValue={filter.from} /></label>
+      <label>To<input type="date" name="to" defaultValue={filter.to} /></label>
       <button className="secondary">Apply dates</button>
     </form> : <label className="check"><input type="checkbox" checked={onlyOverdue}
       onChange={(event) => { setOnlyOverdue(event.target.checked); setPage(1); }} /> Only balances older than 30 days</label>}
@@ -162,19 +162,19 @@ export function CounterSales(props: ViewProps & { params: URLSearchParams }) {
       <div className="counter-metric"><span>Sale count</span><strong>{sales.data.totals.count}</strong></div>
     </div>}
     {mode === "collections" && sales?.data ? <>
-      <div className="counter-metrics">{sales.data.collections.map((item) => <div key={item.tender} className="counter-metric">
-        <span>{tenderNames[item.tender]} · Net collected</span><strong>{money(item.net)}</strong>
-      </div>)}</div>
+      <section className="panel counter-detail"><h2>Net collected</h2><p className="muted">Payments after refunds</p>
+        <Stack empty="No payments in these dates." parts={sales.data.collections.map((item) => ({ key: item.tender, name: tenderNames[item.tender],
+          value: item.net, text: money(item.net), color: tenderColor(item.tender) }))} /></section>
       <PaymentTable props={props} rows={sales.data.paymentRows} link />
     </> : <>
-      {rows?.length === 0 && <p className="notice">No records match this view.</p>}
+      {rows?.length === 0 && <p className="empty">{mode === "balances" ? onlyOverdue ? "No balances are older than 30 days." : "Every sale at this branch is paid." : "No sales in these dates. Choose other dates, or start a new sale."}</p>}
       {Boolean(rows?.length) && <div className="table-region" tabIndex={0} role="region" aria-label={mode === "balances" ? "Outstanding balances" : "Posted sales"}>
-        <table><thead><tr><th>Sale</th><th>Posted</th><th>Payer</th>{mode === "balances" ? <th>Age</th> : <th>Sale total</th>}<th>Balance</th></tr></thead>
+        <table className="fold-table plain"><thead><tr><th>Sale</th><th>Posted</th><th>Payer</th><th className="number">{mode === "balances" ? "Age" : "Sale total"}</th><th className="number">Balance</th></tr></thead>
           <tbody>{rows?.map((row) => <tr key={row.id}><th scope="row"><button className="link"
             onClick={() => props.navigate(counterRoute("/sales", props.branchId, { sale: row.id }))}>{shortRef(row.id)}</button>
             {row.corrected && <small>Corrected</small>}</th><td>{timestamp(row.createdAt)}</td><td>{row.payer || "Customer"}</td>
-            <td className="number">{mode === "balances" ? row.age + " days" : money(row.total)}</td>
-            <td className="number">{money(row.balance)}</td></tr>)}</tbody></table>
+            <td className="number" data-label={mode === "balances" ? "Age" : "Total"}>{mode === "balances" ? <span className={(row.age ?? 0) > 30 ? "badge late" : ""}>{row.age} {row.age === 1 ? "day" : "days"}</span> : money(row.total)}</td>
+            <td className="number" data-label="Balance">{row.balance === 0 ? <span className="muted">Paid</span> : money(row.balance)}</td></tr>)}</tbody></table>
       </div>}
     </>}
     {mode === "sales" && Boolean(sales?.data?.adjustments?.length) && <section className="counter-detail">

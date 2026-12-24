@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import type { Branch, Session, Stock } from "./api";
+import { manilaTime } from "./reporting";
 
 export type Params = { params: URLSearchParams };
 export type Units = { productId: string; quantity: number };
@@ -9,8 +10,7 @@ export type OrderInput = Units & { unitCost: number };
 type DraftLine = { id: string; productId: string; quantity: string; cost: string };
 
 export const money = (centavos: number) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(centavos / 100);
-const time = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" });
-export const timestamp = (value: string) => time.format(new Date(value));
+export const timestamp = (value: string) => manilaTime(value);
 export const today = () => new Intl.DateTimeFormat("en-CA", { dateStyle: "short", timeZone: "Asia/Manila" }).format(new Date());
 export const cents = (value: FormDataEntryValue | string | null) => Math.round(Number(value) * 100);
 export const stockBranches = (session: Session) => session.branches.filter((branch) => session.actor.owner || branch.roles.includes("counter"));

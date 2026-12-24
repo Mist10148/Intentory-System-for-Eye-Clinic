@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { addedTax, lineTax, noTax, taxLabel, type TaxRate } from "../../src/api/ops/tax";
 import { api, categoryNames, useData, write } from "./api";
 import { ProductIcon } from "./brand";
@@ -121,6 +122,7 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ message: string; saleId?: string; lines: Line[]; totals: Totals; due: number }>();
   const [reviewing, setReviewing] = useState(false);
+  const [allProducts, setAllProducts] = useState(false);
   const scan = useRef<HTMLInputElement>(null);
   const summary = useRef<HTMLHeadingElement>(null);
   const running = useRef(false);
@@ -133,7 +135,7 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
   const [lastPatient, setLastPatient] = useState<Patient & { handoffId: string | null }>();
   useEffect(() => { if (data?.data) setLastCheckout(data.data); }, [data]);
   useEffect(() => { if (record?.data) setLastPatient(record.data); }, [record]);
-  useEffect(() => { if (branch) props.setSubtitle(`${branch.name} · cashier ${props.session.actor.name}`); }, [branch?.name, props.session.actor.name]);
+  useEffect(() => { if (branch) props.setSubtitle(`${branch.name}, cashier ${props.session.actor.name}`); }, [branch?.name, props.session.actor.name]);
   const patient = lastPatient?.id === person ? lastPatient : record?.data;
 
   const checkout = data?.data ?? lastCheckout;
@@ -297,7 +299,7 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
       <RequestMessage error={mutation.error} />
       <div className="actions"><button disabled={mutation.busy} onClick={() => void mutation.save(base + "/shifts", "POST", undefined, "Cash shift opened.")}>Open cash shift</button></div></section>}
     {online && checkout && !shift && <SentPrescriptions props={props} base={clinical} />}
-    {shift && (checkout?.checkoutEnabled || !online) && <div className="checkout-layout">
+    {shift && (checkout?.checkoutEnabled || !online) && <div className="checkout-layout" data-step={reviewing ? "review" : undefined}>
       <div className="sale-main">
         <CustomerCard props={props} base={clinical} patient={patient} loading={Boolean(person && !patient && !record?.error)} disabled={frozen} locked={Boolean(props.handoffId)}
           error={record?.error ?? handoff?.error ?? (handoff?.data && !handoff.data.valid ? "This prescription is no longer current. Ask the optometrist to send a new one." : undefined)}
@@ -318,20 +320,23 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
           <div className="cats" role="group" aria-label="Category">{["", ...categoryNames].map((name) =>
             <button key={name} type="button" className={category === name ? "" : "secondary"} aria-pressed={category === name} onClick={() => setCategory(name)}>{name || "All"}</button>)}</div>
           {matches.length === 0 && <p className="muted">No products match. Try another word or category.</p>}
-          <ul className="sale-products">{matches.slice(0, 80).map((item) => {
+          <ul className="sale-products" data-short={!term && !category && !allProducts ? true : undefined}>{matches.slice(0, 80).map((item) => {
             const free = item.onHand - item.reserved;
             const inCart = cart[item.id]?.quantity ?? 0;
-            return <li key={item.id}><span className="sale-icon"><ProductIcon category={item.category ?? ""} /></span>
+            return <li key={item.id} data-chosen={inCart > 0 || undefined}><span className="sale-icon"><ProductIcon category={item.category ?? ""} /></span>
               <span className="sale-name">{item.name}<small>{item.sku} · {free > 0 ? free + " in stock"
-                : item.elsewhere ? `Out here, ${item.elsewhere.available} at ${item.elsewhere.branch}` : "Out of stock"}{inCart > 0 && !done && ` · ${inCart} in order`}</small></span>
+                : item.elsewhere ? `Out here, ${item.elsewhere.available} at ${item.elsewhere.branch}` : "Out of stock"}</small></span>
               <strong>{money(item.unitPrice ?? 0)}</strong>
-              <button type="button" className="secondary" aria-label={"Add " + item.sku} disabled={frozen || free <= inCart} onClick={() => add(item)}>Add</button></li>;
+              <span className="sale-add">{inCart > 0 && !done && <><button type="button" className="secondary" aria-label={"Remove one " + item.sku} disabled={frozen}
+                onClick={() => { setScanned(""); setQuantity(item, inCart - 1, setProductError); }}>−</button><b aria-label={inCart + " in this order"}>{inCart}</b></>}
+                <button key="add" type="button" className="secondary" aria-label={"Add " + item.sku} disabled={frozen || free <= inCart} onClick={() => add(item)}>{inCart > 0 && !done ? "+" : "Add"}</button></span></li>;
           })}</ul>
+          {!term && !category && !allProducts && matches.length > 8 && <button type="button" className="secondary show-products" onClick={() => setAllProducts(true)}>Show all {matches.length} products</button>}
           {matches.length > 80 && <p className="muted">Showing 80 of {matches.length}. Search or pick a category to see the rest.</p>}
         </section>
       </div>
       <section className="panel cart-pane" aria-label="Order summary">
-        <h2 tabIndex={-1} ref={summary}>Order summary</h2>
+        <h2 tabIndex={-1} ref={summary}>Order summary</h2>{units > 0 && <span className="count" aria-hidden="true">{units}</span>}
         {lines.length === 0 && <p className="muted">The order is empty. Add a product from the list.</p>}
         {lines.map(({ product, quantity, reserved }) => <div className="cart-line" key={product.id}>
           <div>{product.name}<small>{money(product.unitPrice ?? 0)} each{repriced.some((line) => line.product.id === product.id) && " · price updated"}</small>
@@ -393,10 +398,10 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
               {busy || mutation.busy ? "Recording…" : "Complete sale"}</button></div>}
         </form>
         {discount === "referral" && !done && <PatientPicker props={props} label="Referred by" selected={referrer} onSelect={setReferrer} />}
-        {reviewing && !done && <button className="link phone-only" onClick={() => { setReviewing(false); scan.current?.focus(); }}>Back to products</button>}
+        {reviewing && !done && <button className="secondary phone-back" onClick={() => { setReviewing(false); scan.current?.focus(); }}>Back to products</button>}
       </section>
-      {lines.length > 0 && !reviewing && !done && <div className="phone-cart"><span>{units} item{units === 1 ? "" : "s"} · {money(due)} due</span>
-        <button onClick={() => { setReviewing(true); summary.current?.scrollIntoView({ block: "start" }); summary.current?.focus({ preventScroll: true }); }}>Review order</button></div>}
+      {lines.length > 0 && !reviewing && !done && <div className="phone-cart"><span>{units} item{units === 1 ? "" : "s"}<strong>{money(due)}</strong></span>
+        <button onClick={() => { flushSync(() => setReviewing(true)); summary.current?.focus({ preventScroll: true }); window.scrollTo(0, 0); }}>Review order</button></div>}
     </div>}
     {checkout?.offlineEnabled && shift && <Setup enrolled={enrolled} online={online} />}
   </>;

@@ -1,3 +1,4 @@
+import { branchColor } from "./charts";
 import { useState } from "react";
 import { query } from "./api";
 import { findPatients } from "./clinical-patients";
@@ -19,8 +20,9 @@ export const tenderNames: Record<Tender, string> = { cash: "Cash", card: "Card",
 // Money and stock belong to one branch, so ask for it instead of leaving a dead end.
 export function ChooseBranch({ props, title, route, counterOnly = true }: { props: ViewProps; title: string; route: string; counterOnly?: boolean }) {
   const branches = props.session.branches.filter((row) => row.active && (row.roles.includes("counter") || !counterOnly));
-  return <section className="panel"><h2>{title}</h2><div className="cats">{branches.map((row) =>
-    <button key={row.id} className="secondary" onClick={() => props.navigate(counterRoute(route, row.id))}>{row.name}</button>)}</div></section>;
+  return <section className="panel choose-branch"><h2>{title}</h2><ul>{branches.map((row) =>
+    <li key={row.id}><button className="secondary" onClick={() => props.navigate(counterRoute(route, row.id))}>
+      <i className="dot" style={{ background: branchColor(props.session.branches, row.id) }} />{row.name}</button></li>)}</ul></section>;
 }
 
 export function PatientPicker({ props, label, selected, onSelect }: {
