@@ -1294,6 +1294,15 @@ ALTER TABLE ops.retail_sales
 INSERT INTO phase0.schema_migrations (name, checksum)
 VALUES ('0022_sales_tax.sql', '317a167e81ef384d6715d89940fcf0ee8ba2345b17877d49b8dfc0f5d7050b6a');
 
+-- 0023_consent_source.sql
+-- A child's consent comes from a parent or guardian, so each choice records who gave it.
+ALTER TABLE ops.patient_consents
+  ADD COLUMN given_by text NOT NULL DEFAULT '',
+  ADD COLUMN relation text NOT NULL DEFAULT '';
+
+INSERT INTO phase0.schema_migrations (name, checksum)
+VALUES ('0023_consent_source.sql', 'f30185e243d0e11d85ce57d7685698e3a3c9443700dedc8acf57fa5e69ada6f2');
+
 -- Start of Supabase access controls. Application identities are checked by Fastify.
 CREATE ROLE optical_runtime NOLOGIN NOINHERIT;
 DO $runtime_connect$

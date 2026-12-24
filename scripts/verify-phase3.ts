@@ -5,6 +5,8 @@ import { buildApp } from "../src/api/app.ts";
 import { verifyPrescriptionValues } from "./verify-prescription-values.ts";
 import { examSections, type ExamValues } from "../src/api/ops/exam-fields.ts";
 
+import { verifyPatientRecords } from "./verify-patient-records.ts";
+
 export async function verifyPhase3(connectionString: string) {
   verifyPrescriptionValues();
   const pool = new pg.Pool({ connectionString });
@@ -90,7 +92,7 @@ export async function verifyPhase3(connectionString: string) {
 
     const consent = { date: "2024-01-01", storageAllowed: true, recallAllowed: true };
     await expect(call("POST", base + patientPath + "/consents", clinician, consent));
-    assert.deepEqual((await expect(call("GET", base + patientPath + "/consents", cashier)))[0], consent);
+    assert.deepEqual((await expect(call("GET", base + patientPath + "/consents", cashier)))[0], { ...consent, givenBy: "", relation: "" });
     const duplicate = await expect(call("POST", base + "/patients", clinician, profile));
     assert.equal(duplicate.matches[0].id, id);
     const extra = await expect(call("POST", base + "/patients", clinician, { ...profile, acknowledgeDuplicate: true }));
@@ -131,7 +133,10 @@ export async function verifyPhase3(connectionString: string) {
       await expect(call("POST", base + `/encounters/${visit.id}/finalize`, clinician, { version: 1 }));
       visits.push(visit.id);
     }
-    await expect(call("POST", base + `/patients/${extra.id}/merge`, clinician, { targetId: id, reason: "Synthetic duplicate" }));
+    const merge = base + `/patients/${extra.id}/merge`;
+    const { seen } = await expect(call("GET", merge + "/" + id, clinician));
+    await expect(call("POST", merge, clinician, { targetId: id, reason: "Synthetic duplicate", seen }));
+    await verifyPatientRecords({ pool, base, branches: { city, pavia }, send: call, tokens: { owner, clinician, cashier, remote: alternate } });
     assert.equal((await expect(call("GET", base + `/patients/${extra.id}`, cashier))).id, id);
     const checkups = await expect(call("GET", base + patientPath + "/encounters", clinician));
     assert.equal(checkups.visits.length, 3);
