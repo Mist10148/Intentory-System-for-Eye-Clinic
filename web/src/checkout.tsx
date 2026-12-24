@@ -75,6 +75,24 @@ function CustomerCard({ props, base, patient, loading, error, locked, disabled, 
   </section>;
 }
 
+type Sent = { id: string; patientId: string; patientName: string; patientNumber: string; createdAt: string };
+function SentPrescriptions({ props, base, onChoose }: { props: OperationView; base: string; onChoose?: (id: string) => void }) {
+  const list = useData<{ rows: Sent[]; total: number }>(base + "/handoffs", props.token, props.revision);
+  const [all, setAll] = useState(false);
+  if (list?.error) return <RequestMessage error={list.error} />;
+  if (!list?.data?.total) return null;
+  const { rows, total } = list.data;
+  return <section className="panel sent-list" aria-label="Sent by the optometrist"><h2>Sent by the optometrist</h2>
+    <ul>{rows.slice(0, all ? rows.length : 3).map((row) => <li key={row.id}>
+      <span><strong>{row.patientName}</strong><small>{row.patientNumber} · {timestamp(row.createdAt)}</small></span>
+      <button type="button" className="link" aria-label={"Job without a sale for " + row.patientName}
+        onClick={() => props.navigate(counterRoute("/jobs", props.branchId, { new: "1", handoff: row.id }))}>Job without a sale</button>
+      {onChoose && <button type="button" className="secondary" aria-label={"Start sale for " + row.patientName} onClick={() => onChoose(row.patientId)}>Start sale</button>}
+    </li>)}</ul>
+    {!all && rows.length > 3 && <button type="button" className="link" onClick={() => setAll(true)}>Show all {total}</button>}
+  </section>;
+}
+
 export function Checkout(props: OperationView & { handoffId?: string; patientId?: string }) {
   const online = props.sync.connection === "online";
   const base = operationsPath(props);
@@ -189,6 +207,7 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
     return true;
   }
   const add = (product: Product) => { if (setQuantity(product, (cart[product.id]?.quantity ?? 0) + 1, setProductError)) { setScanned(`Added ${product.name}.`); return true; } return false; };
+  function choose(id: string) { setCustomerId(id); setDiscount("none"); setReferrer(null); }
   function restart() {
     setCart({}); setCustomerId(""); setDiscount("none"); setReferrer(null); setAccountId(""); setTerms("full"); setCustom(""); setTender("cash");
     setCash(""); setError(""); setProductError(""); setScanned(""); setQuoted(undefined); setReviewing(false); setDone(undefined); props.setDirty(false);
@@ -277,11 +296,13 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
       <p className="muted">Payments are counted against your open shift.</p>
       <RequestMessage error={mutation.error} />
       <div className="actions"><button disabled={mutation.busy} onClick={() => void mutation.save(base + "/shifts", "POST", undefined, "Cash shift opened.")}>Open cash shift</button></div></section>}
+    {online && checkout && !shift && <SentPrescriptions props={props} base={clinical} />}
     {shift && (checkout?.checkoutEnabled || !online) && <div className="checkout-layout">
       <div className="sale-main">
         <CustomerCard props={props} base={clinical} patient={patient} loading={Boolean(person && !patient && !record?.error)} disabled={frozen} locked={Boolean(props.handoffId)}
-          error={record?.error ?? handoff?.error ?? (handoff?.data && !handoff.data.valid ? "This prescription is no longer current. Ask the optometrist for a new handoff." : undefined)}
-          onChoose={(id) => { setCustomerId(id); setDiscount("none"); setReferrer(null); }} />
+          error={record?.error ?? handoff?.error ?? (handoff?.data && !handoff.data.valid ? "This prescription is no longer current. Ask the optometrist to send a new one." : undefined)}
+          onChoose={choose} />
+        {online && !person && !props.handoffId && !frozen && !done && <SentPrescriptions props={props} base={clinical} onChoose={choose} />}
         <section className="panel">
           <h2>Products</h2>
           <form onSubmit={(event) => {

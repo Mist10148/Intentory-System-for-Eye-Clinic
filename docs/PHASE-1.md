@@ -9,7 +9,7 @@ Follow [local setup](PHASE-0.md#p04--verify-locally) and use `AUTH_MODE=demo` in
 | Sign in as | Local check |
 | --- | --- |
 | Demo Owner | Open both branches. Add and edit an empty branch, review archived locations, manage staff branch roles, and add or edit a catalog variant. |
-| Demo Counter Staff | Switch between its assigned branches. Find a SKU, open a branch position, configure its reorder override, and post and review a receipt, issue or count. As the owner, remove one of its branches under **Branches > Staff access**, then check that the branch can no longer be opened. Add it back afterwards. |
+| Demo Counter Staff | Switch between its assigned branches. Find a SKU, open a branch position, configure its reorder override, and post and review a receipt, issue or count. As the owner, remove one of its branches under **Settings > Branches > Staff access**, then check that the branch can no longer be opened. Add it back afterwards. |
 | Demo Optometrist | See assigned branch context without stock management. |
 
 These match the only three staff roles. If you run `npm run db:seed` without `npm run db:seed:demo`, the sign-in page also lists **Demo Cashier**. It is a second counter staff account limited to Iloilo City, kept for the automated checks. The [run guide](RUNNING.md) uses both commands and shows three accounts.

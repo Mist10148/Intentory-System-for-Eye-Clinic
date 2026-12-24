@@ -103,7 +103,8 @@ try {
   await page.locator("#password").fill("synthetic-new");
   await click("Sign in");
   await page.locator("#phone-more").click();
-  await page.getByRole("link",{name:"Access management"}).click();
+  await page.getByRole("link",{name:"Settings"}).click();
+  await page.getByRole("button",{name:"Staff sign-in"}).click();
   await page.getByText("Pending requests").waitFor();
   await page.getByText("Invite staff").waitFor();
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

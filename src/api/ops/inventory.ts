@@ -53,9 +53,11 @@ export function registerInventory(app: FastifyInstance, pool: Pool, currentActor
          (COALESCE(v.on_hand,0)-COALESCE(v.reserved,0))::double precision AS available,
          v.reorder_override AS "reorderOverride",
          COALESCE(v.reorder_override,p.reorder_point) AS "reorderPoint",
-         COALESCE(v.on_hand,0)-COALESCE(v.reserved,0) <= COALESCE(v.reorder_override,p.reorder_point) AS low
+         COALESCE(v.on_hand,0)-COALESCE(v.reserved,0) <= COALESCE(v.reorder_override,p.reorder_point) AS low,
+         pr.unit_price::float8 AS "unitPrice"
        FROM ops.products p CROSS JOIN ops.branches b
        LEFT JOIN ops.position_balances v ON v.branch_id=b.id AND v.product_id=p.id
+       LEFT JOIN ops.checkout_prices pr ON pr.branch_id=b.id AND pr.product_id=p.id
        WHERE b.id = ANY($1::uuid[]) AND ($2::uuid IS NULL OR p.id=$2)
          AND ($3::text IS NULL OR strpos(lower(concat_ws(' ',p.sku,p.barcode,p.name,p.category,p.variant)),lower($3))>0)
          AND ($4::text IS NULL OR p.category=$4)

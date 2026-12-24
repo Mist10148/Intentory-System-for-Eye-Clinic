@@ -15,7 +15,7 @@ What each role does in a normal day. Practice with the demo accounts before usin
 | --- | --- |
 | Opening | Open **New sale** and start your cash shift with the counted opening cash. Press **Prepare device** so cash sales keep working if the internet drops. |
 | Selling | Scan or search for the item, choose the customer if there is one, take payment, then complete the sale. |
-| Made-to-order glasses | Choose a customer with a current prescription. The frame and lenses are reserved for the job, and stock leaves only at pickup. |
+| Made-to-order glasses | Pick the patient under **Sent by the optometrist** at the top of the sale, or search for a customer with a current prescription. The frame and lenses are reserved for the job, and stock leaves only at pickup. |
 | Job progress | Open **Job orders** and move the card as the work moves. Collect the balance before handing over. |
 | Deliveries and transfers | Count the items, then receive them under **Purchasing** or **Transfers**. Enter what actually arrived. |
 | Wrong stock number | Recount the item, then open it in **Inventory** and post a **Physical count** with the reason. Never sell or adjust around it. |
@@ -30,7 +30,7 @@ What each role does in a normal day. Practice with the demo accounts before usin
 | New patient | If the app shows a possible match, open it before adding a new record. |
 | During an exam | Start the exam from the patient. Your entries save as a draft while you type. |
 | After an exam | Check the comparison with the last visit, then sign. A signed exam cannot be erased. Corrections are added as a new version with a reason. |
-| Prescription | Issue it from the signed exam, print it, and send it to the counter if the patient will buy glasses. |
+| Prescription | Issue it from the signed exam, print it, and press **Send to the counter** if the patient will buy glasses. |
 | Follow-up | Open the patient's **Recalls** tab and queue a reminder when the next exam is due. |
 
 The app shows differences between visits. It does not suggest a diagnosis.
@@ -41,8 +41,9 @@ The app shows differences between visits. It does not suggest a diagnosis.
 | --- | --- |
 | Each morning | Read **Owner alerts** and the dashboard's **Needs attention** list. |
 | During the day | Approve refunds, and review shifts that closed over or short. |
-| Each week | Compare branches under **Analytics**. Check the **Activity log** for changes you do not recognize. |
+| Each week | Compare branches under **Analytics**. Check **Settings > Activity log** for changes you do not recognize. |
 | Each month | Check license dates and files under **Staff records**. |
+| New item | Add it under **Inventory**, then set its price for each branch. It cannot be sold without one. |
 | Staff changes | Add or remove access as soon as someone starts, moves branch or leaves. |
 | Lost device | Stop it under **Sync queue > Devices ready for offline use**, then change that person's password. |
 

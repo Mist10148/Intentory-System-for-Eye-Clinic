@@ -12,7 +12,7 @@ Phase 3 implements [P3.1–P3.5](PHASES.md#phase-3--clinical-records-and-prescri
 
 1. Record the exam fields for three synthetic visits. Validate OD/OS axis, optional measurements, OD/OS/OU diagnoses and total or paired PD. Save a private document on a visit and verify download and export require an optometrist.
 2. Compare the visits, including a 0.25 D change and a 0.50 D change. Check the signed differences, inclusive highlight and all-visit trend table. Use **Copy previous values** on a draft, finalize and amend. Review both versions.
-3. Issue and print an Rx with the clinician's configured license. Amend the visit and issue another version. Verify the first version still prints its saved values. Use **Start sale handoff** and confirm the receiving counter sees the canonical patient and exact prescription reference with limited fields. Follow the [Phase 4 walkthrough](PHASE-4.md#counter-and-dispensing-walkthrough) to continue into checkout.
+3. Issue and print an Rx with the clinician's configured license. Amend the visit and issue another version. Verify the first version still prints its saved values. Use **Send to the counter** and confirm the counter's **Sent by the optometrist** list in New sale shows the canonical patient and exact prescription reference with limited fields. Follow the [Phase 4 walkthrough](PHASE-4.md#counter-and-dispensing-walkthrough) to continue into checkout.
 4. Open the **Recalls** tab of a patient who is due and agreed to reminders, and queue one. Verify it is recorded once, and that a patient who did not agree cannot be queued. The app does not send patient reminders yet. The demo only marks one as sent. Live sending requires a clinic-approved provider and configuration.
 
 ## Public booking

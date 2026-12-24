@@ -814,3 +814,11 @@ img.avatar {object-fit:cover}
 .check-list legend {font-weight:600;padding:0}
 .inline-label {display:flex;align-items:center;gap:8px}
 .sync-indicator .link {color:var(--late);font:inherit;font-weight:700;min-height:0;padding:0}
+.item-price {max-width:560px;margin-bottom:16px}
+.item-price form {grid-template-columns:minmax(0,180px) auto;justify-content:start}
+.price-list form>.notice {grid-column:1/-1;margin:0}
+.sent-list ul {list-style:none;margin:0;padding:0}
+.sent-list li {display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 0;border-top:1px solid var(--border)}
+.sent-list li:first-child {border-top:0}
+.sent-list li>span {flex:1 1 180px}
+.sent-list small {display:block;color:var(--muted);font-size:13px}

@@ -290,6 +290,7 @@ export function Transfers(props: ViewProps & Params) {
       <RequestMessage error={result?.error} loading={!result} />
       {result?.data && <RecentMovements props={props} rows={result.data.rows} />}
       <button className="link" onClick={() => props.navigate(link({}))}>See all transfers</button>
+      <button className="link" onClick={() => props.navigate("/ledger?" + query({ branch: props.branchId }))}>See all stock movements</button>
     </section>
   </div>;
 }

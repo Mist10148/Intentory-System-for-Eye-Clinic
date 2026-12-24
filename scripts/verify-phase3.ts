@@ -188,7 +188,14 @@ export async function verifyPhase3(connectionString: string) {
     assert.equal((await expect(call("GET", base + slipPath, clinician))).snapshot.newODSphere, "-3.00");
     await expect(call("POST", base + `/prescriptions/${firstRx.id}/handoff`, clinician), 409);
     const handoff = await expect(call("POST", base + `/prescriptions/${newRx.id}/handoff`, clinician));
-    assert.equal((await expect(call("GET", base + "/handoffs", cashier))).rows[0].id, handoff.id);
+    const sent = await expect(call("GET", base + "/handoffs", cashier));
+    assert.deepEqual([sent.rows[0].id, sent.rows[0].patientId], [handoff.id, id]);
+    // A prescription sent long ago, or replaced by a newer one, no longer waits at the counter.
+    const waits = async () => (await expect(call("GET", base + "/handoffs", cashier))).rows.some((row: { id: string }) => row.id === handoff.id);
+    await pool.query("UPDATE ops.dispensing_handoffs SET created_at=now()-interval '15 days' WHERE id=$1", [handoff.id]);
+    assert.equal(await waits(), false);
+    await pool.query("UPDATE ops.dispensing_handoffs SET created_at=now() WHERE id=$1", [handoff.id]);
+    assert.equal(await waits(), true);
     assert.equal((await expect(call("GET", remote + "/handoffs", alternate))).total, 0);
     const counter = await expect(call("GET", base + `/handoffs/${handoff.id}`, cashier));
     assert.equal(counter.patientId, id);

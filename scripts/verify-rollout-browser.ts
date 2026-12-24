@@ -179,3 +179,94 @@ export async function verifyRolloutBrowser(browser: Browser, origin: string, db:
     } finally { await context.close(); }
   }
 }
+
+// Setup, prices, stock history and sent prescriptions live inside other screens. Older links still reach them.
+export async function verifyMovedScreens(browser: Browser, origin: string, db: Pool) {
+  const { rows: [sent] } = await db.query(`SELECT h.id,h.branch_id AS branch,p.id AS patient,concat_ws(' ',p.first_name,p.last_name) AS name
+    FROM ops.dispensing_handoffs h JOIN ops.prescriptions r ON r.id=h.prescription_id JOIN ops.encounters e ON e.id=r.encounter_id AND e.version=r.encounter_version
+    JOIN ops.patients p ON p.id=h.patient_id AND p.merged_into IS NULL JOIN ops.branches b ON b.id=p.home_branch_id AND b.id=h.branch_id
+    WHERE r.valid_until>=current_date AND b.code='ILOILO-CITY-DEMO'
+      AND NOT EXISTS (SELECT 1 FROM ops.prescriptions n WHERE n.patient_id=p.id AND n.created_at>r.created_at) ORDER BY h.created_at DESC LIMIT 1`);
+  assert(sent, "The clinical checks leave a current prescription to send");
+  const { rows: [product] } = await db.query("SELECT id,name FROM ops.products WHERE sku='FRAME-DEMO-01'");
+  const scope = "?branch=" + sent.branch;
+  const price = async () => (await db.query("SELECT unit_price::int AS price FROM ops.checkout_prices WHERE branch_id=$1 AND product_id=$2", [sent.branch, product.id])).rows[0]?.price;
+  const before = await price();
+  assert(before);
+  for (const width of [320, 1280]) {
+    const context = await browser.newContext({ viewport: { width, height: 900 }, hasTouch: width < 1100 });
+    try {
+      const page = await context.newPage();
+      const signOut = async () => { await page.getByRole("button", { name: "Sign out" }).click(); await page.getByText("Staff sign-in").waitFor(); };
+      await page.goto(origin + "/settings");
+      await signIn(page, "Demo Owner");
+      const menu = await page.locator("#workspace-nav a").allTextContents();
+      for (const gone of ["Branches", "Counter setup", "Clinical settings", "Checkout prices", "Stock ledger", "Prescription handoffs", "Activity log"]) assert(!menu.includes(gone), gone + " left the menu");
+      assert(menu.includes("Settings"));
+      await page.getByRole("button", { name: "Add branch" }).waitFor();
+      await reflows(page);
+      for (const [tab, text] of [["Discounts, tax and accounts", "Which branch’s setup?"], ["Diagnoses and licenses", "Diagnosis catalog"], ["Activity log", "Every change to items"]] as const) {
+        await page.getByRole("button", { name: tab }).click();
+        await page.getByText(text).first().waitFor();
+        assert.equal(await page.getByRole("heading", { level: 1 }).textContent(), "Settings");
+        await reflows(page);
+      }
+      await page.goto(origin + "/branches");
+      await page.getByRole("button", { name: "Add branch" }).waitFor();
+
+      // Prices: a missing one is called out, and can be set from the list or the item.
+      await db.query("DELETE FROM ops.checkout_prices WHERE branch_id=$1 AND product_id=$2", [sent.branch, product.id]);
+      await page.goto(origin + "/inventory" + scope);
+      await page.getByRole("button", { name: "Set prices" }).click();
+      await page.getByLabel(/^Only items with no price/).check();
+      const field = page.getByLabel("Price of " + product.name + " at", { exact: false }).and(page.locator("input"));
+      await field.fill("1234.50");
+      await reflows(page);
+      await page.getByRole("button", { name: "Save price of " + product.name + " at" }).click();
+      await page.getByText("Price of " + product.name, { exact: false }).and(page.locator(".success")).waitFor();
+      assert.equal(await price(), 123450);
+      await page.goto(origin + "/prices" + scope);
+      await page.getByRole("region", { name: "Selling prices" }).waitFor();
+      await page.goto(origin + "/inventory" + scope + "&item=" + product.id + "&position=" + sent.branch);
+      await field.fill(String(before / 100));
+      await page.getByRole("button", { name: "Save price of " + product.name + " at" }).click();
+      await page.locator(".success").waitFor();
+      assert.equal(await price(), before);
+      await page.getByRole("button", { name: "View stock history" }).click();
+      await page.getByRole("heading", { name: "Stock history" }).waitFor();
+      await page.getByRole("button", { name: "Back to item" }).click();
+      await page.getByRole("heading", { name: product.name }).waitFor();
+      await page.goto(origin + "/transfers");
+      await page.getByRole("button", { name: "See all stock movements" }).click();
+      await page.getByRole("button", { name: "Back to inventory" }).waitFor();
+      await reflows(page);
+      await signOut();
+
+      // The optometrist sends a prescription and the counter finds the patient at the top of the sale.
+      await db.query("UPDATE ops.dispensing_handoffs SET created_at=clock_timestamp() WHERE id=$1", [sent.id]);
+      await page.goto(origin + "/patients" + scope + "&patient=" + sent.patient + "&tab=prescriptions");
+      await signIn(page, "Demo Optometrist");
+      await page.getByRole("button", { name: "Send to the counter" }).click();
+      await page.getByText("Prescription sent. The counter can open").waitFor();
+      await signOut();
+      await page.goto(origin + "/handoffs" + scope);
+      await signIn(page, "Demo Counter Staff");
+      const list = page.getByRole("region", { name: "Sent by the optometrist" });
+      await list.waitFor();
+      await reflows(page);
+      const openShift = page.getByRole("button", { name: "Open cash shift", exact: true });
+      const start = list.getByRole("button", { name: "Start sale for " + sent.name });
+      await openShift.or(start).first().waitFor();
+      if (await openShift.isVisible()) await openShift.click();
+      await start.click();
+      await page.locator(".sale-person").getByText(/ · Rx .*OD /).waitFor();
+      assert.equal(await list.count(), 0, "The list closes once a customer is chosen");
+      await page.getByRole("button", { name: "Walk-in" }).click();
+      await list.getByRole("button", { name: "Job without a sale for " + sent.name }).click();
+      await page.getByRole("heading", { name: "New standalone job" }).waitFor();
+      await page.locator("#content").getByText(sent.name).waitFor();
+      await reflows(page);
+      console.log("Settings, prices, stock history and sent prescriptions passed at " + width + " CSS px.");
+    } finally { await context.close(); }
+  }
+}

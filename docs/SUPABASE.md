@@ -33,7 +33,7 @@ Enable email signups and email confirmation. Set Site URL to the clinic web orig
 
 Also include `{{ .Token }}` as plain text in Reset password. Both reset methods use the same email. The link opens a password form and the code can be entered under Forgot password. Use one method per message. Request a fresh email after an expired or consumed credential.
 
-A verified applicant appears under More → Access management. Verify the person independently, then enter a name and select each authorized role per branch. Owners can also invite a new email directly. A successful provider invitation creates a staff mapping for that UUID. If delivery or a database commit is uncertain, reconcile Authentication → Users against staff and pending requests before retrying. An email alone grants no access.
+A verified applicant appears under More → Settings → Staff sign-in. Verify the person independently, then enter a name and select each authorized role per branch. Owners can also invite a new email directly. A successful provider invitation creates a staff mapping for that UUID. If delivery or a database commit is uncertain, reconcile Authentication → Users against staff and pending requests before retrying. An email alone grants no access.
 
 Run `npm run check:accounts` after building and seeding the loopback test database. This uses a simulated provider. Before deployment verify signup, approval, invitation acceptance, both recovery methods, expiry and mail delivery in a separate test project.
 

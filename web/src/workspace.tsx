@@ -8,11 +8,11 @@ import { Branches } from "./branches";
 import { Inventory, Ledger } from "./inventory";
 import { Purchasing } from "./purchasing";
 import { Transfers } from "./transfers";
-import { ClinicalAdmin, Handoffs, Patients } from "./clinical";
+import { ClinicalAdmin, Patients } from "./clinical";
 import { Appointments } from "./clinical-appointments";
 import { MyAttendance } from "./staff-time";
 import { Checkout } from "./checkout";
-import { PriceSettings, SyncQueue } from "./operations";
+import { SyncQueue } from "./operations";
 import { useOfflineSync } from "./offline-sync";
 import { OpticalJobs } from "./optical-jobs";
 import { CounterSales, CounterSettingsView, CounterShifts } from "./counter-records";
@@ -109,7 +109,15 @@ export function Workspace({ token, seedSession, signOut }: {
   const clinicianBranch = session.branches.find((item) => item.active && item.roles.includes("optometrist"));
   const counterBranch = session.branches.find((item) => item.active && item.roles.includes("counter"));
   const landing = clinicianBranch ? `/patients?branch=${clinicianBranch.id}`
-    : owner ? "/dashboard" : counterBranch ? `/checkout?branch=${counterBranch.id}` : "/branches";
+    : owner ? "/dashboard" : counterBranch ? `/checkout?branch=${counterBranch.id}` : "/my-attendance";
+  // Older links and bookmarks still open the screen that took over.
+  const moved = ({ "/branches": owner ? "/settings" : "/my-attendance", "/prices": "/inventory",
+    "/handoffs": counterBranch ? "/checkout" : "/patients" } as Record<string, string>)[url.pathname];
+  if (moved) {
+    url.searchParams.delete("page");
+    if (url.pathname === "/prices") url.searchParams.set("view", "prices");
+    url.pathname = moved;
+  }
   const route = url.pathname === "/" ? new URL(landing, window.location.origin) : url;
   const effectiveBranch = route.searchParams.get("branch") || "";
   const selected = session.branches.find((item) => item.id === effectiveBranch);
@@ -119,7 +127,6 @@ export function Workspace({ token, seedSession, signOut }: {
   const hasRole = (roles: string[]) => (selected ? [selected] : session.branches)
     .some((branch) => branch.roles.some((role) => roles.includes(role)));
   const canFindPatients = owner || hasRole(["optometrist", "counter"]);
-  const canHandOff = hasRole(["optometrist", "counter"]);
   const canSchedule = hasRole(["optometrist", "counter"]);
   const canCheckout = hasRole(["counter"]);
   const canUseJobs = owner || hasRole(["counter", "optometrist"]);
@@ -194,28 +201,33 @@ export function Workspace({ token, seedSession, signOut }: {
   const scope = query({ branch: selected?.id || "" });
   const headings: Record<string, string> = {
     "/dashboard": "Dashboard", "/report-records": "Report records",
-    "/staff-records": "Staff records", "/my-attendance": "My attendance", "/access":"Access management",
-    "/analytics": "Analytics", "/performance": "Targets and commissions", "/owner-alerts": "Owner alerts", "/activity": "Activity log",
-    "/branches": "Branches", "/inventory": "Inventory", "/ledger": "Stock ledger",
+    "/staff-records": "Staff records", "/my-attendance": "My attendance",
+    "/analytics": "Analytics", "/performance": "Targets and commissions", "/owner-alerts": "Owner alerts",
+    "/inventory": "Inventory", "/ledger": "Stock history",
     "/purchasing": "Purchasing", "/transfers": "Stock transfers",
-    "/patients": "Patient records", "/handoffs": "Prescription handoffs", "/appointments": "Appointments", "/clinical-admin": "Clinical settings",
-    "/checkout": "New sale", "/sync": "Sync queue", "/prices": "Checkout prices",
-    "/jobs": "Job orders", "/sales": "Sales and balances", "/shifts": "Close shift", "/counter-settings": "Counter setup",
+    "/patients": "Patient records", "/appointments": "Appointments",
+    "/checkout": "New sale", "/sync": "Sync queue",
+    "/jobs": "Job orders", "/sales": "Sales and balances", "/shifts": "Close shift",
   };
+  const settings = ([[owner, "/settings", "Branches"], [owner, "/counter-settings", "Discounts, tax and accounts"],
+    [owner, "/clinical-admin", "Diagnoses and licenses"], [manageAccess, "/access", "Staff sign-in"], [owner, "/activity", "Activity log"],
+  ] as const).filter(([visible]) => visible);
+  const inSettings = settings.some(([, path]) => path === section);
+  const menuItem = exam ? "/eye-exams" : inSettings ? "/settings" : section === "/ledger" ? "/inventory" : section;
   const localRoute = section === "/checkout" || section === "/sync";
   const waiting = sync.entries.filter((entry) => entry.status === "pending").length;
   const failed = sync.entries.filter((entry) => entry.status === "review").length;
   const secondary = [
     [owner,"/dashboard","Dashboard"],
-    [owner,"/staff-records","Staff records"], [manageAccess,"/access","Access management"],
-    [owner,"/analytics","Analytics"], [owner,"/performance","Targets and commissions"], [owner,"/owner-alerts","Owner alerts"], [owner,"/activity","Activity log"],
-    [true,"/branches","Branches"], [canReadStock,"/inventory","Inventory"], [canReadStock,"/purchasing","Purchasing"],
-    [canReadStock,"/transfers","Transfers"], [canReadStock,"/ledger","Stock ledger"], [canFindPatients,"/patients","Patients"],
-    [owner || hasRole(["optometrist"]),"/eye-exams","Eye exams"], [canHandOff,"/handoffs","Prescription handoffs"], [canSchedule,"/appointments","Appointments"],
-    [owner,"/clinical-admin","Clinical settings"], [canCheckout,"/checkout","Sales"],
+    [owner,"/staff-records","Staff records"],
+    [owner,"/analytics","Analytics"], [owner,"/performance","Targets and commissions"], [owner,"/owner-alerts","Owner alerts"],
+    [canReadStock,"/inventory","Inventory"], [canReadStock,"/purchasing","Purchasing"],
+    [canReadStock,"/transfers","Transfers"], [canFindPatients,"/patients","Patients"],
+    [owner || hasRole(["optometrist"]),"/eye-exams","Eye exams"], [canSchedule,"/appointments","Appointments"],
+    [canCheckout,"/checkout","Sales"],
     [canUseJobs,"/jobs","Job orders"], [canReviewSales,"/sales","Sales and balances"],
-    [canReviewSales,"/shifts","Close shift"], [owner,"/counter-settings","Counter setup"],
-    [owner,"/prices","Checkout prices"], [true,"/my-attendance","My attendance"], [true,"/sync","Sync queue"],
+    [canReviewSales,"/shifts","Close shift"],
+    [true,"/my-attendance","My attendance"], [true,"/sync","Sync queue"], [owner,"/settings","Settings"],
   ] as const;
   const order = ["/dashboard","/analytics","/inventory","/transfers","/patients","/eye-exams","/jobs"];
   // The counter starts from the sale; the owner starts from the numbers.
@@ -223,13 +235,13 @@ export function Workspace({ token, seedSession, signOut }: {
   order.push("/shifts");
   const primary = order.flatMap((key) => secondary.filter(([visible,path]) => visible && path === key));
   const extra = secondary.filter(([visible,path]) => visible && !order.includes(path));
-  const priority = owner ? ["/dashboard", canCheckout ? "/checkout" : "/shifts", "/jobs"] : [canCheckout ? "/checkout" : canHandOff ? "/patients" : "/dashboard",
+  const priority = owner ? ["/dashboard", canCheckout ? "/checkout" : "/shifts", "/jobs"] : [canCheckout ? "/checkout" : canFindPatients ? "/patients" : "/dashboard",
     canCheckout ? "/jobs" : "/appointments", "/sync"];
   const phonePrimary = priority.flatMap((path) => secondary.filter((entry) => entry[0] && entry[1] === path));
   function nav(path: string, label: string) {
     const href = path === "/eye-exams" ? "/patients?" + query({branch:effectiveBranch || clinicianBranch?.id || "",tab:"checkups",
       patient:section === "/patients" ? route.searchParams.get("patient") || "" : ""}) : path + (scope ? "?" + scope : "");
-    return <a key={path} href={href} aria-current={(exam ? "/eye-exams" : section) === path ? "page" : undefined}
+    return <a key={path} href={href} aria-current={menuItem === path ? "page" : undefined}
       onClick={(event) => { if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); navigate(href); } }}><Icon path={path} /><span>{label}</span></a>;
   }
 
@@ -240,7 +252,7 @@ export function Workspace({ token, seedSession, signOut }: {
         <Brand />
         <nav id="workspace-nav" aria-label="Workspace">
           {primary.map(([,path,label]) => nav(path,label))}
-          <details open={extra.some(([,path]) => path === section)}>
+          <details open={extra.some(([,path]) => path === menuItem)}>
             <summary><Icon path="more" />More</summary>
             {extra.map(([,path,label]) => nav(path,label))}
           </details>
@@ -274,7 +286,10 @@ export function Workspace({ token, seedSession, signOut }: {
         </div>
       </header>
       <main id="content" data-view={section}>
-        <div className="page-heading"><h1 ref={heading} tabIndex={-1}>{exam ? route.searchParams.get("create")==="1" ? "New eye exam" : "Eye exams" : headings[section] ?? "View unavailable"}</h1><p className="eyebrow">{(!exam && subtitle.section === section && subtitle.text) || (subtitles[section] ?? context + " · " + day)}</p><div className="heading-tools" ref={setHeadingTools} /></div>
+        <div className="page-heading"><h1 ref={heading} tabIndex={-1}>{exam ? route.searchParams.get("create")==="1" ? "New eye exam" : "Eye exams" : inSettings ? "Settings" : headings[section] ?? "View unavailable"}</h1><p className="eyebrow">{(!exam && subtitle.section === section && subtitle.text) || (subtitles[section] ?? context + " · " + day)}</p><div className="heading-tools" ref={setHeadingTools} /></div>
+        {inSettings && <div className="cats" role="group" aria-label="Settings sections">{settings.map(([, path, label]) =>
+          <button key={path} className={path === section ? "" : "secondary"} aria-pressed={path === section}
+            onClick={() => navigate(path + (scope ? "?" + scope : ""))}>{label}</button>)}</div>}
         {message && <p className="notice success" role="status">{message}</p>}
         {refreshed?.error && !localRoute ? <p role="alert" className="notice error">{refreshed.error}</p>
           : notInScope ? <p className="notice error" role="alert">This branch is outside your access.</p>
@@ -286,13 +301,12 @@ export function Workspace({ token, seedSession, signOut }: {
           : section === "/performance" && owner ? <ReportPerformance key={route.href} {...props} params={route.searchParams} />
           : section === "/activity" && owner ? <ActivityLog {...props} params={route.searchParams} />
           : section === "/owner-alerts" && owner ? <OwnerAlerts key={route.href} {...props} params={route.searchParams} />
-          : section === "/branches" ? <Branches key={effectiveBranch} {...props} />
+          : section === "/settings" && owner ? <Branches key={effectiveBranch} {...props} />
           : section === "/inventory" && canReadStock ? <Inventory key={route.href} {...props} params={route.searchParams} />
           : section === "/purchasing" && canReadStock ? <Purchasing key={route.href} {...props} params={route.searchParams} />
           : section === "/transfers" && canReadStock ? <Transfers key={route.href} {...props} params={route.searchParams} />
           : section === "/ledger" && canReadStock ? <Ledger key={route.href} {...props} params={route.searchParams} />
           : section === "/patients" && canFindPatients ? <Patients {...props} params={route.searchParams} />
-          : section === "/handoffs" && canHandOff ? <Handoffs key={route.href} {...props} params={route.searchParams} />
           : section === "/my-attendance" ? <MyAttendance key={route.href} {...props} />
           : section === "/appointments" && canSchedule ? <Appointments key={route.href} {...props} />
           : section === "/clinical-admin" && owner ? <ClinicalAdmin key={route.href} {...props} />
@@ -303,7 +317,6 @@ export function Workspace({ token, seedSession, signOut }: {
           : section === "/shifts" && canReviewSales ? <CounterShifts key={route.href} {...props} sync={sync}
             focusedShift={route.searchParams.get("shift") ?? undefined} />
           : section === "/counter-settings" && owner ? <CounterSettingsView key={effectiveBranch} {...props} />
-          : section === "/prices" && owner ? <PriceSettings key={effectiveBranch} {...props} />
           : section === "/sync" ? <SyncQueue {...props} sync={sync} shiftId={route.searchParams.get("shift") || undefined} />
           : <p className="notice error" role="alert">This view is unavailable for your account.</p>}
       </main>

@@ -134,10 +134,6 @@ export function registerOffline(app: FastifyInstance, pool: Pool, currentActor: 
       });
     });
 
-  app.get<{ Params: Branch }>("/api/operations/:branchId/prices", { schema: branchParams }, async (request) => {
-    requireOwner(await currentActor(request));
-    return (await pool.query(`${stockCatalog} ORDER BY p.name,p.id`, [request.params.branchId])).rows;
-  });
   app.put<{ Params: Branch; Body: Price }>("/api/operations/:branchId/prices",
     { schema: { ...branchParams, ...body({ productId: uuid, unitPrice }) } }, async (request) => {
       const actor = await currentActor(request);

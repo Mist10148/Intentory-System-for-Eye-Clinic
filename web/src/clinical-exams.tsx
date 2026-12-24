@@ -45,11 +45,14 @@ const acuityProblems = (values: ExamValues) => acuityFields.map(({ key }) => key
   const entry = String(values[key] ?? "").trim();
   return entry !== "" && readAcuity(entry) === null;
 });
-function startSale({ props, base }: PatientProps, mutation: ReturnType<typeof useSave>, prescription: string) {
-  void mutation.save<{ id: string }>(base + `/prescriptions/${prescription}/handoff`, "POST", undefined, "Handoff ready.", ({ id }) => {
-    const assigned = props.session.branches.find((branch) => branch.id === props.branchId);
-    props.navigate((assigned?.roles.includes("counter") ? "/checkout" : "/handoffs") + "?" + query({ branch: props.branchId, handoff: id }));
-  });
+const sells = (props: ViewProps) => Boolean(props.session.branches.find((branch) => branch.id === props.branchId)?.roles.includes("counter"));
+// Someone who also works the counter goes straight to the sale. Otherwise the patient appears in the counter's list.
+function startSale({ props, patient, base }: PatientProps, mutation: ReturnType<typeof useSave>, prescription: string) {
+  const counter = sells(props);
+  void mutation.save<{ id: string }>(base + `/prescriptions/${prescription}/handoff`, "POST", undefined,
+    counter ? "Prescription ready for the sale." : `Prescription sent. The counter can open ${patientName(patient)} in New sale.`, ({ id }) => {
+      if (counter) props.navigate("/checkout?" + query({ branch: props.branchId, handoff: id }));
+    });
 }
 const visitUrl = (props: ViewProps, id: string, visit: string) => patientRoute(props.branchId, { patient: id, tab: "checkups", visit });
 
@@ -291,7 +294,7 @@ function VisitView({ args, id, prior }: { args: PatientProps; id: string; prior?
     <RequestMessage loading={!found} error={found?.error || (visit && visit.patientId !== patient.id ? "Exam not found for this patient." : "")} />
     {visit?.patientId === patient.id && <>
       {rx && !editing && <div className="notice success exam-saved"><p>Exam saved to {patientName(patient)}'s record. The prescription is valid until {shortDate(rx.validUntil)}.</p>
-        <div className="actions"><button disabled={mutation.busy} onClick={() => startSale(args, mutation, rx.id)}>Start a sale with this prescription</button>
+        <div className="actions"><button disabled={mutation.busy} onClick={() => startSale(args, mutation, rx.id)}>{sells(props) ? "Start a sale with this prescription" : "Send to the counter"}</button>
           <button className="secondary" onClick={() => props.navigate(patientRoute(props.branchId, { patient: patient.id }))}>View record</button></div></div>}
       <section className="panel item-detail">
         <div className="record-header"><div><h2>Eye exam · {shortDate(visit.visitDate)}</h2>
@@ -466,7 +469,7 @@ export function PrescriptionList(args: PatientProps) {
       <RxValues snapshot={record.snapshot} compact />
       <div className="actions">
         <button className="secondary" onClick={() => setPrinting(record.id)}>Open printable slip</button>
-        {index === 0 && record.valid && <button disabled={mutation.busy} onClick={() => startSale(args, mutation, record.id)}>Start a sale</button>}
+        {index === 0 && record.valid && <button disabled={mutation.busy} onClick={() => startSale(args, mutation, record.id)}>{sells(props) ? "Start a sale" : "Send to the counter"}</button>}
       </div>
     </article>)}</div>
     <section className="panel visit-log"><h2>Visit history</h2>

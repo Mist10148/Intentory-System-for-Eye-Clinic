@@ -3,8 +3,8 @@ const LEGACY_SHELL = "optical-shell-v2";
 const SHELL_PATH = "/__optical_shell";
 const ASSETS = "X-Optical-Shell-Assets";
 let updates = Promise.resolve();
-const appRoutes = new Set(["/", "/branches", "/inventory", "/ledger", "/purchasing", "/transfers", "/patients",
-  "/handoffs", "/appointments", "/clinical-admin", "/booking", "/checkout", "/sync", "/prices",
+const appRoutes = new Set(["/", "/settings", "/inventory", "/ledger", "/purchasing", "/transfers", "/patients",
+  "/appointments", "/clinical-admin", "/booking", "/checkout", "/sync",
   "/jobs", "/sales", "/shifts", "/counter-settings"]);
 
 function updateShell(response) {
