@@ -29,7 +29,7 @@ function BranchChart({report,series}:{report:Analytics;series:Table}) {
     <div className="branch-table"><svg viewBox="0 0 900 240" aria-hidden="true">
       {[0,1,2,3,4].map(i => {
         const value = min+(max-min)*i/4;
-        return <g key={i}><line x1="96" x2="844" y1={y(value)} y2={y(value)} stroke="#e3e8f0"/>
+        return <g key={i}><line x1="96" x2="844" y1={y(value)} y2={y(value)} stroke="var(--border)"/>
           <text x="88" y={y(value)+4} textAnchor="end">{pesos(Math.round(value))}</text></g>;
       })}
       {series.rows.map((row,i) => i%Math.ceil(series.rows.length/7)===0 &&
