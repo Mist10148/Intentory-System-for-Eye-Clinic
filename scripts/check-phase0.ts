@@ -9,7 +9,9 @@ import pg from "pg";
 import { buildApp } from "../src/api/app.ts";
 import { createPool, requireSyntheticDatabase } from "../src/api/db/pool.ts";
 import { verifyActivity } from "./verify-activity.ts";
+import { sealPurpose, unseal } from "../src/api/ops/sealing.ts";
 import { verifyCreateOnce } from "./verify-create-once.ts";
+import { verifySealing } from "./verify-sealing.ts";
 import { verifyPhase1 } from "./verify-phase1.ts";
 import { verifyPhase2 } from "./verify-phase2.ts";
 import { verifyPhase3 } from "./verify-phase3.ts";
@@ -146,7 +148,7 @@ try {
     try {
       await clinicalDb.connect();
       const { rows } = await clinicalDb.query(
-        `SELECT d.content,r.snapshot,p.home_branch_id AS home,g.active FROM ops.patients p
+        `SELECT d.content,d.key_version AS version,r.snapshot,p.home_branch_id AS home,g.active FROM ops.patients p
          JOIN ops.clinical_documents d ON d.patient_id=p.id JOIN ops.prescriptions r ON r.patient_id=p.id
          JOIN ops.patient_grants g ON g.patient_id=p.id AND g.branch_id=$4
          WHERE p.id=$1 AND d.id=$2 AND r.id=$3`,
@@ -155,7 +157,7 @@ try {
       assert.equal(rows[0]?.home, clinical.branchId);
       assert.equal(rows[0]?.active, false);
       assert.equal(rows[0]?.snapshot.newODSphere, "-3.25");
-      assert.equal(rows[0]?.content.toString(), "%PDF-1.4\n% Synthetic test");
+      assert.equal(unseal(rows[0]?.content, rows[0]?.version, sealPurpose.clinicalFile(clinical.documentId)).toString(), "%PDF-1.4\n% Synthetic test");
       console.log("Phase 3 clinical records, revoked grant, prescription snapshot and attachment bytes restored.");
     } finally {
       await clinicalDb.end();
@@ -164,6 +166,7 @@ try {
   if (process.argv.includes("--phase5")) await verifyPhase5(restoredUrl.href);
   if (process.argv.includes("--activity")) await verifyActivity(restoredUrl.href);
   if (process.argv.includes("--activity")) await verifyCreateOnce(restoredUrl.href);
+  if (process.argv.includes("--activity")) await verifySealing(restoredUrl.href);
   if (process.argv.includes("--offline-browser") || process.argv.includes("--screens")) {
     const { verifyOfflineBrowser } = await import("./verify-offline-browser.ts");
     await verifyOfflineBrowser(restoredUrl.href,

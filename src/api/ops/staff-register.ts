@@ -4,6 +4,7 @@ import { inTransaction, requireOwner, writeQuery } from "./access.ts";
 import { dateField, validDate } from "./clinical-access.ts";
 import { createOnce } from "./create-once.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
+import { sealIdentifier, sealPurpose, unseal } from "./sealing.ts";
 import { body, idParams, object, text, uuid } from "./validation.ts";
 
 export const staffBase = "/api/staff-records";
@@ -83,7 +84,7 @@ export function registerStaffRegister(app: FastifyInstance, pool: Pool, currentA
         FROM ops.staff_records s JOIN ops.branches b ON b.id=s.branch_id
         JOIN ops.staff_record_flags f ON f.employee_id=s.id WHERE s.id=$1`, [request.params.id]);
       if (!employee) throw new OperationError(404, "Employee record not found.");
-      const { rows } = await db.query(`SELECT field,'••••'||CASE WHEN length(value)>4 THEN right(value,4) ELSE '' END AS masked
+      const { rows } = await db.query(`SELECT field,'••••'||coalesce(last_four,CASE WHEN length(value)>4 THEN right(value,4) ELSE '' END) AS masked
         FROM ops.staff_identifiers WHERE employee_id=$1 ORDER BY field`, [request.params.id]);
       return { ...employee, identifiers: rows };
     });
@@ -96,9 +97,11 @@ export function registerStaffRegister(app: FastifyInstance, pool: Pool, currentA
     const { id, field } = request.params;
     const value = request.body.value.trim();
     if (value) {
-      const { rowCount } = await writeQuery(pool, `INSERT INTO ops.staff_identifiers(employee_id,field,value)
-        SELECT id,$2,$3 FROM ops.staff_records WHERE id=$1
-        ON CONFLICT(employee_id,field) DO UPDATE SET value=excluded.value`, [id, field, value]);
+      const { sealed, lastFour, version } = sealIdentifier(value, id, field);
+      const { rowCount } = await writeQuery(pool, `INSERT INTO ops.staff_identifiers(employee_id,field,sealed,last_four,key_version)
+        SELECT id,$2,$3,$4,$5 FROM ops.staff_records WHERE id=$1
+        ON CONFLICT(employee_id,field) DO UPDATE SET value=NULL,sealed=excluded.sealed,last_four=excluded.last_four,
+          key_version=excluded.key_version`, [id, field, sealed, lastFour, version]);
       if (!rowCount) throw new OperationError(404, "Employee record not found.");
     } else {
       await writeQuery(pool, "DELETE FROM ops.staff_identifiers WHERE employee_id=$1 AND field=$2", [id, field]);
@@ -111,13 +114,14 @@ export function registerStaffRegister(app: FastifyInstance, pool: Pool, currentA
   }, async (request) => {
     const actor = await currentActor(request);
     const result = await inTransaction(pool, async (db) => {
-      const { rows: [row] } = await db.query<{ branch_id: string; value: string | null }>(`SELECT s.branch_id,i.value
+      const { rows: [row] } = await db.query<{ branch_id: string; value: string | null; sealed: Buffer | null; version: number | null }>(`SELECT s.branch_id,i.value,i.sealed,i.key_version AS version
         FROM ops.staff_records s LEFT JOIN ops.staff_identifiers i ON i.employee_id=s.id AND i.field=$2 AND $3
         WHERE s.id=$1`, [request.params.id, request.params.field, actor.owner]);
       if (row) await db.query(`INSERT INTO ops.staff_identifier_audit(actor_id,employee_id,branch_id,field,outcome)
         VALUES ($1,$2,$3,$4,$5)`, [actor.id, request.params.id, row.branch_id, request.params.field,
-        actor.owner ? row.value === null ? "missing" : "revealed" : "denied"]);
-      return row?.value ?? null;
+        actor.owner ? row.value === null && row.sealed === null ? "missing" : "revealed" : "denied"]);
+      if (!row?.sealed) return row?.value ?? null;
+      return unseal(row.sealed, row.version, sealPurpose.identifier(request.params.id, request.params.field)).toString();
     });
     requireOwner(actor);
     if (result === null) throw new OperationError(404, "Identifier not recorded.");

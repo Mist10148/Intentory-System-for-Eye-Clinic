@@ -20,6 +20,7 @@
     "db:local:status": "node --env-file-if-exists=.env scripts/local-db.ts status",
     "db:local:reset": "node --env-file-if-exists=.env scripts/local-db.ts reset",
     "db:migrate": "node --env-file-if-exists=.env src/api/db/migrate.ts",
+    "db:encrypt": "node --env-file-if-exists=.env src/api/db/encrypt-records.ts",
     "db:seed": "node --env-file-if-exists=.env src/api/db/seed.ts",
     "db:seed:demo": "node --env-file-if-exists=.env src/api/db/seed-demo.ts",
     "check:accounts": "node --env-file-if-exists=.env scripts/check-accounts.ts",

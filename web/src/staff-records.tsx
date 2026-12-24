@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { api, download, useData, write } from "./api";
+import { api, downloadFile, useData, write } from "./api";
 import { manilaTime, pesos, ReportLink, ReportTable } from "./reporting";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 
@@ -143,7 +143,7 @@ function StaffDocuments({ employee, ...props }: ViewProps & { employee: Employee
     <RequestMessage error={error || save.error || result?.error} loading={!result} />
     {result?.data && <ReportTable title="Private documents" headings={["Type", "File", "Expiry", "Added"]} rows={result.data.map((doc) => [
       fileKinds[doc.kind], <button className="secondary" onClick={() => {
-        setError(""); void download(path + "/" + doc.id, props.token, doc.name).catch((problem: Error) => setError(problem.message));
+        setError(""); void downloadFile(path + "/" + doc.id, props.token, doc.name).catch((problem: Error) => setError(problem.message));
       }}>Download {doc.name}</button>, doc.expiresOn ?? "—", manilaTime(doc.createdAt),
     ])} />}
     <form className="report-form-grid" onSubmit={submit}>

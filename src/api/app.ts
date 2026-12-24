@@ -21,6 +21,7 @@ import { registerStaffOperations } from "./ops/staff-operations.ts";
 import { registerPerformance } from "./ops/performance.ts";
 import { registerOwnerAlerts } from "./ops/owner-alerts.ts";
 import { registerActivity } from "./ops/activity.ts";
+import { registerFileLinks } from "./ops/file-links.ts";
 import { registerAnalytics } from "./ops/analytics.ts";
 
 // Names the value a person can change. Constraints that only guard against repeat posting use the fallback.
@@ -42,7 +43,8 @@ const duplicateMessages: Record<string, string> = {
 };
 
 export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { mode: "disabled" }) {
-  const app = Fastify({ logger: true, logController: new LogController({ disableRequestLogging: true }) });
+  // Signed file links are longer than the default limit of 100 characters.
+  const app = Fastify({ logger: true, routerOptions: { maxParamLength: 600 }, logController: new LogController({ disableRequestLogging: true }) });
   app.addHook("onResponse", async (request, reply) => {
     const route = request.routeOptions.url;
     if (route?.startsWith("/api/counter/") || route?.startsWith("/api/operations/")) {
@@ -146,6 +148,7 @@ export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { 
   registerOwnerAlerts(app, pool, currentActor, identity.mode);
   registerAnalytics(app, pool, currentActor);
   registerActivity(app, pool, currentActor);
+  registerFileLinks(app, pool);
 
   return app;
 }

@@ -1,10 +1,13 @@
 import { Buffer } from "node:buffer";
+import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { requireOwner } from "./access.ts";
 import { dateField, validDate } from "./clinical-access.ts";
 import { createOnce } from "./create-once.ts";
+import { fileLink } from "./file-links.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
+import { seal, sealPurpose } from "./sealing.ts";
 import { staffBase } from "./staff-register.ts";
 import { body, idParams, object, text, uuid } from "./validation.ts";
 
@@ -39,23 +42,24 @@ export function registerStaffDocuments(app: FastifyInstance, pool: Pool, current
       throw new OperationError(400, "Choose a valid PDF, PNG or JPEG up to 2 MiB. Staff photos must be images.");
     }
     const created = await createOnce(pool, request, actor, async (db) => {
-      const { rows: [saved] } = await db.query(`INSERT INTO ops.staff_documents(employee_id,branch_id,actor_id,kind,name,mime,expires_on,content)
-      SELECT id,branch_id,$2,$3,$4,$5,$6,$7 FROM ops.staff_records WHERE id=$1 RETURNING id`,
-    [request.params.id, actor.id, kind, name.trim(), mime, expiresOn ? validDate(expiresOn) : null, bytes]);
+      const id = randomUUID();
+      const { sealed, version } = seal(bytes, sealPurpose.staffFile(id));
+      const { rows: [saved] } = await db.query(`INSERT INTO ops.staff_documents(id,employee_id,branch_id,actor_id,kind,name,mime,expires_on,content,key_version)
+        SELECT $8,id,branch_id,$2,$3,$4,$5,$6,$7,$9 FROM ops.staff_records WHERE id=$1 RETURNING id`,
+      [request.params.id, actor.id, kind, name.trim(), mime, expiresOn ? validDate(expiresOn) : null, sealed, id, version]);
       if (!saved) throw new OperationError(404, "Employee record not found.");
       return saved;
     });
     return reply.code(201).send(created);
   });
-  app.get<{ Params: { id: string; docId: string } }>(path + "/:docId", {
+  app.post<{ Params: { id: string; docId: string } }>(path + "/:docId/link", {
     schema: { params: object({ id: uuid, docId: uuid }) },
-  }, async (request, reply) => {
-    requireOwner(await currentActor(request));
-    const { rows: [file] } = await pool.query<{ content: Buffer; mime: string; name: string }>(
-      "SELECT content,mime,name FROM ops.staff_documents WHERE id=$1 AND employee_id=$2", [request.params.docId, request.params.id]);
-    if (!file) throw new OperationError(404, "Staff file not found.");
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-    return reply.type(file.mime).header("Content-Disposition", `attachment; filename="${safeName}"`)
-      .header("X-Content-Type-Options", "nosniff").send(file.content);
+  }, async (request) => {
+    const actor = await currentActor(request);
+    requireOwner(actor);
+    const { id, docId } = request.params;
+    const { rowCount } = await pool.query("SELECT 1 FROM ops.staff_documents WHERE id=$1 AND employee_id=$2", [docId, id]);
+    if (!rowCount) throw new OperationError(404, "Staff file not found.");
+    return fileLink({ kind: "staff", id: docId, actorId: actor.id });
   });
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { api, query, useData, write } from "./api";
+import { download, api, query, useData, write } from "./api";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 
 export type PatientSummary = { id: string; patientNumber: string; firstName: string; lastName: string; middleName: string;
@@ -34,23 +34,6 @@ const groups: [string, Field[], boolean?][] = [
   ]],
   ["Notes", [["notes", "Clinical profile notes", "textarea"]], true],
 ];
-
-export function downloadClinical(path: string, token: string, name: string, preview?: (url: string) => void) {
-  return (async () => {
-    const response = await fetch((import.meta.env.VITE_API_ORIGIN || "") + "/api" + path, {
-      headers: { Authorization: `Bearer ${token}` }, cache: "no-store",
-    });
-    if (!response.ok) throw new Error("This document could not be opened.");
-    const blob = await response.blob();
-    const url = URL.createObjectURL(blob);
-    if (preview) { preview(url); return; }
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = name;
-    anchor.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  })();
-}
 
 function ProfileInput({ field, value }: { field: Field; value?: string | number | boolean }) {
   const [key, label, type = "text", options] = field;
@@ -317,7 +300,7 @@ export function PatientOverview(args: PatientProps & { editable: boolean }) {
       {editable && !editing && <button onClick={() => setEditing(true)}>Edit profile</button>}
       {patient.clinical && <button className="secondary" onClick={() => {
         setDownloadError("");
-        void downloadClinical(`${base}/patients/${patient.id}/export`, props.token, "patient-record.json").catch((error) => setDownloadError(error.message));
+        void download(`${base}/patients/${patient.id}/export`, props.token, "patient-record.json").catch((error) => setDownloadError(error.message));
       }}>Export clinical record</button>}
     </div>
     <RequestMessage error={downloadError} />

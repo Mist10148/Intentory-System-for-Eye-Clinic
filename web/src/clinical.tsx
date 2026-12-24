@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { query, useData } from "./api";
+import { downloadFile, fileUrl, query, useData } from "./api";
 import { manilaTime } from "./clinical-appointments";
 import { Checkups, PrescriptionList, RxValues } from "./clinical-exams";
-import { downloadClinical, patientName, patientRoute, PatientOverview, PatientSearch, type Patient, type PatientProps } from "./clinical-patients";
+import { patientName, patientRoute, PatientOverview, PatientSearch, type Patient, type PatientProps } from "./clinical-patients";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 import { money } from "./procurement";
 import type { ExamValues } from "../../src/api/ops/exam-fields";
@@ -31,7 +31,6 @@ function Documents({ args, visit }: { args: PatientProps; visit?: string }) {
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
   const [preview, setPreview] = useState<{ url: string; name: string }>();
-  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
   const visible = docs?.data?.filter((document) => !visit || document.encounterId === visit);
   return <>
     {visit && <div className="toolbar"><button className="secondary" onClick={() => props.navigate(patientRoute(props.branchId, {
@@ -77,10 +76,10 @@ function Documents({ args, visit }: { args: PatientProps; visit?: string }) {
     <div className="cards">{visible?.map((document) => <article className="panel record-card" key={document.id}>
       <h2>{document.name}</h2><p>{document.category}</p>
       <div className="actions">
-        {document.mediaType.startsWith("image/") && <button className="secondary" onClick={() => void downloadClinical(
-          base + "/documents/" + document.id, props.token, document.name, (url) => setPreview({ url, name: document.name }),
-        ).catch((problem) => setError(problem.message))}>Preview image</button>}
-        <button className="secondary" onClick={() => void downloadClinical(
+        {document.mediaType.startsWith("image/") && <button className="secondary" onClick={() => void fileUrl(
+          base + "/documents/" + document.id, props.token,
+        ).then((url) => setPreview({ url, name: document.name })).catch((problem) => setError(problem.message))}>Preview image</button>}
+        <button className="secondary" onClick={() => void downloadFile(
           base + "/documents/" + document.id, props.token, document.name,
         ).catch((problem) => setError(problem.message))}>Download</button>
       </div>

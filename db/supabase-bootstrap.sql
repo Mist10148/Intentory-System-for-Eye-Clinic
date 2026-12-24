@@ -1224,6 +1224,33 @@ CREATE TABLE ops.request_keys (
 INSERT INTO phase0.schema_migrations (name, checksum)
 VALUES ('0020_request_keys.sql', '419e1de4abfcf8de7dc86d6648befd614ec07f26b679f22eb30682266fff1d86');
 
+-- 0021_sealed_records.sql
+-- Government numbers and uploaded files are stored encrypted. key_version is null only for rows saved before this
+-- migration; npm run db:encrypt converts them.
+ALTER TABLE ops.staff_identifiers
+  ALTER COLUMN value DROP NOT NULL,
+  ADD COLUMN sealed bytea,
+  ADD COLUMN last_four text CHECK (length(last_four) <= 4),
+  ADD COLUMN key_version smallint,
+  ADD CONSTRAINT staff_identifiers_one_form CHECK (
+    (value IS NOT NULL AND sealed IS NULL AND last_four IS NULL AND key_version IS NULL)
+    OR (value IS NULL AND sealed IS NOT NULL AND last_four IS NOT NULL AND key_version IS NOT NULL));
+
+-- Encryption adds 28 bytes to a file.
+ALTER TABLE ops.staff_documents ADD COLUMN key_version smallint,
+  DROP CONSTRAINT staff_documents_content_check,
+  ADD CONSTRAINT staff_documents_content_check CHECK (octet_length(content) BETWEEN 1 AND 2097180);
+ALTER TABLE ops.clinical_documents ADD COLUMN key_version smallint,
+  DROP CONSTRAINT clinical_documents_content_check,
+  ADD CONSTRAINT clinical_documents_content_check CHECK (octet_length(content) BETWEEN 1 AND 2097180);
+
+DROP TRIGGER audit_staff_identifiers ON ops.staff_identifiers;
+CREATE TRIGGER audit_staff_identifiers AFTER INSERT OR UPDATE OR DELETE ON ops.staff_identifiers
+  FOR EACH ROW EXECUTE FUNCTION ops.record_change('employee_id,field','','value,sealed,last_four');
+
+INSERT INTO phase0.schema_migrations (name, checksum)
+VALUES ('0021_sealed_records.sql', 'ea8f01a1e188f747c1593b74fc4668515add8c35b4524c4ac1b90b40731cfece');
+
 -- Start of Supabase access controls. Application identities are checked by Fastify.
 CREATE ROLE optical_runtime NOLOGIN NOINHERIT;
 DO $runtime_connect$
@@ -1314,7 +1341,7 @@ GRANT SELECT, INSERT ON ops.staff_records, ops.staff_identifiers, ops.staff_docu
   ops.owner_alerts, ops.report_snapshots TO optical_runtime;
 GRANT INSERT ON ops.staff_identifier_audit, ops.report_export_events TO optical_runtime;
 GRANT UPDATE (branch_id, employee_no, staff_id, profile, version) ON ops.staff_records TO optical_runtime;
-GRANT UPDATE (value), DELETE ON ops.staff_identifiers TO optical_runtime;
+GRANT UPDATE (value, sealed, last_four, key_version), DELETE ON ops.staff_identifiers TO optical_runtime;
 GRANT UPDATE (actor_id, paid, reference, paid_on) ON ops.staff_contributions TO optical_runtime;
 GRANT UPDATE (actor_id, schedule, status, time_in, time_out) ON ops.staff_attendance TO optical_runtime;
 GRANT UPDATE (branch_id, actor_id, minutes) ON ops.staff_leave_balances TO optical_runtime;
