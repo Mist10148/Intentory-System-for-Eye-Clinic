@@ -55,6 +55,8 @@ This file records what has been decided for the redesign and why. Read it before
 | D-41 | 2026-12-24 | Attendance has a month view above the daily table | Late and missing days are easier to spot than in a long list | Claude | Active |
 | D-42 | 2026-12-24 | Missing numbers and this month's unpaid contributions are amber | Red now means expired or overdue only | Claude | Active |
 | D-43 | 2026-12-24 | Staff and log tables turn into labelled lists on phones | They needed sideways scrolling before | Claude | Active |
+| D-44 | 2026-12-24 | Booking times are buttons grouped by day | The old list of every time in one menu was hard to use on a phone. The first day is open | Claude | Active |
+| D-45 | 2026-12-24 | Illustrations are three original drawings made of theme colors | They follow light and dark and add no image files to download | Claude | Active |
 
 The current [DESIGN.md](../../DESIGN.md) records the look before the redesign. It is a reference, not a rule. Replace it once a direction is chosen.
 
