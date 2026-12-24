@@ -104,6 +104,8 @@ export function Workspace({ token, seedSession, signOut }: {
   const url = new URL(location, window.location.origin);
   const owner = session.actor.owner;
   const auth = useData<{mode:string}>(owner && !session.demo ? "/auth/options" : null, "");
+  const [visits, setVisits] = useState(0);
+  const unseen = useData<{ count: number }>(owner ? "/reports/alerts/unseen" : null, token, revision + visits);
   const manageAccess = owner && auth?.data?.mode === "supabase";
   const clinicianBranch = session.branches.find((item) => item.active && item.roles.includes("optometrist"));
   const counterBranch = session.branches.find((item) => item.active && item.roles.includes("counter"));
@@ -151,6 +153,7 @@ export function Workspace({ token, seedSession, signOut }: {
     setMessage("");
     setMore(false);
     setLocation(next);
+    setVisits((value) => value + 1);
   }
   function navigate(next: string) {
     if (next === current.current) return;
@@ -266,7 +269,7 @@ export function Workspace({ token, seedSession, signOut }: {
           <option value="">All permitted branches</option>
           {session.branches.map((item) => <option key={item.id} value={item.id}>{item.name}{item.active ? "" : " (archived)"}</option>)}
         </select>
-          {owner && <button className="bell" aria-label="Open owner alerts" onClick={() => navigate("/owner-alerts?" + scope)}><Icon path="/owner-alerts" /></button>}
+          {owner && <button className="bell" aria-label={unseen?.data?.count ? `Open owner alerts, ${unseen.data.count} new` : "Open owner alerts"} onClick={() => navigate("/owner-alerts?" + scope)}><Icon path="/owner-alerts" />{Boolean(unseen?.data?.count) && <span className="bell-count">{unseen!.data!.count > 99 ? "99+" : unseen!.data!.count}</span>}</button>}
           {canCheckout && <button onClick={() => navigate("/checkout?" + query({branch: selected?.id || counterBranch?.id || ""}))}>+ New sale</button>}
           <div className="staff"><button title={session.actor.name} className="secondary" onClick={() => discard(signOut)}>Sign out</button></div>
         </div>
