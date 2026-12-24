@@ -49,6 +49,9 @@ This file records what has been decided for the redesign and why. Read it before
 | D-35 | 2026-12-24 | On phones an open patient record takes the whole screen | A Back to patients link and the search box stay available | Claude | Active |
 | D-36 | 2026-12-24 | The lens drawing marks the axis on the rim | It shows the recorded axis at its real angle, with the numbers unchanged | Claude | Active |
 | D-37 | 2026-12-24 | Eye trends use one chart for sphere and one for cylinder | Four lines in one chart were hard to tell apart | Claude | Active |
+| D-38 | 2026-12-24 | Job cards put the number on a strip across the top | A side strip left too little room for names and buttons | Claude | Active |
+| D-39 | 2026-12-24 | Cash differences say short or over, with a small chart | Plus and minus signs were easy to misread | Claude | Active |
+| D-40 | 2026-12-24 | On phones the job board has buttons that jump to each stage | Four long lists were hard to scroll | Claude | Active |
 
 The current [DESIGN.md](../../DESIGN.md) records the look before the redesign. It is a reference, not a rule. Replace it once a direction is chosen.
 
