@@ -30,14 +30,14 @@ Each sale is sent with its own key. If a reply is lost or the browser closes hal
 
 | Situation | What happens |
 | --- | --- |
-| Two counters in one branch sold the last item | The first to arrive posts. The other is held under **Sync queue** with its original items and cash. Stock never goes below zero. |
+| Two counters in one branch sold the last item | The first to arrive posts. The other is held under **Settings > Sync queue** with its original items and cash. Stock never goes below zero. |
 | Two branches sold the same item | Each posts against its own branch, because each has its own stock. |
 | The price or tax changed during the outage | The sale is held for review and is not posted at a different amount. |
 | The shift was closed or the 12 hours ran out | The sale is held for review. |
 
 ### Settling a held sale
 
-1. Open **Sync queue** and read the reason. If it has cleared, for example a delivery arrived, choose **Retry original**.
+1. Open **Settings > Sync queue** and read the reason. If it has cleared, for example a delivery arrived, choose **Retry original**.
 2. Otherwise correct the cause. Count the item, or enter the sale again at the counter while online if the goods were really sold.
 3. Choose **Record resolution** with a reason and the new sale's reference. The original stays in the record.
 
@@ -45,7 +45,7 @@ Held cash counts toward the drawer only after the sale posts, so settle held sal
 
 ## Lost or stolen device
 
-1. The owner opens **Sync queue > Devices ready for offline use** and stops that device.
+1. The owner opens **Settings > Sync queue > Devices ready for offline use** and stops that device.
 2. The device cannot post anything after that. If it turns up, its unsent sales go to review.
 3. Sales that were never sent exist only on the lost device. Compare the counted cash and stock with the posted sales, then enter the difference.
 

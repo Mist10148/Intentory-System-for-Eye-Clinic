@@ -20,7 +20,7 @@ What each role does in a normal day. Practice with the demo accounts before usin
 | Deliveries and transfers | Count the items, then receive them under **Purchasing** or **Transfers**. Enter what actually arrived. |
 | Wrong stock number | Recount the item, then open it in **Inventory** and post a **Physical count** with the reason. Never sell or adjust around it. |
 | No internet | Take simple cash sales only. The header shows how many are waiting. See [what works offline](OFFLINE-BEHAVIOR.md). |
-| Closing | Open **Sync queue** and make sure nothing is waiting. Count the drawer, enter the count, and close the shift. The app shows the difference afterwards. |
+| Closing | Open **Settings > Sync queue** and make sure nothing is waiting. Count the drawer, enter the count, and close the shift. The app shows the difference afterwards. |
 
 ## Optometrist
 
@@ -45,7 +45,7 @@ The app shows differences between visits. It does not suggest a diagnosis.
 | Each month | Check license dates and files under **Staff records**. |
 | New item | Add it under **Inventory**, then set its price for each branch. It cannot be sold without one. |
 | Staff changes | Add or remove access as soon as someone starts, moves branch or leaves. |
-| Lost device | Stop it under **Sync queue > Devices ready for offline use**, then change that person's password. |
+| Lost device | Stop it under **Settings > Sync queue > Devices ready for offline use**, then change that person's password. |
 
 You can view patients and exams in every branch, and each view is recorded. Signing an exam still needs a licensed optometrist's account.
 

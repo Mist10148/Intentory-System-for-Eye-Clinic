@@ -25,7 +25,7 @@ A feature belongs in V1 only when one of these is true:
 | Manual stock adjustments and stock history, in Inventory | Correct stock and show every movement behind the mockup's Recent movements card. |
 | Activity log, in Settings | Shows the changes the PDF says must be logged. |
 | Patient data export | Answers a patient's request for their own data. |
-| Sync queue and offline devices | Settle sales held on a device, and stop a lost device. |
+| Sync queue and offline devices, in Settings | Settle sales held on a device, and stop a lost device. |
 | Backups and restore | Protect the records. |
 
 ### Removed from V1
