@@ -23,7 +23,7 @@ export async function seedOperations(pool: Pool, fixture: Walkthrough) {
         [id, branch.id.toUpperCase(), branch.name, "Iloilo · synthetic location"]);
       branches.set(branch.id, id);
     }
-    const labels: Record<string, string> = { owner: "Demo Owner", stock: "Demo Stock Clerk", counter: "Demo Cashier", optometrist: "Demo Optometrist" };
+    const labels: Record<string, string> = { owner: "Demo Owner", stock: "Demo Counter Staff", counter: "Demo Cashier", optometrist: "Demo Optometrist" };
     for (const [index, staff] of fixture.staff.entries()) {
       const id = fixtureId(2, index);
       const name = labels[staff.role] ?? `Demo ${staff.role}`;
@@ -36,7 +36,7 @@ export async function seedOperations(pool: Pool, fixture: Walkthrough) {
         for (const branch of staff.branchIds) {
           await db.query(
             "INSERT INTO ops.memberships (staff_id,branch_id,role) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING",
-            [id, branches.get(branch), staff.role],
+            [id, branches.get(branch), staff.role === "stock" ? "counter" : staff.role],
           );
         }
       }
@@ -45,17 +45,6 @@ export async function seedOperations(pool: Pool, fixture: Walkthrough) {
           "INSERT INTO ops.clinical_issuers (staff_id,license) VALUES ($1,'SYNTHETIC-OPT-01') ON CONFLICT DO NOTHING", [id],
         );
       }
-    }
-    for (const [index, [subject, name, role]] of [
-      ["phase4-demo-manager", "Demo Branch Manager", "manager"],
-      ["phase4-demo-dispensing", "Demo Dispenser", "dispensing"],
-    ].entries()) {
-      const id = fixtureId(6, index);
-      const account = await db.query(`
-        INSERT INTO ops.staff (id,provider,subject,name) VALUES ($1,'demo',$2,$3)
-        ON CONFLICT (id) DO NOTHING RETURNING id`, [id, subject, name]);
-      if (account.rowCount) await db.query("INSERT INTO ops.memberships (staff_id,branch_id,role) VALUES ($1,$2,$3)",
-        [id, branches.get(fixture.branches[0]!.id), role]);
     }
     for (const [index, item] of fixture.items.entries()) {
       const id = fixtureId(3, index);

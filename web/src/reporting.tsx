@@ -110,7 +110,7 @@ export function ReportRecords({ params, ...props }: ViewProps & { params: URLSea
           const reference = String(row.reference ?? row.recordId.slice(0, 8));
           const roles = props.session.branches.find((branch) => branch.id === row.branchId)?.roles ?? [];
           const stock = props.session.actor.owner || roles.some((role) => stockRoles.includes(role));
-          const procurement = props.session.actor.owner || roles.includes("stock");
+          const procurement = props.session.actor.owner || roles.includes("counter");
           const destination = ["sales", "collections", "balances"].includes(kind) ? "/sales"
             : kind === "jobs" ? "/jobs" : kind === "shifts" ? "/shifts" : stock && kind === "stock" ? "/inventory"
             : procurement && kind === "purchasing" ? "/purchasing"

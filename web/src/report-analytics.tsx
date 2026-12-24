@@ -72,7 +72,7 @@ export function ReportAnalytics({ params, ...props }: ViewProps & { params: URLS
   const filters = reportFilters(props.branchId, params, "7d");
   const result = useData<Analytics>("/reports/analytics?" + filters, props.token, props.revision);
   const report = result?.data;
-  const permitted = props.session.branches.filter((branch) => props.session.actor.owner || branch.roles.includes("manager"));
+  const permitted = props.session.branches.filter((branch) => props.session.actor.owner);
   const selected = params.getAll("compare");
   const series = report?.tables.find((table) => table.title === "Sales and collections by period");
   const sum = (column: number) => report?.tables.find((t) => t.title === "Branch comparison")?.rows

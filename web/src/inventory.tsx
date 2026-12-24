@@ -104,14 +104,14 @@ export function Inventory(props: InventoryProps) {
   const filters = query({ branchId: props.branchId, search, category });
   const [matrix, setMatrix] = useState(true);
   const branches = props.session.branches.filter(b => props.session.actor.owner || b.roles.some(role => stockRoles.includes(role)));
-  const transferBranches = branches.filter(b => b.active && (props.session.actor.owner || b.roles.includes("stock")));
+  const transferBranches = branches.filter(b => b.active && (props.session.actor.owner || b.roles.includes("counter")));
   const list = useData<Stock[]>(itemId ? null : "/inventory?" + filters, props.token, props.revision);
   const detail = useData<Stock[]>(itemId ? "/inventory?" + query({ productId: itemId }) : null, props.token, props.revision);
   const item = detail?.data?.[0];
   const position = detail?.data?.find((row) => row.branchId === positionId) ?? (positionId ? undefined : item);
   const roles = props.session.branches.find((branch) => branch.id === position?.branchId)?.roles || [];
-  const manage = Boolean(position?.active && (props.session.actor.owner || roles.includes("stock")));
-  const history = props.session.actor.owner || roles.includes("stock");
+  const manage = Boolean(position?.active && (props.session.actor.owner || roles.includes("counter")));
+  const history = props.session.actor.owner || roles.includes("counter");
   const browse = { branch: props.branchId, search, category, low: low ? "yes" : "" };
   const inventoryLink = "/inventory?" + query(browse);
   function selectPosition(row: Stock) {
@@ -137,7 +137,7 @@ export function Inventory(props: InventoryProps) {
             branch: position.branchId, view: "reorder", product: item.productId,
           }))}>Replenish low stock</button>}
           {manage && position.low && props.session.branches.filter((branch) =>
-            branch.active && (props.session.actor.owner || branch.roles.includes("stock"))).length > 1 &&
+            branch.active && (props.session.actor.owner || branch.roles.includes("counter"))).length > 1 &&
             <button className="secondary" onClick={() => props.navigate("/transfers?" + query({
               branch: position.branchId, draft: "yes", destination: position.branchId, product: item.productId,
             }))}>Draft transfer</button>}

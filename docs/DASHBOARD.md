@@ -1,6 +1,6 @@
 # Dashboard and operational telemetry
 
-The Dashboard helps owners and branch managers decide what needs attention now and what changed over the selected Manila dates. It uses Phase 5 reports and the links into branch workflows. Synthetic sign-in displays a demo label in the workspace.
+The Dashboard helps the owner decide what needs attention now and what changed over the selected Manila dates. It uses Phase 5 reports and the links into branch workflows. Synthetic sign-in displays a demo label in the workspace.
 
 ## Design sources
 
@@ -13,7 +13,7 @@ The Dashboard helps owners and branch managers decide what needs attention now a
 
 ## Questions, scope and definitions
 
-Owners see owner-authorized branches. Managers see branches with a manager grant. The API checks every requested branch, including drilldowns. Business totals and job references carry operational context. Clinical source details, prescriptions and patient names are outside the dashboard response. Use the workspace branch selector for a single branch or all reportable branches. The last 14 Manila dates including today are selected by default. Choose 7, 14 or 30 days, or apply custom dates. Drilldowns use the exact dates shown in the report. Back to dashboard restores the originating preset or custom dates and branch selection.
+Only the owner can open reports, for every branch. The API checks every requested branch, including drilldowns. Business totals and job references carry operational context. Clinical source details, prescriptions and patient names are outside the dashboard response. Use the workspace branch selector for a single branch or all reportable branches. The last 14 Manila dates including today are selected by default. Choose 7, 14 or 30 days, or apply custom dates. Drilldowns use the exact dates shown in the report. Back to dashboard restores the originating preset or custom dates and branch selection.
 
 | Question | Measure and source | Interaction |
 | --- | --- | --- |

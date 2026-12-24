@@ -16,7 +16,7 @@ export async function verifyRolloutStock(connectionString: string) {
     return response.json().token;
   }
   try {
-    const stock = await login("Demo Stock Clerk");
+    const stock = await login("Demo Counter Staff");
     const cashier = await login("Demo Cashier");
     const owner = await login("Demo Owner");
     const { rows: [branches] } = await db.query(`SELECT

@@ -10,12 +10,12 @@ The daily operating screens use Philippine pesos (PHP) and Asia/Manila time. One
 
 | Role | Default landing | Capabilities |
 | --- | --- | --- |
-| Owner / administrator | Dashboard | Manage branch membership and configuration, browse aggregate branch operations, analyze and export sales, and approve corrections where assigned. Only the owner can access the cross-branch staff register. Clinical access requires a separate grant. |
-| Branch manager / stock staff | Cashier shifts for managers, inventory for stock staff | Branch managers review assigned sales, shifts and jobs, record variance reviews and approve posted sale corrections. Stock staff maintain catalog and suppliers where granted, receive POs, count stock, and dispatch and receive at assigned branches. |
-| Counter staff | New sale | Sell from the active branch online or offline within approved counter procedures, view sellable stock, find the shared patient profile and assess prescription eligibility using a limited summary, manage permitted jobs and payments, and close own shift. |
-| Optometrist | Patient records | Find authorized patients, record exams, issue or supersede prescriptions, recommend follow-up, and hand off a prescription to dispensing. |
-| Lab / dispensing staff | Optical jobs | Read assigned job details and minimum required measurements, update lab progress and pickup handoff according to role. An external lab account or integration is a separate launch decision. |
+| Owner | Dashboard | Manage branches, staff access and settings. Review every branch, analyze and export sales, review shift variances, and approve voids and refunds. Only the owner can open staff records. Clinical access requires a separate grant. |
+| Counter staff | New sale | At assigned branches: sell online or offline within approved counter procedures, find patients, see current prescription values, move lab jobs through to pickup, take payments, receive, count, adjust and transfer stock, record supplier bills and payments, and close their own shift. They do not see diagnoses, test findings or remarks. |
+| Optometrist | Patient records | Find authorized patients, record exams, issue or supersede prescriptions, recommend follow-up, hand off a prescription to the counter, and follow the branch's job orders. |
 | Patient / guardian | Public booking link | Book a slot that appears in the clinic calendar. Family and guardian associations govern child visibility wherever patient information is displayed. |
+
+These are the only three staff roles. One person can hold more than one role and work at more than one branch. The database converts earlier stock, dispensing and branch manager grants to counter staff.
 
 An all-branches read view aggregates branches the actor may access. Writes use a specific location. A person can hold multiple grants and see the active branch and role context before committing work.
 
@@ -50,7 +50,7 @@ Each row is required for the first release unless the row calls out a pilot-only
 | JOB-01 | Create from checkout or as a standalone dispensing order. Link patient, prescription where applicable, frame, lab, instructions, promise date and payment. Reserve the frame from branch availability and display the job in detail and list views. |
 | JOB-02 | Track Ordered/Reserved, At lab, Ready and Collected. Filter branches and status, show oldest and overdue work, show the patient's progress, and confirm lab handoff/ready/pickup. Record balance collection and issue the reservation at pickup. |
 | JOB-03 | Allow authorized cancellation and appropriate move-back actions with a reason and timestamp. Release active reservations on cancellation. Corrections after collection account explicitly for physical return and payment reversal. |
-| SHIFT-01 | Show cashier/branch and shift period. Submit blind cash count once, then reveal expected amount, variance and manager follow-up. Summarize sale count, card/e-wallet totals and approved refunds. |
+| SHIFT-01 | Show cashier/branch and shift period. Submit blind cash count once, then reveal expected amount, variance and owner follow-up. Summarize sale count, card/e-wallet totals and approved refunds. |
 | AN-01 | Filter 7 days, 30 days and 12 months and one or more permitted branches. Show separate sales and collections trends, branch share and comparisons, job aging, shift variance, posted sale and finalized exam counts, average sale, category breakdown including posted services, top products and payment mix. Export the same authorized snapshot to PDF and Excel with generation date and definitions. |
 | DEMO-01 | Keep both source HTML files usable for review with example data. Provide synthetic pilot fixtures and a reset flow only in disposable demo environments. Reference code uses illustrative USD, tax, role switches and delivery/export stubs. |
 
@@ -65,7 +65,7 @@ The linked specifications supply the exact fields, workflow details and acceptan
 | CL-07 | [Comparison and dispensing output](PATIENTS-AND-CHECKUPS.md#cl-07--comparison-prescription-and-sale) including trends, copy and validate, inclusive threshold highlighting, a printable slip, and one-click sale. |
 | HR-01 | [Owner-only staff records](STAFF-RECORDS.md) across branches, with logged government ID reveal, contributions, documents, license alerts, attendance, performance and flags. |
 | V1-01 | [Offline checkout](OFFLINE-SYNC.md) with durable local sales, automatic reconnect sync, and concurrent replay isolated by cashier, registered device and branch. Confirm posted ledger results before marking a sale synced. |
-| V1-02 | Create a branch PO in one action from a reorder suggestion with confirmed defaults. Track supplier bills, due dates, partial payments and balances. Owners and stock staff in assigned branches can record bills and payments. |
+| V1-02 | Create a branch PO in one action from a reorder suggestion with confirmed defaults. Track supplier bills, due dates, partial payments and balances. Owners and counter staff in assigned branches can record bills and payments. |
 | V1-03 | Lab and supplier tracking, expected dates, remakes and warranty claims. |
 | V1-04 | Installments and unpaid customer balances older than 30 days. |
 | V1-05 | Monthly branch/cashier targets on dashboard and staff commissions. |

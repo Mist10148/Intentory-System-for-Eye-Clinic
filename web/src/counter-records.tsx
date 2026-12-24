@@ -121,7 +121,7 @@ export function CounterSales(props: ViewProps & { params: URLSearchParams }) {
   const [filter, setFilter] = useState({ from: manilaToday(), to: manilaToday() });
   const [onlyOverdue, setOnlyOverdue] = useState(false);
   const roles = props.session.branches.find((branch) => branch.id === props.branchId)?.roles ?? [];
-  const manager = props.session.actor.owner || roles.includes("manager");
+  const manager = props.session.actor.owner;
   const cashier = roles.includes("counter");
   const base = counterPath(props.branchId);
   const sales = useData<SaleSummary>(props.branchId && !id && mode !== "balances" ? base + "/sales?" + query(filter) : null, props.token, props.revision);
@@ -196,7 +196,7 @@ export function CounterShifts(props: ViewProps & { sync: Sync; focusedShift?: st
   const closing = useRef(false);
   const mutation = useSave(props);
   const roles = props.session.branches.find((branch) => branch.id === props.branchId)?.roles ?? [];
-  const manager = props.session.actor.owner || roles.includes("manager");
+  const manager = props.session.actor.owner;
   const cashier = roles.includes("counter");
   const online = props.sync.connection === "online";
   const path = counterPath(props.branchId) + "/shifts";

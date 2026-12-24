@@ -25,7 +25,7 @@ export async function verifyPhase4(connectionString: string) {
   try {
     const owner = await login("Demo Owner");
     const clinician = await login("Demo Optometrist");
-    const stock = await login("Demo Stock Clerk");
+    const stock = await login("Demo Counter Staff");
     const branches = await check(send("GET", "/branches", owner));
     const city = branches.find((branch: { code: string }) => branch.code === "ILOILO-CITY-DEMO").id as string;
     const pavia = branches.find((branch: { code: string }) => branch.code === "PAVIA-DEMO").id as string;
@@ -35,10 +35,9 @@ export async function verifyPhase4(connectionString: string) {
       await check(send("PUT", "/branches/" + branch + "/memberships", owner, { staffId: staff.id, role }), 204);
       return login(name);
     }
-    const manager = await staff("Phase 4 Manager", city, "manager");
     const cashier = await staff("Phase 4 Cashier", city, "counter");
-    const dispensing = await staff("Phase 4 Dispensing", city, "dispensing");
-    const remote = await staff("Phase 4 Pavia Manager", pavia, "manager");
+    const dispensing = await staff("Phase 4 Dispensing", city, "counter");
+    const remote = await staff("Phase 4 Pavia Counter", pavia, "counter");
     const path = "/counter/" + city;
     const clinical = "/clinical/" + city;
     const operations = "/operations/" + city;
@@ -63,7 +62,7 @@ export async function verifyPhase4(connectionString: string) {
     const shift = await check(send("POST", operations + "/shifts", cashier, { ...key(), openingCash: 20000 }));
     const beforeClose = await check(send("GET", path + "/shifts", cashier));
     assert.equal(beforeClose.find((row: { id: string }) => row.id === shift.id).expected, null);
-    await check(send("GET", path + "/shifts/" + shift.id + "/payments", manager), 404);
+    await check(send("GET", path + "/shifts/" + shift.id + "/payments", owner), 404);
     const catalog = (await check(send("GET", operations + "/checkout", cashier))).products;
     const frame = catalog.find((item: { category: string }) => item.category === "Frames");
     const lens = catalog.find((item: { category: string }) => item.category === "Lenses");
@@ -79,7 +78,7 @@ export async function verifyPhase4(connectionString: string) {
     const cash = (amount: number) => ({ tender: "cash", amount, received: amount, reference: "" });
     const lines = [{ productId: frame.id, quantity: 1, unitPrice: frame.unitPrice, reserved: false },
       { productId: lens.id, quantity: 1, unitPrice: lens.unitPrice, reserved: true }];
-    const movementReport = () => check(send("GET", "/reports/dashboard?branches=" + city, manager));
+    const movementReport = () => check(send("GET", "/reports/dashboard?branches=" + city, owner));
     async function issuedUnits(productId: string) {
       const report = await movementReport();
       const issue = report.movement.issued.find((row: { productId: string }) => row.productId === productId);
@@ -110,9 +109,9 @@ export async function verifyPhase4(connectionString: string) {
     const sale = path + "/sales/" + first.id;
     const jobForDispensing = await check(send("GET", detail, dispensing));
     assert.equal(jobForDispensing.rx.newODSphere, "-2.50");
-    assert.equal((await check(send("GET", detail, manager))).rx, undefined);
+    assert.equal((await check(send("GET", detail, owner))).rx, undefined);
     assert.equal((await check(send("GET", detail, owner))).patientName, undefined);
-    assert.equal((await check(send("GET", detail, cashier))).rx, undefined);
+    assert.equal((await check(send("GET", detail, cashier))).rx.newODSphere, "-2.50");
     await check(send("GET", detail, remote), 403);
     const stored = await pool.query("SELECT patient_id,prescription_id FROM ops.counter_sales WHERE id=$1", [first.id]);
     assert.equal(stored.rows[0].patient_id, patient.id);
@@ -123,7 +122,7 @@ export async function verifyPhase4(connectionString: string) {
     await check(send("POST", actionPath, dispensing, action("collected", 1)), 409);
     await check(send("POST", actionPath, dispensing, action("at_lab", 1)));
     await check(send("POST", actionPath, dispensing, action("ready", 2)));
-    await check(send("POST", actionPath, manager, action("move_back", 3, "Synthetic fit review")));
+    await check(send("POST", actionPath, owner, action("move_back", 3, "Synthetic fit review")));
     await check(send("POST", actionPath, dispensing, action("remake", 4, "Synthetic lens remake")));
     await check(send("POST", actionPath, dispensing, action("ready", 5)));
     await check(send("POST", actionPath, dispensing, action("collected", 6)), 409);
@@ -141,11 +140,11 @@ export async function verifyPhase4(connectionString: string) {
     assert.equal(completed.amounts.balance, 0);
     assert.equal((await check(send("GET", path + "/patients/" + patient.id + "/orders", cashier)))[0].id, first.id);
     assert.equal((await check(send("POST", path + "/jobs/search", cashier, { search: "Primary Phase Four" })))[0].id, first.job.id);
-    const issued = await check(send("GET", sale, manager));
+    const issued = await check(send("GET", sale, owner));
     await check(send("POST", sale + "/correct", cashier, { ...key(), reason: "Not authorized", returnedIssues: [] }), 403);
     const correction = { ...key(), reason: "Synthetic frame physically returned", returnedIssues: [issued.lines.find((line: { sku: string }) => line.sku === frame.sku).issueId] };
-    const corrected = await check(send("POST", sale + "/correct", manager, correction));
-    assert.deepEqual(await check(send("POST", sale + "/correct", manager, correction)), corrected);
+    const corrected = await check(send("POST", sale + "/correct", owner, correction));
+    assert.deepEqual(await check(send("POST", sale + "/correct", owner, correction)), corrected);
     assert.deepEqual(await getPosition(frame.id), originalFrame);
     assert.equal((await getPosition(lens.id)).onHand, originalLens.onHand - 1);
     const refund = { ...key(), shiftId: shift.id, paymentId: issued.payments[0].id, amount: 10000, reference: "" };
@@ -155,7 +154,7 @@ export async function verifyPhase4(connectionString: string) {
 
     const standalone = await check(send("POST", path + "/jobs", dispensing, { ...key(), ...job, patientId: patient.id,
       handoffId: handoff.id, components: [{ productId: frame.id, quantity: 1 }] }));
-    await check(send("POST", path + "/jobs/" + standalone.id + "/actions", manager, action("cancelled", 1, "Synthetic cancellation")));
+    await check(send("POST", path + "/jobs/" + standalone.id + "/actions", owner, action("cancelled", 1, "Synthetic cancellation")));
     assert.deepEqual(await getPosition(frame.id), originalFrame);
     const competingReservation = { ...job, patientId: patient.id, handoffId: handoff.id,
       components: [{ productId: frame.id, quantity: originalFrame.onHand - originalFrame.reserved }] };
@@ -163,7 +162,7 @@ export async function verifyPhase4(connectionString: string) {
       send("POST", path + "/jobs", dispensing, { ...key(), ...competingReservation })]);
     assert.deepEqual(reservations.map((item) => item.statusCode).sort(), [200, 409]);
     const winner = reservations.find((item) => item.statusCode === 200)!.json();
-    await check(send("POST", path + "/jobs/" + winner.id + "/actions", manager, action("cancelled", 1, "Release synthetic reservation")));
+    await check(send("POST", path + "/jobs/" + winner.id + "/actions", owner, action("cancelled", 1, "Release synthetic reservation")));
 
     await check(send("PUT", path + "/policy", owner, { statutoryBasisPoints: 1000, eligibleCategories: ["Frames"], referralCentavos: 5000 }));
     const retail = [{ ...lines[0] }];
@@ -175,16 +174,16 @@ export async function verifyPhase4(connectionString: string) {
       relatedId: other.id, relation: "Parent", guardian: true, active: true, reason: "Synthetic verified guardian",
     }));
     assert.equal((await check(send("POST", path + "/quote", cashier, referral))).discount, 5000);
-    const account = await check(send("POST", path + "/accounts", manager, { ...key(), name: "Synthetic company", kind: "hmo" }));
+    const account = await check(send("POST", path + "/accounts", owner, { ...key(), name: "Synthetic company", kind: "hmo" }));
     const billed = await check(send("POST", path + "/sales", cashier, { ...purchase, ...key(),
       lines: retail, job: null, expectedTotal: frame.unitPrice, payment: cash(0), accountId: account.id, guaranteeReference: "SYN-GL-4",
     }));
     assert.equal(billed.balance, frame.unitPrice);
-    assert.equal((await check(send("GET", path + "/sales/" + billed.id, manager))).payer, "Synthetic company");
-    assert.equal((await check(send("GET", path + "/balances", manager))).outstanding, frame.unitPrice);
+    assert.equal((await check(send("GET", path + "/sales/" + billed.id, owner))).payer, "Synthetic company");
+    assert.equal((await check(send("GET", path + "/balances", owner))).outstanding, frame.unitPrice);
     await check(send("POST", path + "/sales/" + billed.id + "/payments", cashier, { ...key(), shiftId: shift.id,
       payment: { tender: "hmo", amount: frame.unitPrice, received: 0, reference: "SYN-HMO-4" } }));
-    assert.equal((await check(send("GET", path + "/balances", manager))).outstanding, 0);
+    assert.equal((await check(send("GET", path + "/balances", owner))).outstanding, 0);
     for (const tender of ["card", "ewallet"]) {
       const noncash = { ...purchase, ...key(), ...referral, discount: tender === "card" ? "referral" : "none", job: null,
         expectedTotal: frame.unitPrice - (tender === "card" ? 5000 : 0),
@@ -198,19 +197,19 @@ export async function verifyPhase4(connectionString: string) {
       lines: [{ productId: frame.id, unitPrice: frame.unitPrice, quantity: 1 }],
     }));
     const legacyPath = path + "/sales/" + legacy.id;
-    const legacyDetail = await check(send("GET", legacyPath, manager));
+    const legacyDetail = await check(send("GET", legacyPath, owner));
     assert.equal(legacyDetail.legacy, true);
-    await check(send("POST", legacyPath + "/correct", manager, { ...key(), reason: "Synthetic legacy return",
+    await check(send("POST", legacyPath + "/correct", owner, { ...key(), reason: "Synthetic legacy return",
       returnedIssues: [legacyDetail.lines[0].issueId] }));
     const legacyRefund = { ...key(), shiftId: shift.id, paymentId: legacy.id, amount: frame.unitPrice, reference: "" };
     await check(send("POST", legacyPath + "/refund", cashier, legacyRefund));
     await check(send("POST", legacyPath + "/refund", cashier, { ...legacyRefund, ...key() }), 409);
-    assert.equal((await check(send("GET", legacyPath, manager))).balance, 0);
+    assert.equal((await check(send("GET", legacyPath, owner))).balance, 0);
     assert.equal(await issuedUnits(frame.id), beforeLegacy + 1);
-    const earlier = await check(send("GET", "/reports/dashboard?branches=" + city + "&from=2000-01-01&to=2000-01-02", manager));
+    const earlier = await check(send("GET", "/reports/dashboard?branches=" + city + "&from=2000-01-01&to=2000-01-02", owner));
     assert.deepEqual(earlier.movement.issued, []);
     assert(earlier.movement.noIssues.some((row: { units: number; branchId: string }) => row.units > 0 && row.branchId === city));
-    await check(send("GET", "/reports/dashboard?branches=" + pavia, manager), 403);
+    await check(send("GET", "/reports/dashboard?branches=" + pavia, cashier), 403);
     const closeBefore = await check(send("GET", path + "/shifts", cashier));
     assert.equal(closeBefore.find((row: { id: string }) => row.id === shift.id).expected, null);
     const { rows: aged } = await pool.query<{ id: string; age: number }>(
@@ -218,11 +217,11 @@ export async function verifyPhase4(connectionString: string) {
        SELECT $1,sh.cashier_id,sh.id,1000,0,(((now() AT TIME ZONE 'Asia/Manila')::date-days)+time '12:00') AT TIME ZONE 'Asia/Manila'
        FROM ops.counter_shifts sh CROSS JOIN (VALUES (30),(31)) AS aging(days) WHERE sh.id=$2
        RETURNING id,(now() AT TIME ZONE 'Asia/Manila')::date-(created_at AT TIME ZONE 'Asia/Manila')::date AS age`, [city, shift.id]);
-    const queue = await check(send("GET", path + "/balances", manager));
+    const queue = await check(send("GET", path + "/balances", owner));
     assert.equal(queue.outstanding, 2000);
     assert.equal(queue.overdue, 1000);
     for (const record of aged) assert.equal(queue.rows.find((row: { id: string }) => row.id === record.id).age, record.age);
-    const summary = await check(send("GET", path + "/sales", manager));
+    const summary = await check(send("GET", path + "/sales", owner));
     assert(summary.rows.some((row: { id: string }) => row.id === billed.id));
     assert(summary.adjustments.some((row: { saleId: string }) => row.saleId === legacy.id));
     assert(summary.paymentRows.length > 3);
@@ -232,10 +231,10 @@ export async function verifyPhase4(connectionString: string) {
     assert.deepEqual(await check(send("POST", operations + "/shifts/" + shift.id + "/close", cashier, close)), closed);
     assert.equal(closed.expected, 20000 + first.total - refund.amount);
     assert.equal(closed.variance, close.count - closed.expected);
-    assert.equal((await check(send("GET", path + "/shifts/" + shift.id + "/payments", manager))).length, 9);
+    assert.equal((await check(send("GET", path + "/shifts/" + shift.id + "/payments", owner))).length, 9);
     await check(send("GET", path + "/shifts/" + shift.id + "/payments", remote), 403);
-    await check(send("POST", path + "/shifts/" + shift.id + "/review", manager, { ...key(), reason: "Synthetic variance checked" }));
-    assert.equal((await check(send("GET", path + "/shifts", manager))).find((row: { id: string }) => row.id === shift.id).reviewReason,
+    await check(send("POST", path + "/shifts/" + shift.id + "/review", owner, { ...key(), reason: "Synthetic variance checked" }));
+    assert.equal((await check(send("GET", path + "/shifts", owner))).find((row: { id: string }) => row.id === shift.id).reviewReason,
       "Synthetic variance checked");
     const nextShift = await check(send("POST", operations + "/shifts", cashier, { ...key(), openingCash: 0 }));
     const deviceId = randomUUID();

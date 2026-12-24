@@ -1093,6 +1093,21 @@ CREATE TABLE ops.access_requests (
 INSERT INTO phase0.schema_migrations (name, checksum)
 VALUES ('0017_staff_access.sql', '63a92a4bc0683d2ba10688d922c84fa636980b4e7252c25a6bb1f2a7d99cfd24');
 
+-- 0018_three_roles.sql
+-- The clinic uses three roles: owner, counter staff and optometrist.
+-- Stock, dispensing and branch manager grants become counter staff grants at the same branch.
+-- Approvals that managers held now belong to the owner.
+LOCK TABLE ops.memberships IN SHARE ROW EXCLUSIVE MODE;
+INSERT INTO ops.memberships (staff_id,branch_id,role)
+  SELECT DISTINCT staff_id,branch_id,'counter' FROM ops.memberships WHERE role IN ('stock','dispensing','manager')
+  ON CONFLICT DO NOTHING;
+DELETE FROM ops.memberships WHERE role IN ('stock','dispensing','manager');
+ALTER TABLE ops.memberships DROP CONSTRAINT memberships_role_check;
+ALTER TABLE ops.memberships ADD CONSTRAINT memberships_role_check CHECK (role IN ('counter','optometrist'));
+
+INSERT INTO phase0.schema_migrations (name, checksum)
+VALUES ('0018_three_roles.sql', '017a2514ae012c3ec436c52a1f160ab4a3cd63d577e21385a92822241d50c219');
+
 -- Start of Supabase access controls. Application identities are checked by Fastify.
 CREATE ROLE optical_runtime NOLOGIN NOINHERIT;
 DO $runtime_connect$

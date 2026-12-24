@@ -133,7 +133,7 @@ function PatientOrders({ props, patient }: { props: RouteProps; patient: Patient
       {sale.status && <p>Job · {sale.status.replaceAll("_", " ")} · Promised {sale.promisedOn}</p>}
       <div className="actions">
         {roles.includes("counter") && <button className="link" onClick={() => props.navigate("/sales?" + query({ branch: props.branchId, sale: sale.id }))}>Open sale</button>}
-        {sale.jobId && roles.some((role) => role === "counter" || role === "dispensing") && <button className="link"
+        {sale.jobId && roles.includes("counter") && <button className="link"
           onClick={() => props.navigate("/jobs?" + query({ branch: props.branchId, job: sale.jobId! }))}>Open job</button>}
       </div>
     </article>)}</div>
@@ -202,7 +202,7 @@ export function Handoffs(props: RouteProps) {
       {detail.data.snapshot && <RxValues snapshot={detail.data.snapshot} />}
       {detail.data.valid && <div className="actions">
         {roles.includes("counter") && <button onClick={() => props.navigate("/checkout?" + query({ branch: props.branchId, handoff: id }))}>Start sale with this Rx</button>}
-        {roles.some((role) => role === "counter" || role === "dispensing") && <button className="secondary"
+        {roles.includes("counter") && <button className="secondary"
           onClick={() => props.navigate("/jobs?" + query({ branch: props.branchId, new: "1", handoff: id }))}>Reserve standalone job</button>}
       </div>}
     </section>}

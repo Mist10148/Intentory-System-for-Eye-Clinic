@@ -29,5 +29,5 @@ The clinic handles official invoice issuance, numbering, tax remittance and BIR 
 | --- | --- |
 | Clinic privacy lead | Approved access matrix, operating notices and retention/incident procedures, lab and recall controls demonstrated with synthetic data. |
 | Lead optometrist | Reviewed exam, signed prescription, correction and dispensing handoff examples. |
-| Accountant / branch manager | Reconciled internal sales and payment records with the clinic’s external process for a normal sale, eyewear deposit, pickup, refund and approved discount. |
+| Accountant / owner | Reconciled internal sales and payment records with the clinic’s external process for a normal sale, eyewear deposit, pickup, refund and approved discount. |
 | Pilot lead | Verified branch configuration, hardware, restore, access isolation, and end-to-end exam-to-pickup and procure-to-sell scenarios. |

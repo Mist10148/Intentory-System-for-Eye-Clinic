@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { verifyRoleConversion } from "./verify-role-conversion.ts";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { buildApp } from "../src/api/app.ts";
@@ -30,7 +31,7 @@ export async function verifyPhase1(connectionString: string) {
 
     ok(await request("GET", "/api/inventory"), 401);
     const { token: owner } = await signIn("Demo Owner");
-    const { token: stock } = await signIn("Demo Stock Clerk");
+    const { token: stock } = await signIn("Demo Counter Staff");
     const { token: counter, id: counterId } = await signIn("Demo Cashier");
     const { token: clinician } = await signIn("Demo Optometrist");
     const role = (await request("GET", "/api/session", counter)).json();
@@ -42,7 +43,7 @@ export async function verifyPhase1(connectionString: string) {
     ok(await request("GET", `/api/inventory?branchId=${pavia}`, counter), 403);
     ok(await request("GET", "/api/inventory", clinician), 403);
     ok(await request("GET", "/api/patients", counter), 404);
-    ok(await request("GET", "/api/ledger", counter), 403);
+    ok(await request("GET", "/api/ledger", clinician), 403);
     ok(await request("POST", "/api/branches", stock, { code: "DENIED", name: "Restricted", address: "" }), 403);
     ok(await request("GET", `/api/branches/${city}/memberships`, counter), 403);
     ok(await request("PUT", `/api/branches/${pavia}/memberships`, owner, { staffId: counterId, role: "counter" }), 204);
@@ -65,7 +66,7 @@ export async function verifyPhase1(connectionString: string) {
     const low = (await request("GET", `/api/inventory?branchId=${pavia}&lowOnly=true`, stock)).json();
     assert(low.some((row: { sku: string; available: number; reorderPoint: number }) => row.sku === frame.sku && row.available === row.reorderPoint));
     const adjustment = { branchId: city, productId: frame.productId, kind: "issue", quantity: 8, reason: "Test reserve", requestKey: randomUUID() };
-    ok(await request("POST", "/api/inventory/adjustments", counter, adjustment), 403);
+    ok(await request("POST", "/api/inventory/adjustments", clinician, adjustment), 403);
     ok(await request("POST", "/api/inventory/adjustments", stock, adjustment), 409);
     const count = { ...adjustment, kind: "count", expectedOnHand: 8, requestKey: randomUUID() };
     const noOp = await request("POST", "/api/inventory/adjustments", stock, count);
@@ -104,8 +105,9 @@ export async function verifyPhase1(connectionString: string) {
     const movements = (await request("GET", `/api/ledger?branchId=${city}&productId=${productId}&search=VERIFY`, stock)).json().entries;
     assert.equal(movements.length, 2);
     assert.equal(movements[0].correctsId, posted.json().movementId);
-    assert.equal(movements[0].actor, "Demo Stock Clerk");
+    assert.equal(movements[0].actor, "Demo Counter Staff");
     await assert.rejects(pool.query("UPDATE ops.movements SET reason='Changed' WHERE id=$1", [posted.json().movementId]), /immutable/);
+    await verifyRoleConversion(pool);
     ok(await request("DELETE", "/api/auth/demo-session", counter), 204);
     ok(await request("GET", "/api/session", counter), 401);
   } finally {

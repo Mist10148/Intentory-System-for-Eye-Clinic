@@ -105,7 +105,7 @@ export async function verifyOfflineBrowser(connectionString: string, rollout = f
       if (offline) {
         const { rows: [branch] } = await db.query("SELECT id FROM ops.branches WHERE code='ILOILO-CITY-DEMO'");
         const { rows: [otherBranch] } = await db.query("SELECT id FROM ops.branches WHERE code='PAVIA-DEMO'");
-        const { rows: [clerk] } = await db.query("SELECT id FROM ops.staff WHERE name='Demo Stock Clerk'");
+        const { rows: [clerk] } = await db.query("SELECT id FROM ops.staff WHERE name='Demo Counter Staff'");
         const sku = "PHASE6-BROWSER-" + randomUUID().slice(0, 8).toUpperCase();
         const { rows: [product] } = await db.query(`INSERT INTO ops.products(sku,name,category,reorder_point)
           VALUES ($1,'Synthetic offline frame','Frames',0) RETURNING id`, [sku]);
@@ -158,7 +158,7 @@ export async function verifyOfflineBrowser(connectionString: string, rollout = f
               await secondTab.getByText("This account signed out in another tab.", { exact: true }).waitFor();
               holdSales = true;
               await context.setOffline(false);
-              await signIn(page, "Demo Stock Clerk");
+              await signIn(page, "Demo Counter Staff");
               await page.goto(origin + "/sync" + scope);
               await page.getByText("No saved operations for this account and branch scope.", { exact: true }).waitFor();
               assert.equal(await page.getByText(key, { exact: false }).count(), 0);
@@ -287,7 +287,7 @@ export async function verifyOfflineBrowser(connectionString: string, rollout = f
         try {
           const page = await stock.newPage();
           await page.goto(origin + "/stock-counts" + scope);
-          await signIn(page, "Demo Stock Clerk");
+          await signIn(page, "Demo Counter Staff");
           await page.getByRole("button", { name: "Prepare device", exact: true }).click();
           await page.getByText(/Device access until/).waitFor();
           await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
@@ -297,7 +297,7 @@ export async function verifyOfflineBrowser(connectionString: string, rollout = f
           await page.goto(origin + "/stock-counts" + scope);
           const other = await stock.newPage();
           await other.goto(origin + "/sync" + scope);
-          await signIn(other, "Demo Stock Clerk");
+          await signIn(other, "Demo Counter Staff");
           await stock.setOffline(true);
           await page.reload({ waitUntil: "domcontentloaded" });
           await page.getByRole("heading", { name: "Record physical count" }).waitFor();

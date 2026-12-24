@@ -33,15 +33,14 @@ export async function verifyPhase5(connectionString: string) {
     const branches = await check(send("GET", "/branches", owner));
     const city = branches.find((branch: { code: string }) => branch.code === "ILOILO-CITY-DEMO").id as string;
     const pavia = branches.find((branch: { code: string }) => branch.code === "PAVIA-DEMO").id as string;
-    const manager = await actor("Phase 5 Manager", city, "manager", owner);
     const cashier = await actor("Phase 5 Cashier", city, "counter", owner);
     const secondCashier = await actor("Phase 5 Pavia Cashier", pavia, "counter", owner);
-    const dashboard = await check(send("GET", "/reports/dashboard", manager.token));
+    const dashboard = await check(send("GET", "/reports/dashboard?branches=" + city, owner));
     assert.deepEqual(dashboard.branches.map((branch: { id: string }) => branch.id), [city]);
-    const stock = await check(send("GET", "/reports/records/stock", manager.token));
+    const stock = await check(send("GET", "/reports/records/stock?branches=" + city, owner));
     assert.equal(dashboard.metrics.stock.available, dashboard.metrics.stock.units - dashboard.metrics.stock.reserved);
     assert.equal(dashboard.metrics.stock.low + dashboard.metrics.stock.healthy, stock.totalRows);
-    const lowStock = await check(send("GET", "/reports/records/stock?exception=true", manager.token));
+    const lowStock = await check(send("GET", "/reports/records/stock?exception=true&branches=" + city, owner));
     assert.equal(dashboard.reorder.length, Math.min(6, lowStock.totalRows));
     for (const position of dashboard.reorder) {
       const match = lowStock.rows.find((row: { recordId: string }) => row.recordId === position.productId);
@@ -59,7 +58,7 @@ export async function verifyPhase5(connectionString: string) {
     const both = "branches=" + city + "&branches=" + pavia;
     assert.equal((await check(send("GET", "/reports/dashboard?" + both, owner))).branches.length, 2);
     for (const route of ["dashboard", "analytics", "records/stock", "records/transfers", "records/shifts"]) {
-      await check(send("GET", "/reports/" + route + "?" + both, manager.token), 403);
+      await check(send("GET", "/reports/" + route + "?" + both, secondCashier.token), 403);
       await check(send("GET", "/reports/" + route, cashier.token), 403);
     }
     await check(send("GET", "/reports/dashboard?from=2025-02-30", owner), 400);
@@ -77,7 +76,7 @@ export async function verifyPhase5(connectionString: string) {
     assert.equal(registered.filter((item: { id: string }) => [employee.id, employee2.id].includes(item.id)).length, 2);
     assert.deepEqual(new Set((await check(send("GET", staffPath, owner))).missingIdentifiers), new Set(["SSS", "PhilHealth", "Pag-IBIG", "TIN"]));
     assert((await check(send("GET", "/staff-records/" + employee2.id, owner))).missingIdentifiers.includes("GSIS"));
-    await check(send("GET", staffPath, manager.token), 403);
+    await check(send("GET", staffPath, secondCashier.token), 403);
     await check(send("PUT", staffPath + "/identifiers/TIN", owner, { value: "SYNTH-TIN-4821" }), 204);
     const details = await check(send("GET", staffPath, owner));
     assert(!JSON.stringify(details).includes("SYNTH-TIN"));
@@ -96,7 +95,7 @@ export async function verifyPhase5(connectionString: string) {
       expiresOn: calendar.yesterday,
     }), 201);
     assert((await check(send("GET", staffPath, owner))).expiredDocument);
-    for (const nonOwner of [manager.token, cashier.token, undefined]) {
+    for (const nonOwner of [secondCashier.token, cashier.token, undefined]) {
       await check(send("GET", staffPath + "/documents/" + doc.id, nonOwner), nonOwner ? 403 : 401);
     }
     await check(send("GET", "/staff-records/" + employee2.id + "/documents/" + doc.id, owner), 404);
@@ -117,14 +116,14 @@ export async function verifyPhase5(connectionString: string) {
     assert.equal(work.leave, 480);
     assert.equal(work.late, 1);
     assert.equal(work.notes[0].kind, "commendation");
-    await check(send("GET", operations, manager.token), 403);
+    await check(send("GET", operations, cashier.token), 403);
 
     const { rows: [shift] } = await pool.query(`INSERT INTO ops.counter_shifts(branch_id,cashier_id,opened_at,closed_at,cash_count,expected_cash)
       VALUES ($1,$2,now()-interval '1 hour',now(),600,500) RETURNING id`, [city, cashier.id]);
     const { rows: [sale] } = await pool.query(`INSERT INTO ops.counter_sales(branch_id,cashier_id,shift_id,subtotal,discount,created_at)
       VALUES ($1,$2,$3,10003,0,($4::date::timestamp AT TIME ZONE 'Asia/Manila')) RETURNING id`, [city,cashier.id,shift.id,today]);
     await pool.query(`INSERT INTO ops.counter_sale_corrections(sale_id,kind,actor_id,amount,reason)
-      VALUES ($1,'sale',$2,-10003,'Synthetic correction')`, [sale.id, manager.id]);
+      VALUES ($1,'sale',$2,-10003,'Synthetic correction')`, [sale.id, otherOwnerId]);
     const { rows: [payment] } = await pool.query(`INSERT INTO ops.counter_payment_events(sale_id,shift_id,actor_id,tender,amount)
       VALUES ($1,$2,$3,'cash',10003) RETURNING id`, [sale.id,shift.id,cashier.id]);
     await pool.query(`INSERT INTO ops.counter_payment_events(sale_id,shift_id,actor_id,tender,amount,reverses_id)
@@ -132,7 +131,7 @@ export async function verifyPhase5(connectionString: string) {
     for (const [branchId, staffId] of [[city, cashier.id], [pavia, secondCashier.id]]) {
       for (const id of [staffId, null]) await check(send("PUT", "/reports/performance/targets", owner, { branchId, staffId: id, month, target: 50000 }));
     }
-    await check(send("PUT", "/reports/performance/targets", manager.token, { branchId: city, staffId: null, month, target: 50000 }), 403);
+    await check(send("PUT", "/reports/performance/targets", cashier.token, { branchId: city, staffId: null, month, target: 50000 }), 403);
     await check(send("POST", "/reports/performance/rules", owner,
       { branchId: city, name: "Synthetic 12.5%", effectiveOn: today, basisPoints: 1250 }), 201);
     const performance = await check(send("GET", "/reports/performance?month=" + month, owner));
@@ -141,9 +140,9 @@ export async function verifyPhase5(connectionString: string) {
     const previousDay = "from=" + calendar.yesterday + "&to=" + calendar.yesterday;
     const targetSummary = await check(send("GET", "/reports/dashboard?" + previousDay, owner));
     assert.deepEqual(targetSummary.monthlyTargets, { month, targets: performance.targets });
-    const cityPerformance = await check(send("GET", "/reports/performance?branches=" + city, manager.token));
-    await check(send("GET", "/reports/performance?" + both, manager.token), 403);
-    const citySummary = await check(send("GET", "/reports/dashboard?" + previousDay, manager.token));
+    const cityPerformance = await check(send("GET", "/reports/performance?branches=" + city, owner));
+    await check(send("GET", "/reports/performance?" + both, cashier.token), 403);
+    const citySummary = await check(send("GET", "/reports/dashboard?branches=" + city + "&" + previousDay, owner));
     assert.deepEqual(citySummary.monthlyTargets.targets, cityPerformance.targets);
     assert(citySummary.monthlyTargets.targets.every((target: { branchId: string }) => target.branchId === city));
     const entries = performance.reconciliation.entries.filter((entry: { saleId: string }) => entry.saleId === sale.id);
@@ -152,17 +151,18 @@ export async function verifyPhase5(connectionString: string) {
     assert(entries.every((entry: { linkedPayments: number; linkedRefunds: number }) =>
       entry.linkedPayments === 10003 && entry.linkedRefunds === -10003));
 
-    const date = "from=" + today + "&to=" + today;
-    const money = await check(send("GET", `/counter/${city}/sales?${date}`, manager.token));
-    const todayReport = await check(send("GET", "/reports/dashboard?" + date, manager.token));
+    const day = "from=" + today + "&to=" + today;
+    const date = day + "&branches=" + city;
+    const money = await check(send("GET", `/counter/${city}/sales?${day}`, owner));
+    const todayReport = await check(send("GET", "/reports/dashboard?" + date, owner));
     assert.equal(todayReport.salesActivity, true);
     assert.equal(todayReport.metrics.sales.net, money.totals.net);
     assert.equal(todayReport.metrics.sales.count, money.totals.count);
     assert.equal(todayReport.metrics.collections.net, money.collections.reduce((sum: number, item: { net: number }) => sum + item.net, 0));
-    assert((await check(send("GET", "/reports/records/sales?record=" + sale.id + "&" + date, manager.token))).rows
+    assert((await check(send("GET", "/reports/records/sales?record=" + sale.id + "&" + date, owner))).rows
       .every((row: { day: string }) => row.day === today));
-    assert.equal((await check(send("GET", "/reports/records/sales?record=" + sale.id + "&from=" + calendar.yesterday +
-      "&to=" + calendar.yesterday, manager.token))).rows.length, 0);
+    assert.equal((await check(send("GET", "/reports/records/sales?record=" + sale.id + "&branches=" + city + "&from=" + calendar.yesterday +
+      "&to=" + calendar.yesterday, owner))).rows.length, 0);
 
     for (const period of ["7d","30d","12m"]) {
       const analytics = await check(send("GET", "/reports/analytics?period=" + period + "&" + both, owner));
@@ -170,21 +170,24 @@ export async function verifyPhase5(connectionString: string) {
       assert.equal(analytics.tables.length, 7);
       assert.equal(analytics.tables[1].rows.length, period === "12m" ? 12 : period === "30d" ? 30 : 7);
     }
-    const analytics = await check(send("GET", "/reports/analytics?" + date, manager.token));
+    const analytics = await check(send("GET", "/reports/analytics?" + date, owner));
     assert.equal(analytics.tables[0].rows[0][1], money.totals.net);
     assert.equal(analytics.branchSales.reduce((sum:number,row:{net:number}) => sum + row.net, 0), money.totals.net);
     assert(analytics.branchSales.every((row:{id:string}) => row.id === analytics.branches[0].id));
     assert.equal(analytics.tables[1].rows[0][2], todayReport.metrics.collections.net);
     const exports = "/reports/exports/" + analytics.snapshotId;
-    const pdf = await send("GET", exports + "/pdf", manager.token);
+    const pdf = await send("GET", exports + "/pdf", owner);
     assert.equal(pdf.statusCode, 200, pdf.body);
     assert.equal(pdf.rawPayload.subarray(0, 5).toString(), "%PDF-");
-    const xlsx = await send("GET", exports + "/xlsx", manager.token);
+    const xlsx = await send("GET", exports + "/xlsx", owner);
     assert.equal(xlsx.statusCode, 200, xlsx.body);
     assert.equal(xlsx.rawPayload.subarray(0, 2).toString(), "PK");
     await check(send("GET", exports + "/pdf", otherOwner), 404);
-    await pool.query("DELETE FROM ops.memberships WHERE staff_id=$1 AND branch_id=$2 AND role='manager'", [manager.id, city]);
-    await check(send("GET", exports + "/xlsx", manager.token), 403);
+    await check(send("GET", exports + "/xlsx", cashier.token), 404);
+    const formerOwner = (await check(send("GET", "/reports/analytics?" + date, otherOwner))).snapshotId;
+    await pool.query("UPDATE ops.staff SET owner=false WHERE id=$1", [otherOwnerId]);
+    await check(send("GET", "/reports/exports/" + formerOwner + "/xlsx", otherOwner), 403);
+    await pool.query("UPDATE ops.staff SET owner=true WHERE id=$1", [otherOwnerId]);
     assert.equal((await pool.query("SELECT count(*)::int AS count FROM ops.report_export_events WHERE snapshot_id=$1",
       [analytics.snapshotId])).rows[0].count, 2);
 

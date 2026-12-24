@@ -9,13 +9,13 @@ Follow [local setup](PHASE-0.md#p04--verify-locally) and use `AUTH_MODE=demo` in
 | Sign in as | Local check |
 | --- | --- |
 | Demo Owner | Open both branches. Add and edit an empty branch, review archived locations, manage staff branch roles, and add or edit a catalog variant. |
-| Demo Stock Clerk | Switch between its two assigned branches. Find a SKU, open a branch position, configure its reorder override, and post and review a receipt, issue or count. |
+| Demo Counter Staff | Switch between its two assigned branches. Find a SKU, open a branch position, configure its reorder override, and post and review a receipt, issue or count. |
 | Demo Cashier | See the branch and associated stock assigned to the cashier. A direct request to the second branch or to the ledger is denied. |
 | Demo Optometrist | See assigned branch context. Phase 1 grants neither stock management nor clinical records access. |
 
 The owner can archive an empty branch, keeping its ID and movement history. A branch with stock or reservations cannot be archived. Catalog variants have stable IDs independent of edited SKU, name or barcode. Staff may appear in multiple branches with separate roles.
 
-Use the item search by name, SKU, barcode or category. Pick a branch row to see its on-hand, reserved, available and reorder point. Low status includes quantities equal to the selected threshold. Owner and branch stock staff can post adjustments and view the scoped ledger. Receipts add units, issues remove units, and a physical count posts the difference between displayed on-hand and counted units. A matching count posts no movement. Use **Correct movement** to start a linked correction and record its reason. The original posting stays in the ledger.
+Use the item search by name, SKU, barcode or category. Pick a branch row to see its on-hand, reserved, available and reorder point. Low status includes quantities equal to the selected threshold. Owner and branch counter staff can post adjustments and view the scoped ledger. Receipts add units, issues remove units, and a physical count posts the difference between displayed on-hand and counted units. A matching count posts no movement. Use **Correct movement** to start a linked correction and record its reason. The original posting stays in the ledger.
 
 ## Identity and posting rules
 

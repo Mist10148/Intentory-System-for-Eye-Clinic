@@ -93,32 +93,23 @@ export function Workspace({ token, seedSession, signOut }: {
   const owner = session.actor.owner;
   const auth = useData<{mode:string}>(owner && !session.demo ? "/auth/options" : null, "");
   const manageAccess = owner && auth?.data?.mode === "supabase";
-  const landedBranch = session.branches.find((item) => item.active && item.roles.some((role) => stockRoles.includes(role)));
   const clinicianBranch = session.branches.find((item) => item.active && item.roles.includes("optometrist"));
   const counterBranch = session.branches.find((item) => item.active && item.roles.includes("counter"));
-  const dispensingBranch = session.branches.find((item) => item.active && item.roles.includes("dispensing"));
-  const managerBranch = session.branches.find((item) => item.active && item.roles.includes("manager"));
   const landing = clinicianBranch ? `/patients?branch=${clinicianBranch.id}`
-    : owner ? "/dashboard" : counterBranch ? `/checkout?branch=${counterBranch.id}`
-      : dispensingBranch ? `/jobs?branch=${dispensingBranch.id}` : managerBranch ? `/dashboard?branch=${managerBranch.id}`
-      : landedBranch ? `/inventory?branch=${landedBranch.id}` : "/branches";
+    : owner ? "/dashboard" : counterBranch ? `/checkout?branch=${counterBranch.id}` : "/branches";
   const route = url.pathname === "/" ? new URL(landing, window.location.origin) : url;
   const effectiveBranch = route.searchParams.get("branch") || "";
   const selected = session.branches.find((item) => item.id === effectiveBranch);
   const canReadStock = owner || (selected
     ? selected.roles.some((role) => stockRoles.includes(role))
     : session.branches.some((item) => item.roles.some((role) => stockRoles.includes(role))));
-  const canReadLedger = owner || (selected
-    ? selected.roles.includes("stock")
-    : session.branches.some((item) => item.roles.includes("stock")));
   const hasRole = (roles: string[]) => (selected ? [selected] : session.branches)
     .some((branch) => branch.roles.some((role) => roles.includes(role)));
-  const canFindPatients = hasRole(["optometrist", "counter", "dispensing"]);
+  const canFindPatients = hasRole(["optometrist", "counter"]);
   const canSchedule = hasRole(["optometrist", "counter"]);
   const canCheckout = hasRole(["counter"]);
-  const canManageCounter = owner || hasRole(["manager"]);
-  const canUseJobs = canManageCounter || hasRole(["counter", "dispensing"]);
-  const canReviewSales = canManageCounter || canCheckout;
+  const canUseJobs = owner || hasRole(["counter", "optometrist"]);
+  const canReviewSales = owner || canCheckout;
   const notInScope = Boolean(effectiveBranch && !selected);
   const labels = [...new Set([...(owner ? ["Owner"] : []),
     ...(selected ? selected.roles : session.branches.flatMap((item) => item.roles)).map((role) => roleNames[role])])];
@@ -194,22 +185,22 @@ export function Workspace({ token, seedSession, signOut }: {
   const localRoute = section === "/checkout" || section === "/stock-counts" || section === "/sync";
   const pending = sync.entries.filter((entry) => entry.status === "pending" || entry.status === "review" || entry.status === "staged").length;
   const secondary = [
-    [canManageCounter,"/dashboard","Dashboard"],
+    [owner,"/dashboard","Dashboard"],
     [owner,"/staff-records","Staff records"], [manageAccess,"/access","Access management"],
-    [canManageCounter,"/analytics","Analytics"], [canManageCounter,"/performance","Targets and commissions"], [owner,"/owner-alerts","Owner alerts"],
-    [true,"/branches","Branches"], [canReadStock,"/inventory","Inventory"], [canReadLedger,"/purchasing","Purchasing"],
-    [canReadLedger,"/transfers","Transfers"], [canReadLedger,"/ledger","Stock ledger"], [canFindPatients,"/patients","Patients"],
+    [owner,"/analytics","Analytics"], [owner,"/performance","Targets and commissions"], [owner,"/owner-alerts","Owner alerts"],
+    [true,"/branches","Branches"], [canReadStock,"/inventory","Inventory"], [canReadStock,"/purchasing","Purchasing"],
+    [canReadStock,"/transfers","Transfers"], [canReadStock,"/ledger","Stock ledger"], [canFindPatients,"/patients","Patients"],
     [hasRole(["optometrist"]),"/eye-exams","Eye exams"], [canFindPatients,"/handoffs","Prescription handoffs"], [canSchedule,"/appointments","Appointments"],
     [owner,"/clinical-admin","Clinical settings"], [canCheckout,"/checkout","Sales"],
     [canUseJobs,"/jobs","Job orders"], [canReviewSales,"/sales","Sales and balances"],
-    [canReviewSales,"/shifts","Close shift"], [canManageCounter,"/counter-settings","Counter setup"],
-    [canReadLedger,"/stock-counts","Stock counts"], [owner,"/prices","Checkout prices"], [true,"/sync","Sync queue"],
+    [canReviewSales,"/shifts","Close shift"], [owner,"/counter-settings","Counter setup"],
+    [canReadStock,"/stock-counts","Stock counts"], [owner,"/prices","Checkout prices"], [true,"/sync","Sync queue"],
   ] as const;
   const order = ["/dashboard","/analytics","/inventory","/transfers","/patients","/eye-exams","/jobs","/checkout","/shifts"];
   const primary = order.flatMap((key) => secondary.filter(([visible,path]) => visible && path === key));
   const extra = secondary.filter(([visible,path]) => visible && !order.includes(path));
-  const priority = [canCheckout ? "/checkout" : canFindPatients && !hasRole(["dispensing"]) ? "/patients" : canManageCounter ? "/dashboard" : canUseJobs ? "/jobs" : "/inventory",
-    canCheckout ? "/jobs" : canManageCounter ? "/shifts" : canSchedule ? "/appointments" : hasRole(["dispensing"]) ? "/patients" : "/stock-counts", "/sync"];
+  const priority = [canCheckout ? "/checkout" : canFindPatients ? "/patients" : "/dashboard",
+    canCheckout ? "/jobs" : owner ? "/shifts" : "/appointments", "/sync"];
   const phonePrimary = priority.flatMap((path) => secondary.filter((entry) => entry[0] && entry[1] === path));
   function nav(path: string, label: string) {
     const href = path === "/eye-exams" ? "/patients?" + query({branch:effectiveBranch || clinicianBranch?.id || "",tab:"checkups",
@@ -263,18 +254,18 @@ export function Workspace({ token, seedSession, signOut }: {
         {message && <p className="notice success" role="status">{message}</p>}
         {refreshed?.error && !localRoute ? <p role="alert" className="notice error">{refreshed.error}</p>
           : notInScope ? <p className="notice error" role="alert">This branch is outside your access.</p>
-          : section === "/dashboard" && canManageCounter ? <Dashboard key={route.href} {...props} params={route.searchParams} />
-          : section === "/report-records" && canManageCounter ? <ReportRecords key={route.href} {...props} params={route.searchParams} />
+          : section === "/dashboard" && owner ? <Dashboard key={route.href} {...props} params={route.searchParams} />
+          : section === "/report-records" && owner ? <ReportRecords key={route.href} {...props} params={route.searchParams} />
           : section === "/access" && manageAccess ? <AccessManagement {...props} />
           : section === "/staff-records" && owner ? <StaffRecords key={route.href} {...props} params={route.searchParams} />
-          : section === "/analytics" && canManageCounter ? <ReportAnalytics key={route.href} {...props} params={route.searchParams} />
-          : section === "/performance" && canManageCounter ? <ReportPerformance key={route.href} {...props} params={route.searchParams} />
+          : section === "/analytics" && owner ? <ReportAnalytics key={route.href} {...props} params={route.searchParams} />
+          : section === "/performance" && owner ? <ReportPerformance key={route.href} {...props} params={route.searchParams} />
           : section === "/owner-alerts" && owner ? <OwnerAlerts key={route.href} {...props} params={route.searchParams} />
           : section === "/branches" ? <Branches key={effectiveBranch} {...props} />
           : section === "/inventory" && canReadStock ? <Inventory key={route.href} {...props} params={route.searchParams} />
-          : section === "/purchasing" && canReadLedger ? <Purchasing key={route.href} {...props} params={route.searchParams} />
-          : section === "/transfers" && canReadLedger ? <Transfers key={route.href} {...props} params={route.searchParams} />
-          : section === "/ledger" && canReadLedger ? <Ledger key={route.href} {...props} params={route.searchParams} />
+          : section === "/purchasing" && canReadStock ? <Purchasing key={route.href} {...props} params={route.searchParams} />
+          : section === "/transfers" && canReadStock ? <Transfers key={route.href} {...props} params={route.searchParams} />
+          : section === "/ledger" && canReadStock ? <Ledger key={route.href} {...props} params={route.searchParams} />
           : section === "/patients" && canFindPatients ? <Patients key={route.href} {...props} params={route.searchParams} />
           : section === "/handoffs" && canFindPatients ? <Handoffs key={route.href} {...props} params={route.searchParams} />
           : section === "/appointments" && canSchedule ? <Appointments key={route.href} {...props} />
@@ -284,8 +275,8 @@ export function Workspace({ token, seedSession, signOut }: {
           : section === "/sales" && canReviewSales ? <CounterSales key={effectiveBranch} {...props} params={route.searchParams} />
           : section === "/shifts" && canReviewSales ? <CounterShifts key={route.href} {...props} sync={sync}
             focusedShift={route.searchParams.get("shift") ?? undefined} />
-          : section === "/counter-settings" && canManageCounter ? <CounterSettingsView key={effectiveBranch} {...props} />
-          : section === "/stock-counts" && canReadLedger ? <StockCounts key={route.href} {...props} sync={sync}
+          : section === "/counter-settings" && owner ? <CounterSettingsView key={effectiveBranch} {...props} />
+          : section === "/stock-counts" && canReadStock ? <StockCounts key={route.href} {...props} sync={sync}
             reviewId={route.searchParams.get("count") || undefined} />
           : section === "/prices" && owner ? <PriceSettings key={effectiveBranch} {...props} />
           : section === "/sync" ? <SyncQueue {...props} sync={sync} shiftId={route.searchParams.get("shift") || undefined} />

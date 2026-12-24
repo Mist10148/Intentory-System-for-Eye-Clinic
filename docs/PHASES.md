@@ -69,7 +69,7 @@ See the [Phase 4 walkthrough and metric definitions](PHASE-4.md). P4.0a is the e
 | P4.5 Implement lab, ready and pickup actions (JOB-02) | P4.4 | Job spans ticket board and list, status changes reflect in patient detail, balance settles and pickup issues once. |
 | P4.5a Track lab and supplier work (V1-03) | P4.5 | Verify lab/supplier, expected date, days at lab, remake count and linked warranty claim on a job. |
 | P4.6 Add job cancellation, move-back and sale correction (JOB-03, POS-03) | P4.5 | Cancel releases reservations, a move-back is attributed, and post-pickup corrections reconcile original stock and money references. |
-| P4.7 Close cashier shift (SHIFT-01) | P4.2, P4.6 | Reconcile expected cash from payments/refunds, hide it before submit, show variance and manager notification after close. |
+| P4.7 Close cashier shift (SHIFT-01) | P4.2, P4.6 | Reconcile expected cash from payments/refunds, hide it before submit, show variance and owner notification after close. |
 | P4.8 Add operational summaries and diagnostics (POS-03, JOB-02, SHIFT-01) | P4.4a, P4.5a, P4.7 | Active-branch sales, tender, balance, ready/overdue and shift views reconcile to posted records. Checkout duration, posting/replay outcomes and device queue age stay free of patient and payment credentials. |
 
 ## Phase 5 · Reporting and staff operations
@@ -122,7 +122,7 @@ Follow the [release evidence and cutover guide](PHASE-7.md) and [operator handof
 | Procure and replenish | Purchase 10, receive 4 and 6 with distinct references. Dispatch 3 from one branch and receive 3 at another. Totals reconcile. Double-submit and concurrent consumption remain consistent. |
 | Exam to pickup | Find a patient, issue an Rx, start sale with allowed dispensing snapshot, take deposit, reserve frame, send to lab, mark ready, collect remaining balance, and issue once. Verify order, patient and ledger views. |
 | Corrections | Cancel a reserved job, account for its deposit, and verify the returned available units. Correct a collected job using explicit stock and financial actions. |
-| Shift and analytics | Close shift with a variance and verify manager sees it. Compare branch metrics and exports with posted sales, payments, and adjustments. |
+| Shift and analytics | Close shift with a variance and verify the owner sees it. Compare branch metrics and exports with posted sales, payments, and adjustments. |
 | Scope and recovery | Run the same records as stock, counter, clinical and owner users. Test unauthenticated, forbidden, stale and network retry flows, then restore and reconcile a synthetic backup. |
 | Offline sale and close | Lose connectivity at two branches, save sales from several counters, and restart the screens. Reconnect concurrently and verify that branch ledgers, stock conflicts, retries and pending tenders all reconcile with shift close. |
 | Clinical longitudinal review | Link a guardian to two children, compare three exams with an exact 0.50 D change, and print then hand off a saved exam to checkout. |

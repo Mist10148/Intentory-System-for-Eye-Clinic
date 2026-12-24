@@ -15,7 +15,7 @@ async function reflows(page: Page) {
 export async function verifyRolloutBrowser(browser: Browser, origin: string, db: Pool) {
   const { rows: [fixture] } = await db.query(`SELECT b.id AS branch,s.id AS stock,p.id AS patient,
     (SELECT id FROM ops.products WHERE sku='FRAME-DEMO-01') AS product
-    FROM ops.branches b JOIN ops.staff s ON s.name='Demo Stock Clerk'
+    FROM ops.branches b JOIN ops.staff s ON s.name='Demo Counter Staff'
     JOIN LATERAL (SELECT id FROM ops.patients WHERE home_branch_id=b.id AND merged_into IS NULL ORDER BY id LIMIT 1) p ON true
     WHERE b.code='ILOILO-CITY-DEMO'`);
   assert(fixture?.product);
@@ -65,7 +65,7 @@ export async function verifyRolloutBrowser(browser: Browser, origin: string, db:
         VALUES ($1,$2,'Synthetic rollout browser supplier',current_date,'',$3) RETURNING id`, [branch, supplier.id, stock]);
       await db.query("INSERT INTO ops.purchase_lines(order_id,product_id,quantity,unit_cost) VALUES($1,$2,1,15000)", [po.id, product]);
       await page.goto(origin + "/purchasing" + scope + "&order=" + po.id);
-      await signIn(page, "Demo Stock Clerk");
+      await signIn(page, "Demo Counter Staff");
       await page.getByRole("heading", { name: "Receive delivery" }).waitFor();
       await page.locator(`input[name="${product}"]`).fill("1");
       await page.getByLabel(/Delivery reference/).fill("P7-BROWSER-" + width);

@@ -8,8 +8,9 @@ import { requiredText, type Units } from "./procurement.ts";
 import { object, text, uuid } from "./validation.ts";
 
 export const manilaDay = "(clock_timestamp() AT TIME ZONE 'Asia/Manila')::date";
-export const jobRoles = ["counter", "dispensing"];
-export const managerRoles = ["manager"];
+export const jobRoles = ["counter"];
+// Approvals belong to the owner. counterAccess admits the owner when its owner flag is set.
+export const ownerApproval: string[] = [];
 export const nullableId = { anyOf: [uuid, { type: "null" }] };
 export const jobFields = { lab: text(120, 1), supplier: text(120), instructions: text(500), promisedOn: dateField };
 export type JobInput = { lab: string; supplier: string; instructions: string; promisedOn: string };

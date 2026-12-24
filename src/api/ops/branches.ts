@@ -44,12 +44,12 @@ export function registerBranches(app: FastifyInstance, pool: Pool, currentActor:
       `SELECT b.id, b.name, b.code, b.address, b.active,
          CASE WHEN $2 OR EXISTS (
            SELECT 1 FROM ops.memberships m WHERE m.staff_id = $3 AND m.branch_id = b.id
-           AND m.role IN ('stock', 'counter', 'dispensing')
+           AND m.role = 'counter'
          ) THEN (SELECT COALESCE(sum(v.on_hand),0)::double precision FROM ops.position_balances v WHERE v.branch_id = b.id)
          END AS "onHand",
          CASE WHEN $2 OR EXISTS (
            SELECT 1 FROM ops.memberships m WHERE m.staff_id = $3 AND m.branch_id = b.id
-           AND m.role IN ('stock', 'counter', 'dispensing')
+           AND m.role = 'counter'
          ) THEN (SELECT count(DISTINCT r.reference)::int FROM ops.reservations r WHERE r.branch_id = b.id AND r.released_at IS NULL)
          END AS "openReservations"
        FROM ops.branches b WHERE b.id = ANY($1::uuid[]) ORDER BY b.active DESC, b.name`,
