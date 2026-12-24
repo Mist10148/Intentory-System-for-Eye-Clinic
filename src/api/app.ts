@@ -22,6 +22,24 @@ import { registerPerformance } from "./ops/performance.ts";
 import { registerOwnerAlerts } from "./ops/owner-alerts.ts";
 import { registerAnalytics } from "./ops/analytics.ts";
 
+// Names the value a person can change. Constraints that only guard against repeat posting use the fallback.
+const duplicateMessages: Record<string, string> = {
+  branches_code_key: "That branch code is already in use.",
+  products_sku_key: "That SKU is already in use.",
+  products_barcode_key: "That barcode is already in use.",
+  supplier_bills_reference: "That supplier already has a bill with this reference.",
+  supplier_payments_reference: "This bill already has a payment with that reference.",
+  reservations_branch_id_product_id_reference_key: "That item is already reserved under this reference.",
+  diagnoses_name: "That diagnosis is already in the list.",
+  appointment_slots_branch_id_starts_at_key: "This branch already has an appointment slot at that time.",
+  active_counter_shift: "You already have an open cash shift at this branch.",
+  billing_accounts_branch_id_kind_name_key: "This branch already has an account with that name.",
+  counter_payment_external: "That payment reference has already been used.",
+  counter_refund_external: "That refund reference has already been used.",
+  staff_records_employee_no_key: "That employee number is already in use.",
+  staff_records_staff_id_key: "That sign-in account is already linked to a staff record.",
+};
+
 export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { mode: "disabled" }) {
   const app = Fastify({ logger: true, logController: new LogController({ disableRequestLogging: true }) });
   app.addHook("onResponse", async (request, reply) => {
@@ -40,7 +58,8 @@ export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { 
     if (typeof error === "object" && error !== null) {
       if ("validation" in error) return reply.code(400).send({ message: "Check the values entered and try again." });
       if ("code" in error && error.code === "23505") {
-        return reply.code(409).send({ message: "That branch code, SKU or barcode is already in use." });
+        const constraint = "constraint" in error ? String(error.constraint) : "";
+        return reply.code(409).send({ message: duplicateMessages[constraint] ?? "This was already recorded. Refresh to see the latest version." });
       }
       if ("statusCode" in error && typeof error.statusCode === "number" && error.statusCode >= 400 && error.statusCode < 500) {
         return reply.code(error.statusCode).send({ message: "The request could not be accepted." });
@@ -49,6 +68,9 @@ export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { 
     request.log.error({ code: typeof error === "object" && error !== null && "code" in error ? error.code : undefined }, "Request failed");
     return reply.code(500).send({ message: "The operation could not be completed." });
   });
+
+  // An idle connection can drop when the database restarts. Without a listener that stops the API.
+  pool.on("error", (error) => app.log.error({ code: "code" in error ? error.code : undefined }, "Idle database connection lost."));
 
   if (webOrigin) {
     const parsed = new URL(webOrigin);
