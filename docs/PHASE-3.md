@@ -4,7 +4,7 @@ Phase 3 implements [P3.1–P3.5](PHASES.md#phase-3--clinical-records-and-prescri
 
 ## Patient and clinical access
 
-1. As Demo Optometrist in Iloilo City, add a patient, complete the profile and record dated consent. Search by name, patient number and birth date. Check that Demo Cashier can open the limited profile while Demo Owner and Demo Stock Clerk cannot open the clinical chart.
+1. As Demo Optometrist in Iloilo City, add a patient, complete the profile and record dated consent. Search by name, patient number and birth date. Check that Demo Cashier can open the limited profile while Demo Owner and Demo Counter Staff cannot open the clinical chart.
 2. Give another synthetic optometrist a Pavia assignment. Check that Pavia cannot find the Iloilo City patient before an authorized optometrist grants access under **Overview**. Test direct record access, grant Pavia access, and revoke it. Review the grant history.
 3. Create guardian and child examples, then record each child's verified guardian link. Check the guardian's linked profiles. Trigger a duplicate warning, select the survivor, and merge the duplicate by supplying a reason. Confirm its earlier records resolve under the surviving patient.
 
