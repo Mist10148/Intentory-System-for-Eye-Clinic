@@ -10,6 +10,7 @@ import { Purchasing } from "./purchasing";
 import { Transfers } from "./transfers";
 import { ClinicalAdmin, Handoffs, Patients } from "./clinical";
 import { Appointments } from "./clinical-appointments";
+import { MyAttendance } from "./staff-time";
 import { Recalls } from "./clinical-recalls";
 import { Checkout } from "./checkout";
 import { PriceSettings, StockCounts, SyncQueue } from "./operations";
@@ -191,7 +192,7 @@ export function Workspace({ token, seedSession, signOut }: {
   const scope = query({ branch: selected?.id || "" });
   const headings: Record<string, string> = {
     "/dashboard": "Dashboard", "/report-records": "Report records",
-    "/staff-records": "Staff records", "/access":"Access management",
+    "/staff-records": "Staff records", "/my-attendance": "My attendance", "/access":"Access management",
     "/analytics": "Analytics", "/performance": "Targets and commissions", "/owner-alerts": "Owner alerts", "/activity": "Activity log",
     "/branches": "Branches", "/inventory": "Inventory", "/ledger": "Stock ledger",
     "/purchasing": "Purchasing", "/transfers": "Stock transfers",
@@ -212,7 +213,7 @@ export function Workspace({ token, seedSession, signOut }: {
     [owner,"/clinical-admin","Clinical settings"], [canCheckout,"/checkout","Sales"],
     [canUseJobs,"/jobs","Job orders"], [canReviewSales,"/sales","Sales and balances"],
     [canReviewSales,"/shifts","Close shift"], [owner,"/counter-settings","Counter setup"],
-    [canReadStock,"/stock-counts","Stock counts"], [owner,"/prices","Checkout prices"], [true,"/sync","Sync queue"],
+    [canReadStock,"/stock-counts","Stock counts"], [owner,"/prices","Checkout prices"], [true,"/my-attendance","My attendance"], [true,"/sync","Sync queue"],
   ] as const;
   const order = ["/dashboard","/analytics","/inventory","/transfers","/patients","/eye-exams","/jobs"];
   // The counter starts from the sale; the owner starts from the numbers.
@@ -290,6 +291,7 @@ export function Workspace({ token, seedSession, signOut }: {
           : section === "/ledger" && canReadStock ? <Ledger key={route.href} {...props} params={route.searchParams} />
           : section === "/patients" && canFindPatients ? <Patients {...props} params={route.searchParams} />
           : section === "/handoffs" && canHandOff ? <Handoffs key={route.href} {...props} params={route.searchParams} />
+          : section === "/my-attendance" ? <MyAttendance key={route.href} {...props} />
           : section === "/reminders" && hasRole(["optometrist"]) ? <Recalls key={route.href} {...props} />
           : section === "/appointments" && canSchedule ? <Appointments key={route.href} {...props} />
           : section === "/clinical-admin" && owner ? <ClinicalAdmin key={route.href} {...props} />

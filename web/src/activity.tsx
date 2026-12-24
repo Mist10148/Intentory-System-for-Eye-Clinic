@@ -14,6 +14,7 @@ const records: Record<string, string> = {
   counter_policies: "Discount settings", tax_rates: "Sales tax", billing_accounts: "Billing account", sales_targets: "Sales target",
   commission_rules: "Commission rule", clinical_settings: "Exam settings", diagnoses: "Diagnosis list", staff: "Staff account",
   memberships: "Branch access", staff_records: "Staff record", staff_identifiers: "Government number",
+  staff_schedules: "Work schedule", staff_attendance: "Attendance", staff_contributions: "Contribution", staff_leave_balances: "Leave allowance", staff_documents: "Staff document",
   clinical_issuers: "Optometrist license", patients: "Patient", patient_grants: "Patient branch access", patient_relationships: "Family link",
 };
 const names: Record<string, string> = { sku: "SKU", role: "Role", unit_price: "Price", reorder_point: "Reorder point",
@@ -30,12 +31,12 @@ function shown(field: string, value: unknown) {
 }
 
 export function ActivityLog({ params, ...props }: ViewProps & { params: URLSearchParams }) {
-  const [area, from, to] = ["area", "from", "to"].map((name) => params.get(name) ?? "");
+  const [area, from, to, person] = ["area", "from", "to", "person"].map((name) => params.get(name) ?? "");
   const page = Number(params.get("page")) || 1;
-  const result = useData<Activity>("/activity?" + query({ branch: props.branchId, area: area!, from: from!, to: to!,
+  const result = useData<Activity>("/activity?" + query({ branch: props.branchId, area: area!, from: from!, to: to!, person: person!,
     page: page > 1 ? String(page) : "" }), props.token, props.revision);
   const local = (changes: Record<string, string>) =>
-    "/activity?" + query({ branch: props.branchId, area: area!, from: from!, to: to!, page: "", ...changes });
+    "/activity?" + query({ branch: props.branchId, area: area!, from: from!, to: to!, person: person!, page: "", ...changes });
   const log = result?.data;
   return <section className="panel">
     <p>Every change to items, prices, branches, settings, staff and patients. Entries cannot be edited or deleted.</p>
@@ -45,6 +46,7 @@ export function ActivityLog({ params, ...props }: ViewProps & { params: URLSearc
       <label>From<input type="date" value={from} max={to || undefined} onChange={(event) => props.navigate(local({ from: event.target.value }))} /></label>
       <label>To<input type="date" value={to} min={from || undefined} onChange={(event) => props.navigate(local({ to: event.target.value }))} /></label>
     </div>
+    {person && <p className="notice">Changes made by one person. <button className="link" onClick={() => props.navigate(local({ person: "" }))}>Show everyone</button></p>}
     <RequestMessage error={result?.error} loading={!result} />
     {log && <>
       <ReportTable title="Activity log" headings={["What", "Change", "By", "Branch", "When"]} rows={log.rows.map((row) => {
