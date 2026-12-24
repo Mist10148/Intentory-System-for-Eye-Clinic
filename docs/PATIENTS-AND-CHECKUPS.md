@@ -19,6 +19,16 @@ Provide Add, Edit and View for one patient record shared by the cash counter and
 
 Duplicate warnings appear before creation or a conflicting edit. Show matching identity fields to authorized staff, let them select the surviving record, and retain the two original IDs and merge history for audit. Preserve the prior exam, prescription, sale, order, payment and document references under the canonical patient. Do not automatically join records on a similar name.
 
+The app does this as follows.
+
+- **Warning.** Saving compares people the branch can open. It flags the same or a similar name with the same date of birth, first and last names entered the wrong way round, a swapped day and month, and the same name with the same phone. Accents, spaces and hyphens do not matter. Nothing is saved until staff choose.
+- **Merge.** An optometrist or the owner merges two records of the same home branch. A preview shows what each record holds and every detail that differs. Blank details on the kept record are filled in. Allergies, medicines, conditions and notes from both are kept. For other differences staff pick one. If either record changes after the preview, the merge stops for another review.
+- **After a merge.** The duplicate stays in the database and its number still finds the kept record. The history shows who merged it, when, why and what moved. The app has no undo, so the confirmation says so.
+- **Guardians.** A verified guardian must be at least 18, and two people cannot be each other's guardian. A patient under 18 without one is flagged.
+- **Consent.** Each choice is added to a dated history. For a child it needs the name of the parent or guardian who gave it. The wording and the age rule need a privacy officer or lawyer to confirm.
+- **Photo.** Counter staff can see the profile photo to confirm identity. Other documents stay with optometrists and the owner, and every opening is logged.
+- **Export.** An optometrist or the owner can download everything held about one patient as a spreadsheet or a JSON file. Purchases made at other branches are included only for the owner and the home branch. Each export is logged.
+
 **Acceptance.** Create and edit a profile with each field group, calculate age from birth date, open all five tabs, and use the same ID for checkout and exams. Link two children to an authorized guardian, verify visibility for both, and block access to an unrelated child. Trigger a likely duplicate and merge without losing visits, orders or documents. Verify the cashier receives only the required discount/identity context.
 
 ## CL-06 · One checkup record per visit
