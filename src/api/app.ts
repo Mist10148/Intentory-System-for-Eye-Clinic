@@ -6,6 +6,8 @@ import { registerInventory } from "./ops/inventory.ts";
 import { registerPurchasing } from "./ops/purchasing.ts";
 import { registerTransfers } from "./ops/transfers.ts";
 import { registerPatients } from "./ops/patients.ts";
+import { registerPatientMerge } from "./ops/patient-merge.ts";
+import { registerPatientExport } from "./ops/patient-export.ts";
 import { registerEncounters } from "./ops/encounters.ts";
 import { registerClinicalOutput } from "./ops/clinical-output.ts";
 import { registerAppointments } from "./ops/appointments.ts";
@@ -133,6 +135,8 @@ export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { 
   registerPurchasing(app, pool, currentActor);
   registerTransfers(app, pool, currentActor);
   registerPatients(app, pool, currentActor);
+  registerPatientMerge(app, pool, currentActor);
+  registerPatientExport(app, pool, currentActor);
   registerEncounters(app, pool, currentActor);
   registerClinicalOutput(app, pool, currentActor, identity);
   registerAppointments(app, pool, currentActor);

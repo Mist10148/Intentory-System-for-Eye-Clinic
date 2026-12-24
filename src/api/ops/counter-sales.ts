@@ -405,7 +405,7 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
     const actor = await currentActor(request);
     const { branchId, id } = request.params;
     return inTransaction(pool, async (db) => {
-      await counterAccess(db, actor, branchId, ["counter", "optometrist"]);
+      await counterAccess(db, actor, branchId, ["counter", "optometrist"], false, true);
       const patient = await patientFor(db, id, branchId, true);
       return (await db.query(
         `SELECT s.id,j.id AS "jobId",j.status,j.promised_on::text AS "promisedOn",s.created_at AS "createdAt",

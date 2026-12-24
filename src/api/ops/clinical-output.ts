@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { inTransaction } from "./access.ts";
-import { auditPatient, branchParams, branchRole, clinicalParams, clinicalRoles, patientFor, viewRole, type ClinicalParams, type Db } from "./clinical-access.ts";
+import { auditPatient, branchParams, branchRole, clinicalParams, clinicalRoles, patientFor, patientRoles, viewRole, type ClinicalParams, type Db } from "./clinical-access.ts";
 import { visitFor } from "./encounters.ts";
 import { createOnce } from "./create-once.ts";
 import { fileLink } from "./file-links.ts";
@@ -145,7 +145,7 @@ export function registerClinicalOutput(app: FastifyInstance, pool: Pool, current
     const actor = await currentActor(request);
     const { branchId, id } = request.params;
     return inTransaction(pool, async (db) => {
-      await branchRole(db, actor, branchId, clinicalRoles);
+      await viewRole(db, actor, branchId, clinicalRoles);
       const patient = await patientFor(db, id, branchId, true);
       await auditPatient(db, patient.id, branchId, actor, "documents_view");
       return (await db.query(
@@ -193,42 +193,21 @@ export function registerClinicalOutput(app: FastifyInstance, pool: Pool, current
     const actor = await currentActor(request);
     const { branchId, id } = request.params;
     await inTransaction(pool, async (db) => {
-      await branchRole(db, actor, branchId, clinicalRoles);
-      const { rows } = await db.query<{ patientId: string; encounterId: string | null }>(
-        `SELECT d.patient_id AS "patientId",d.encounter_id AS "encounterId" FROM ops.clinical_documents d
+      const roles = await viewRole(db, actor, branchId, patientRoles);
+      const { rows } = await db.query<{ patientId: string; category: string }>(
+        `SELECT d.patient_id AS "patientId",d.category FROM ops.clinical_documents d
          LEFT JOIN ops.encounters e ON e.id=d.encounter_id WHERE d.id=$1
            AND (d.encounter_id IS NULL OR e.branch_id=$2 OR e.status='finalized')`, [id, branchId],
       );
       if (!rows[0]) throw new OperationError(404, "Document not found.");
+      // Counter staff may see the profile photo to confirm who is in front of them, and nothing else.
+      const photo = rows[0].category === "Profile photo";
+      if (!photo && !actor.owner && !roles.includes("optometrist")) throw new OperationError(403, "Clinical documents require an optometrist or the owner.");
       const patient = await patientFor(db, rows[0].patientId, branchId, true, "Document not found.");
-      await auditPatient(db, patient.id, branchId, actor, "document_downloaded", { documentId: id });
+      await auditPatient(db, patient.id, branchId, actor, photo ? "photo_view" : "document_downloaded", { documentId: id });
     });
     return fileLink({ kind: "clinical", id, actorId: actor.id });
   });
-  app.get<{ Params: ClinicalParams }>("/api/clinical/:branchId/patients/:id/export", { schema: clinicalParams }, async (request, reply) => {
-    const actor = await currentActor(request);
-    const { branchId, id } = request.params;
-    const data = await inTransaction(pool, async (db) => {
-      await branchRole(db, actor, branchId, clinicalRoles);
-      const patient = await patientFor(db, id, branchId, true);
-      const profile = (await db.query(
-        `SELECT id,first_name AS "firstName",last_name AS "lastName",middle_name AS "middleName",birth_date::text AS "birthDate",profile
-         FROM ops.patients WHERE id=$1`, [patient.id],
-      )).rows[0];
-      const visits = (await db.query(
-        `SELECT e.id,e.visit_date::text AS "visitDate",e.branch_id AS "branchId",v.version,v.data,v.reason
-         FROM ops.encounters e JOIN ops.encounter_versions v ON v.encounter_id=e.id
-         WHERE e.patient_id IN (SELECT ops.patient_identity_ids($1)) AND e.status='finalized' ORDER BY e.visit_date,v.version`, [patient.id],
-      )).rows;
-      const prescriptions = (await db.query(
-        `SELECT ${rxColumns} FROM ops.prescriptions r WHERE patient_id IN (SELECT ops.patient_identity_ids($1)) ORDER BY created_at,version`, [patient.id],
-      )).rows;
-      await auditPatient(db, patient.id, branchId, actor, "chart_export");
-      return { profile, visits, prescriptions };
-    });
-    return reply.header("Content-Disposition", 'attachment; filename="patient-record.json"').send(data);
-  });
-
   app.get<{ Params: ClinicalParams }>("/api/clinical/:branchId/patients/:id/recalls", { schema: clinicalParams }, async (request) => {
     const { branchId, id } = request.params;
     await branchRole(pool, await currentActor(request), branchId, clinicalRoles);
@@ -312,7 +291,7 @@ async function recallChannel(db: Db, id: string) {
         CASE WHEN p.profile->>'contactMethod'='email' AND nullif(btrim(p.profile->>'email'),'') IS NOT NULL THEN 'email'
              WHEN p.profile->>'contactMethod'='sms' AND nullif(btrim(p.profile->>'mobile'),'') IS NOT NULL THEN 'sms' END
       END AS channel FROM ops.patients p LEFT JOIN LATERAL (
-        SELECT storage_allowed,recall_allowed FROM ops.patient_consents WHERE patient_id=p.id ORDER BY created_at DESC,id DESC LIMIT 1
+        SELECT storage_allowed,recall_allowed FROM ops.patient_consents WHERE patient_id IN (SELECT ops.patient_identity_ids(p.id)) ORDER BY created_at DESC,id DESC LIMIT 1
       ) c ON true WHERE p.id=$1`, [id],
   );
   return rows[0]?.channel ?? null;

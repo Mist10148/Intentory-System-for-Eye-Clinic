@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ApiError, download, api, query, useData, write } from "./api";
+import { ApiError, download, fileUrl, api, query, useData, write } from "./api";
+import { DuplicateRecords } from "./patient-merge";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 import type { ExamValues } from "../../src/api/ops/exam-fields";
 import { cylinderText } from "../../src/api/ops/prescription-values";
 
 export type PatientSummary = { id: string; patientNumber: string; firstName: string; lastName: string; middleName: string;
-  birthDate: string; age: number; homeBranchId: string; discountEligibility: string | null; mobile?: string | null };
+  birthDate: string; age: number; homeBranchId: string; discountEligibility: string | null; mobile?: string | null; reason?: string };
 export type PatientPage = { rows: PatientSummary[]; total: number; registered: number; expired: number; page: number; pageSize: number };
 export type Patient = PatientSummary & { profile: Record<string, string | number | boolean>; clinical: boolean; signs: boolean; since: number;
+  needsGuardian: boolean; photoId: string | null;
   prescriptionStatus: "none" | "valid" | "recheck" | "expired";
   prescription: { id: string; snapshot: ExamValues; validUntil: string; followUpDue: string; issuedOn: string } | null;
   handoffId: string | null;
@@ -66,9 +68,12 @@ function ProfileInput({ field, value }: { field: Field; value?: string | number 
 }
 
 const mainFields = new Set(["sex", "mobile", "email", "street", "city", "emergencyName", "emergencyPhone", "deskNotes"]);
-type Entry = { firstName: string; lastName: string; middleName: string; birthDate: string; profile: Record<string, string | number | boolean> };
+type Entry = { firstName: string; lastName: string; middleName: string; birthDate: string; profile: Record<string, string | number | boolean>;
+  consent?: Consent };
 const manilaDate = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Manila" }).format(new Date());
-function problems({ firstName, lastName, birthDate, profile }: Entry) {
+const isMinor = (birthDate: string, on: string) => Boolean(birthDate) && String(Number(birthDate.slice(0, 4)) + 18) + birthDate.slice(4) > on;
+function problems(entry: Entry) {
+  const { firstName, lastName, birthDate, profile } = entry;
   const found: Record<string, string> = {};
   if (!firstName) found.firstName = "Enter the first name.";
   if (!lastName) found.lastName = "Enter the last name.";
@@ -76,6 +81,7 @@ function problems({ firstName, lastName, birthDate, profile }: Entry) {
   else if (!/^[+\d\s().-]{7,25}$/.test(String(profile.mobile))) found.mobile = "Use digits only, for example 0917 123 4567.";
   if (!birthDate) found.birthDate = "Enter the date of birth.";
   else if (birthDate > manilaDate()) found.birthDate = "The date of birth cannot be in the future.";
+  if (entry.consent && !entry.consent.givenBy && isMinor(birthDate, entry.consent.date)) found.givenBy = "Enter the parent or guardian who gave consent for this child.";
   if (profile.email && !/^\S+@\S+\.\S+$/.test(String(profile.email))) found.email = "Enter an email like name@example.com.";
   return found;
 }
@@ -120,7 +126,9 @@ export function ProfileForm({ props, base, patient, clinical, close }: {
       if (type === "number" && raw === "") continue;
       profile[key] = type === "checkbox" ? data.has(key) : type === "number" ? Number(raw) : raw;
     }
-    const entry = { firstName: read("firstName"), lastName: read("lastName"), middleName: read("middleName"), birthDate: read("birthDate"), profile };
+    const entry = { firstName: read("firstName"), lastName: read("lastName"), middleName: read("middleName"), birthDate: read("birthDate"), profile,
+      ...(patient || !data.has("consentStorage") ? {} : { consent: { date: manilaDate(), storageAllowed: true, recallAllowed: data.has("consentRecall"),
+        givenBy: read("givenBy"), relation: read("consentRelation") } }) };
     const found = problems(entry);
     setErrors(found);
     const first = Object.keys(found)[0];
@@ -155,6 +163,12 @@ export function ProfileForm({ props, base, patient, clinical, close }: {
       <div className="field notes"><label htmlFor="patient-deskNotes">Notes</label>
         <textarea id="patient-deskNotes" name="deskNotes" rows={3} maxLength={1000} placeholder="Preferences and reminders"
           defaultValue={String(patient?.profile.deskNotes ?? "")} /></div>
+      {!patient && <fieldset className="document-line consent-fields"><legend>Consent</legend>
+        <label className="check"><input type="checkbox" name="consentStorage" />The patient agrees to the clinic keeping their personal and eye records</label>
+        <label className="check"><input type="checkbox" name="consentRecall" />The patient agrees to checkup reminders</label>
+        <div className="form-grid">{main("givenBy", "Given by, for a child", "text", "Parent or guardian's name")}
+          {main("consentRelation", "Relationship to the child", "text", "For example, mother")}</div>
+      </fieldset>}
       <details className="more-fields"><summary>More details</summary>
         <div className="field-grid"><label>Middle name<input name="middleName" maxLength={100} defaultValue={patient?.middleName} /></label></div>
         {selected.map(([title, fields]) => [title, fields.filter(([key]) => !mainFields.has(key))] as const).filter(([, fields]) => fields.length > 0)
@@ -167,7 +181,9 @@ export function ProfileForm({ props, base, patient, clinical, close }: {
         <p><strong>This may be the same person as an existing patient</strong></p>
         <ul>{warning.matches.map((match) => <li key={match.id}>
           <button type="button" className="link" onClick={() => props.navigate(patientRoute(props.branchId, { patient: match.id }))}>
-            {patientName(match)} · {match.patientNumber} · born {shortDate(match.birthDate)}</button></li>)}</ul>
+            {patientName(match)} · {match.patientNumber} · born {shortDate(match.birthDate)}</button>
+          <span className="muted"> {[match.reason, match.mobile].filter(Boolean).join(" · ")}</span></li>)}</ul>
+        <p>Open the record to check it. Nothing has been saved yet.</p>
         <button type="button" className="secondary" disabled={busy} onClick={() => void save(warning.values, true)}>Save as a separate patient</button>
       </div>}
       {Object.keys(errors).length > 0 && <p className="notice error" role="alert">Please fix the highlighted fields.</p>}
@@ -221,7 +237,7 @@ export function PatientDirectory({ props, base, canEdit, selected, exam, startEx
   </aside>;
 }
 
-type Consent = { date: string; storageAllowed: boolean; recallAllowed: boolean };
+type Consent = { date: string; storageAllowed: boolean; recallAllowed: boolean; givenBy?: string; relation?: string };
 function ConsentPanel({ props, patient, base, editable }: PatientProps & { editable: boolean }) {
   const path = `${base}/patients/${patient.id}/consents`;
   const consents = useData<Consent[]>(path, props.token, props.revision);
@@ -229,20 +245,24 @@ function ConsentPanel({ props, patient, base, editable }: PatientProps & { edita
   const current = consents?.data?.[0];
   return <section className="panel editor"><h2>Consent</h2>
     <RequestMessage loading={!consents} error={consents?.error} />
-    {current ? <details><summary>Latest choice · {current.date}</summary><ul>{consents?.data?.map((entry, index) => <li key={index}>
-      {entry.date} · Storage {entry.storageAllowed ? "allowed" : "declined"} · Recall {entry.recallAllowed ? "allowed" : "declined"}
+    {current ? <details><summary>Latest choice · {shortDate(current.date)} · {current.storageAllowed ? "agreed" : "declined"}</summary><ul>{consents?.data?.map((entry, index) => <li key={index}>
+      {shortDate(entry.date)} · Keeping records {entry.storageAllowed ? "agreed" : "declined"} · Reminders {entry.recallAllowed ? "agreed" : "declined"}
+      {entry.givenBy && <> · Given by {entry.givenBy}{entry.relation && ` (${entry.relation})`}</>}
     </li>)}</ul></details> : <p className="muted">No consent recorded.</p>}
     {editable && <details className="document-action"><summary>Record consent</summary>
       <form onChange={() => props.setDirty(true)} onSubmit={(event) => {
         event.preventDefault();
         const form = event.currentTarget;
         const data = new FormData(form);
-        void mutation.save(path, "POST", { date: data.get("date"), storageAllowed: data.has("storage"), recallAllowed: data.has("recall") },
-          "Consent recorded.", () => form.reset());
+        void mutation.save(path, "POST", { date: data.get("date"), storageAllowed: data.has("storage"), recallAllowed: data.has("recall"),
+          givenBy: data.get("givenBy"), relation: data.get("relation") }, "Consent recorded.", () => form.reset());
       }}>
-        <div className="field-grid"><label>Consent date<input type="date" name="date" required /></label>
-          <label className="check"><input type="checkbox" name="storage" />Patient data storage authorized</label>
-          <label className="check"><input type="checkbox" name="recall" />Recall contact authorized</label></div>
+        <div className="field-grid"><label>Consent date<input type="date" name="date" defaultValue={manilaDate()} max={manilaDate()} required /></label>
+          <label className="check"><input type="checkbox" name="storage" />Agrees to the clinic keeping personal and eye records</label>
+          <label className="check"><input type="checkbox" name="recall" />Agrees to checkup reminders</label>
+          <label>Given by{patient.age < 18 ? "" : " (if not the patient)"}<input name="givenBy" maxLength={120} required={patient.age < 18} /></label>
+          <label>Relationship to the patient<input name="relation" maxLength={80} list="relations" /></label></div>
+        <p className="muted">Leave a box unticked if the patient declined. Each choice is added to the history.</p>
         <RequestMessage error={mutation.error} /><div className="actions"><button disabled={mutation.busy}>Save consent</button></div>
       </form>
     </details>}
@@ -251,18 +271,20 @@ function ConsentPanel({ props, patient, base, editable }: PatientProps & { edita
 
 type FamilyMember = PatientSummary & { relation: string; guardian: boolean; direction: string };
 type Grants = { branches: { id: string; name: string; active: boolean; granted: boolean }[];
-  history: { action: string; detail: { receivingBranchId?: string; sourceId?: string; reason: string }; createdAt: string; actor: string }[] };
+  history: { action: string; detail: { receivingBranchId?: string; reason: string }; createdAt: string; actor: string }[] };
 function RelationshipPanel({ props, patient, base }: PatientProps) {
   const path = `${base}/patients/${patient.id}/family`;
   const family = useData<FamilyMember[]>(path, props.token, props.revision);
   const mutation = useSave(props);
   return <section className="panel editor"><h2>Family and guardians</h2>
     <RequestMessage error={family?.error} loading={!family} />
+    {patient.needsGuardian && <p className="notice">This patient is under 18 and has no verified guardian linked.</p>}
     {family?.data?.length === 0 && <p className="muted">No linked profiles in this branch.</p>}
     <ul>{family?.data?.map((member) => <li key={member.id + member.direction}>
       <button className="link" onClick={() => props.navigate(patientRoute(props.branchId, { patient: member.id }))}>
-        {patientName(member)} · {member.relation}
-      </button>{member.guardian && <span> · {member.direction === "reverse" ? "Authorized child" : "Authorized guardian"}</span>}
+        {patientName(member)}</button>
+      <span> · {member.direction === "reverse" ? `${patient.firstName} is their ${member.relation.toLowerCase()}` : member.relation}
+        {member.guardian && (member.direction === "reverse" ? `, verified guardian of this ${member.age < 18 ? "child" : "patient"}` : ", verified guardian")}</span>
     </li>)}</ul>
     <details className="document-action"><summary>Manage a family link</summary>
       <PatientChoice props={props} base={base} exclude={patient.id} label="Find family profile">
@@ -273,8 +295,8 @@ function RelationshipPanel({ props, patient, base }: PatientProps) {
             active: data.get("status") === "active", reason: data.get("reason") }, "Family link saved.");
         }}>
           <div className="field-grid">
-            <label>Relationship<input name="relation" maxLength={80} placeholder="Parent, guardian or sibling" required /></label>
-            <label>Verification reason<input name="reason" maxLength={240} required /></label>
+            <label>Relationship<input name="relation" maxLength={80} list="relations" placeholder={`Who they are to ${patient.firstName}`} required /></label>
+            <label>How was this checked?<input name="reason" maxLength={240} placeholder="For example, birth certificate shown" required /></label>
             <label className="check"><input type="checkbox" name="guardian" />Verify this person as guardian for this patient</label>
             <label>Link status<select name="status"><option value="active">Active</option><option value="revoked">Revoked</option></select></label>
           </div>
@@ -285,7 +307,7 @@ function RelationshipPanel({ props, patient, base }: PatientProps) {
   </section>;
 }
 
-function PatientChoice({ props, base, exclude, label, children }: { props: ViewProps; base: string; exclude: string; label: string;
+export function PatientChoice({ props, base, exclude, label, children }: { props: ViewProps; base: string; exclude: string; label: string;
   children: (selected: PatientSummary) => ReactNode }) {
   const [q, setQ] = useState("");
   const [matches, setMatches] = useState<PatientSummary[]>([]);
@@ -320,8 +342,7 @@ function GrantsPanel({ props, patient, base }: PatientProps) {
   const path = `${base}/patients/${patient.id}/grants`;
   const grants = useData<Grants>(path, props.token, props.revision);
   const mutation = useSave(props);
-  const merge = useSave(props);
-  return <section className="panel editor"><h2>Branch access and duplicate records</h2>
+  return <section className="panel editor"><h2>Branch access</h2>
     <RequestMessage loading={!grants} error={grants?.error} />
     {grants?.data && <details className="document-action"><summary>Manage patient-specific branch access</summary>
       <form onChange={() => props.setDirty(true)} onSubmit={(event) => {
@@ -341,27 +362,11 @@ function GrantsPanel({ props, patient, base }: PatientProps) {
         <RequestMessage error={mutation.error} /><div className="actions"><button disabled={mutation.busy}>Save access change</button></div>
       </form>
       {grants.data.history.length > 0 && <ul>{grants.data.history.map((entry, index) => <li key={index}>
-        {entry.action === "merged" ? `Merged profile ${entry.detail.sourceId}`
-          : (entry.action === "branch_granted" ? "Granted · " : "Revoked · ") +
+        {(entry.action === "branch_granted" ? "Granted · " : "Revoked · ") +
             (grants.data!.branches.find((branch) => branch.id === entry.detail.receivingBranchId)?.name ?? "Branch")}
         {" · "}{entry.actor} · {entry.detail.reason}
       </li>)}</ul>}
     </details>}
-    <details className="document-action"><summary>Merge this duplicate into a surviving profile</summary>
-      <PatientChoice props={props} base={base} exclude={patient.id} label="Find the surviving profile">
-        {(selected) => <form onChange={() => props.setDirty(true)} onSubmit={(event) => {
-          event.preventDefault();
-          const fields = new FormData(event.currentTarget);
-          void merge.save<{ id: string }>(`${base}/patients/${patient.id}/merge`, "POST", {
-            targetId: selected.id, reason: fields.get("reason"),
-          }, "Duplicate merged.", ({ id }) => props.navigate(patientRoute(props.branchId, { patient: id })));
-        }}>
-          <div className="field-grid"><label>Merge reason<input name="reason" maxLength={240} required /></label>
-            <label className="check"><input type="checkbox" required />Keep {selected.patientNumber} and preserve prior record links</label></div>
-          <RequestMessage error={merge.error} /><div className="actions"><button disabled={merge.busy}>Confirm merge</button></div>
-        </form>}
-      </PatientChoice>
-    </details>
   </section>;
 }
 
@@ -372,11 +377,16 @@ export function PatientOverview(args: PatientProps & { editable: boolean }) {
   return <>
     <div className="toolbar">
       {editable && <button onClick={() => props.navigate(patientRoute(props.branchId, { patient: patient.id, edit: "1" }))}>Edit details</button>}
-      {patient.signs && <button className="secondary" onClick={() => {
-        setDownloadError("");
-        void download(`${base}/patients/${patient.id}/export`, props.token, "patient-record.json").catch((error) => setDownloadError(error.message));
-      }}>Export clinical record</button>}
+      {patient.clinical && <details className="menu"><summary className="button secondary">Export patient data</summary><div>
+        {([["xlsx", "Spreadsheet to read"], ["json", "Data file for another system"]] as const).map(([format, label]) =>
+          <button key={format} type="button" className="link" onClick={() => {
+            setDownloadError("");
+            void download(`${base}/patients/${patient.id}/export?format=${format}`, props.token, `patient-${patient.patientNumber}.${format}`)
+              .catch((error) => setDownloadError(error.message));
+          }}>{label}</button>)}
+        <p className="muted">Contains private health details. The export is recorded in the patient's history.</p></div></details>}
     </div>
+    <datalist id="relations">{["Mother", "Father", "Legal guardian", "Grandparent", "Spouse", "Sibling", "Child"].map((item) => <option key={item} value={item} />)}</datalist>
     <RequestMessage error={downloadError} />
     <div className="cards">{visibleGroups.map(([name, fields]) => {
         const present = fields.filter(([key]) => patient.profile[key] !== undefined && patient.profile[key] !== "");
@@ -388,12 +398,25 @@ export function PatientOverview(args: PatientProps & { editable: boolean }) {
     <ConsentPanel {...args} />
     {patient.signs && editable && <RelationshipPanel {...args} />}
     {patient.signs && editable && patient.homeBranchId === props.branchId && <GrantsPanel {...args} />}
+    {patient.clinical && <DuplicateRecords {...args} editable={editable && patient.homeBranchId === props.branchId} />}
   </>;
+}
+
+function PatientPhoto({ props, patient, base }: PatientProps) {
+  const [photo, setPhoto] = useState("");
+  useEffect(() => {
+    let current = true;
+    setPhoto("");
+    if (patient.photoId) fileUrl(`${base}/documents/${patient.photoId}`, props.token).then((url) => { if (current) setPhoto(url); }, () => undefined);
+    return () => { current = false; };
+  }, [base, patient.photoId]);
+  if (photo) return <img className="avatar large" src={photo} alt={`Photo of ${patientName(patient)}`} onError={() => setPhoto("")} />;
+  return <span className="avatar large" aria-hidden="true">{patient.firstName[0]}{patient.lastName[0]}</span>;
 }
 
 const stages: Record<string, number> = { reserved: 0, at_lab: 1, ready: 2 };
 // What staff need when a patient walks in: who they are, their lenses, past visits and the open order.
-export function PatientHome({ props, patient, editable, sells }: PatientProps & { editable: boolean; sells: boolean }) {
+export function PatientHome({ props, patient, base, editable, sells }: PatientProps & { editable: boolean; sells: boolean }) {
   const open = (params: Record<string, string>) => props.navigate(patientRoute(props.branchId, { patient: patient.id, ...params }));
   const { profile, prescription: rx, order } = patient;
   const text = (key: string) => String(profile[key] ?? "");
@@ -405,7 +428,7 @@ export function PatientHome({ props, patient, editable, sells }: PatientProps & 
   const pd = rx && (rx.snapshot.newTotalPd || [rx.snapshot.newODPd, rx.snapshot.newOSPd].filter(Boolean).join(" / "));
   return <>
     <section className="panel patient-card">
-      <div className="patient-heading"><span className="avatar large" aria-hidden="true">{patient.firstName[0]}{patient.lastName[0]}</span>
+      <div className="patient-heading"><PatientPhoto props={props} patient={patient} base={base} />
         <div><h2>{patientName(patient)}</h2>
           <p className="muted">{[patient.age, text("sex").toLowerCase(), "patient since " + patient.since].filter(Boolean).join(", ")} · {patient.patientNumber}</p></div></div>
       <div className="actions">

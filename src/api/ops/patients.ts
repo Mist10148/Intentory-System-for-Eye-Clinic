@@ -5,14 +5,14 @@ import { auditPatient, branchParams, branchRole, clinicalParams, clinicalRoles, 
   patientScope, validDate, viewRole, type ClinicalParams } from "./clinical-access.ts";
 import { createOnce } from "./create-once.ts";
 import { newCorrection, type ExamValues } from "./exam-fields.ts";
-import { OperationError, type CurrentActor } from "./identity.ts";
+import { OperationError, type Actor, type CurrentActor } from "./identity.ts";
 import { requiredText } from "./procurement.ts";
 import { body, object, text, uuid } from "./validation.ts";
 
 type Branch = { branchId: string };
 type Profile = { firstName: string; lastName: string; middleName: string; birthDate: string; profile: Record<string, unknown>;
-  acknowledgeDuplicate?: boolean };
-type Consent = { date: string; storageAllowed: boolean; recallAllowed: boolean };
+  acknowledgeDuplicate?: boolean; consent?: Consent };
+type Consent = { date: string; storageAllowed: boolean; recallAllowed: boolean; givenBy?: string; relation?: string };
 const basic = {
   sex: text(40), civilStatus: text(40), mobile: text(40), email: text(160), street: text(200),
   barangay: text(80), city: text(80), province: text(80),
@@ -27,10 +27,15 @@ const profileFields = {
   diabetes: { type: "boolean" }, hypertension: { type: "boolean" }, allergies: text(300), medicines: text(300),
   eyeSurgery: text(500), familyEyeHistory: text(500), notes: text(2000),
 };
-const writeProfile = body({
+const consentFields = { date: dateField, storageAllowed: { type: "boolean" }, recallAllowed: { type: "boolean" }, givenBy: text(120), relation: text(80) };
+const consentRequired = ["date", "storageAllowed", "recallAllowed"];
+const profileBody = {
   firstName: text(100, 1), lastName: text(100, 1), middleName: text(100), birthDate: dateField,
   profile: object(profileFields, []), acknowledgeDuplicate: { type: "boolean" },
-}, ["firstName", "lastName", "middleName", "birthDate", "profile"]);
+};
+const profileRequired = ["firstName", "lastName", "middleName", "birthDate", "profile"];
+const updateProfile = body(profileBody, profileRequired);
+const createProfile = body({ ...profileBody, consent: object(consentFields, consentRequired) }, profileRequired);
 const basePatient = `p.id,'P-'||p.patient_no AS "patientNumber",p.home_branch_id AS "homeBranchId",
   p.first_name AS "firstName",p.last_name AS "lastName",p.middle_name AS "middleName",p.birth_date::text AS "birthDate",
   extract(year FROM age((now() AT TIME ZONE 'Asia/Manila')::date,p.birth_date))::int AS age`;
@@ -54,6 +59,41 @@ export function phoneDigits(entry: string) {
   return digits.length >= 3 ? digits : "";
 }
 
+// Matches spelling, not certainty: staff compare the records and decide. Accents, spaces and hyphens do not count.
+const plain = (column: string) => `regexp_replace(translate(lower(${column}),'áéíóúñ','aeioun'),'[^a-z]','','g')`;
+async function likelyDuplicates(db: PoolClient, branchId: string, exceptId: string | null, entry: Profile) {
+  const [year, month, day] = entry.birthDate.split("-");
+  const swapped = Number(day) <= 12 ? `${year}-${day}-${month}` : entry.birthDate;
+  const mobile = String(entry.profile.mobile ?? "").replace(/\D/g, "").slice(-10);
+  const { rows } = await db.query(
+    `SELECT * FROM (SELECT ${basePatient},p.profile->>'mobile' AS mobile,CASE
+         WHEN p.birth_date=$1 AND f.first=$5 AND f.last=$4 THEN 'Same name and date of birth'
+         WHEN p.birth_date=$1 AND (f.last=$4 AND left(f.first,1)=left($5,1) OR f.first=$5 AND left(f.last,3)=left($4,3)
+           OR f.first=$4 AND f.last=$5) THEN 'Similar name, same date of birth'
+         WHEN f.first=$5 AND f.last=$4 AND p.birth_date=$6::date THEN 'Same name, day and month swapped'
+         WHEN f.first=$5 AND f.last=$4 AND length($7)=10 AND right(regexp_replace(coalesce(p.profile->>'mobile',''),'\\D','','g'),10)=$7
+           THEN 'Same name and phone' END AS reason
+       FROM ops.patients p CROSS JOIN LATERAL (SELECT ${plain("p.first_name")} AS first,${plain("p.last_name")} AS last) f
+       WHERE ${patientScope} AND ($3::uuid IS NULL OR p.id<>$3) AND p.merged_into IS NULL) m
+     WHERE reason IS NOT NULL ORDER BY reason,"lastName","firstName",id LIMIT 10`,
+    [entry.birthDate, branchId, exceptId, key(entry.lastName), key(entry.firstName), swapped, mobile]);
+  return rows;
+}
+const key = (name: string) => name.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "");
+
+async function recordConsent(db: PoolClient, patientId: string, branchId: string, actor: Actor, change: Consent) {
+  const givenBy = change.givenBy?.trim() ?? "";
+  const { rows: [when] } = await db.query<{ future: boolean; minor: boolean }>(
+    `SELECT $2::date > (now() AT TIME ZONE 'Asia/Manila')::date AS future,birth_date + interval '18 years' > $2::date AS minor
+     FROM ops.patients WHERE id=$1`, [patientId, validDate(change.date)]);
+  if (when!.future) throw new OperationError(400, "Consent cannot be dated in the future.");
+  if (when!.minor && !givenBy) throw new OperationError(400, "Enter the parent or guardian who gave consent for this child.");
+  await db.query(
+    `INSERT INTO ops.patient_consents (patient_id,branch_id,actor_id,consent_date,storage_allowed,recall_allowed,given_by,relation)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [patientId, branchId, actor.id, change.date, change.storageAllowed, change.storageAllowed && change.recallAllowed, givenBy, change.relation?.trim() ?? ""]);
+}
+
 export function registerPatients(app: FastifyInstance, pool: Pool, currentActor: CurrentActor) {
   app.post<{ Params: Branch; Body: { search: string; page?: number; expired?: boolean } }>("/api/clinical/:branchId/patients/search",
     { schema: { ...branchParams, ...body({ search: text(120), page: { type: "integer", minimum: 1, maximum: 100000 },
@@ -66,6 +106,8 @@ export function registerPatients(app: FastifyInstance, pool: Pool, currentActor:
         `SELECT ${basePatient},${eligibility},p.profile->>'mobile' AS mobile,count(*) OVER()::int AS total FROM ops.patients p
          LEFT JOIN ${latestPrescriptions} rx ON rx.patient_id=p.id
          WHERE p.merged_into IS NULL AND ${patientScope} AND (NOT $6::boolean OR rx.expired) AND ($1='' OR lower('P-'||p.patient_no)=$1
+           OR p.id IN (WITH RECURSIVE merged AS (SELECT merged_into FROM ops.patients WHERE lower('P-'||patient_no)=$1
+             UNION SELECT up.merged_into FROM ops.patients up JOIN merged m ON up.id=m.merged_into) SELECT merged_into FROM merged)
            OR lower(p.id::text)=$1 OR p.birth_date::text=$1
            OR strpos(lower(concat_ws(' ',p.first_name,p.middle_name,p.last_name)), $1)>0
            OR strpos(lower(concat_ws(' ',p.first_name,p.last_name)), $1)>0
@@ -128,7 +170,14 @@ export function registerPatients(app: FastifyInstance, pool: Pool, currentActor:
            ORDER BY h.created_at DESC,h.id LIMIT 1`, [rx?.id ?? null, branchId],
         );
         await auditPatient(db, patient.id, branchId, actor, clinical ? "chart_view" : "identity_view");
-        return { ...rows[0], clinical, signs, prescriptionStatus: rx?.status ?? "none", prescription: prescription ?? null, handoffId: handoff?.id ?? null, visits, order: order ?? null };
+        const { rows: [family] } = await db.query<{ needsGuardian: boolean; photoId: string | null }>(
+          `SELECT p.birth_date + interval '18 years' > (now() AT TIME ZONE 'Asia/Manila')::date AND NOT EXISTS (
+             SELECT FROM ops.patient_relationships r WHERE r.active AND r.guardian_authorized
+             AND r.patient_id IN (SELECT ops.patient_identity_ids(p.id))) AS "needsGuardian",
+             (SELECT d.id FROM ops.clinical_documents d WHERE d.category='Profile photo'
+              AND d.patient_id IN (SELECT ops.patient_identity_ids(p.id)) ORDER BY d.created_at DESC,d.id LIMIT 1) AS "photoId"
+           FROM ops.patients p WHERE p.id=$1`, [patient.id]);
+        return { ...rows[0], ...family, clinical, signs, prescriptionStatus: rx?.status ?? "none", prescription: prescription ?? null, handoffId: handoff?.id ?? null, visits, order: order ?? null };
       });
     });
 
@@ -151,14 +200,8 @@ export function registerPatients(app: FastifyInstance, pool: Pool, currentActor:
         checkContact(profile);
         const patient = !created ? await patientFor(db, id, branchId, true) : undefined;
         if (!request.body.acknowledgeDuplicate) {
-          const { rows } = await db.query(
-            `SELECT ${basePatient} FROM ops.patients p WHERE p.birth_date=$1 AND ${patientScope}
-             AND ($3::uuid IS NULL OR p.id<>$3) AND p.merged_into IS NULL AND (
-               lower(p.last_name)=lower($4) AND left(lower(p.first_name),1)=left(lower($5),1)
-               OR lower(p.first_name)=lower($5) AND left(lower(p.last_name),3)=left(lower($4),3)
-             ) LIMIT 10`, [birthday, branchId, patient?.id ?? null, names[1], names[0]],
-          );
-          if (rows.length) return { matches: rows };
+          const matches = await likelyDuplicates(db, branchId, patient?.id ?? null, request.body);
+          if (matches.length) return { matches };
         }
         const values = [...names, birthday, JSON.stringify(profile)];
         const { rows } = created
@@ -171,6 +214,7 @@ export function registerPatients(app: FastifyInstance, pool: Pool, currentActor:
             [...values, patient!.id],
           );
         const patientId = rows[0]!.id;
+        if (created && request.body.consent) await recordConsent(db, patientId, branchId, actor, request.body.consent);
         await auditPatient(db, patientId, branchId, actor, created ? "created" : "profile_updated");
         return { id: patientId };
       };
@@ -178,34 +222,28 @@ export function registerPatients(app: FastifyInstance, pool: Pool, currentActor:
     };
   }
   app.post<{ Params: ClinicalParams; Body: Profile }>("/api/clinical/:branchId/patients",
-    { schema: { ...branchParams, ...writeProfile } }, profileRoute(true));
+    { schema: { ...branchParams, ...createProfile } }, profileRoute(true));
   app.put<{ Params: ClinicalParams; Body: Profile }>("/api/clinical/:branchId/patients/:id",
-    { schema: { ...clinicalParams, ...writeProfile } }, profileRoute(false));
+    { schema: { ...clinicalParams, ...updateProfile } }, profileRoute(false));
 
   app.get<{ Params: ClinicalParams }>("/api/clinical/:branchId/patients/:id/consents", { schema: clinicalParams }, async (request) => {
     const { branchId, id } = request.params;
     await viewRole(pool, await currentActor(request), branchId, patientRoles);
     const patient = await patientFor(pool, id, branchId);
     return (await pool.query(
-      `SELECT consent_date::text AS date,storage_allowed AS "storageAllowed",recall_allowed AS "recallAllowed"
-       FROM ops.patient_consents WHERE patient_id=$1 ORDER BY created_at DESC,id LIMIT 20`, [patient.id],
+      `SELECT consent_date::text AS date,storage_allowed AS "storageAllowed",recall_allowed AS "recallAllowed",given_by AS "givenBy",relation
+       FROM ops.patient_consents WHERE patient_id IN (SELECT ops.patient_identity_ids($1)) ORDER BY created_at DESC,id LIMIT 20`, [patient.id],
     )).rows;
   });
   app.post<{ Params: ClinicalParams; Body: Consent }>("/api/clinical/:branchId/patients/:id/consents",
-    { schema: { ...clinicalParams, ...body({ date: dateField, storageAllowed: { type: "boolean" }, recallAllowed: { type: "boolean" } }) } }, async (request) => {
+    { schema: { ...clinicalParams, ...body(consentFields, consentRequired) } }, async (request) => {
       const actor = await currentActor(request);
       const { branchId, id } = request.params;
       const change = request.body;
       return createOnce(pool, request, actor, async (db) => {
         await viewRole(db, actor, branchId, patientRoles, true);
         const patient = await patientFor(db, id, branchId, true);
-        if (!(await db.query("SELECT 1 WHERE $1::date <= (now() AT TIME ZONE 'Asia/Manila')::date", [validDate(change.date)])).rowCount) {
-          throw new OperationError(400, "Consent cannot be dated in the future.");
-        }
-        await db.query(
-          "INSERT INTO ops.patient_consents (patient_id,branch_id,actor_id,consent_date,storage_allowed,recall_allowed) VALUES ($1,$2,$3,$4,$5,$6)",
-          [patient.id, branchId, actor.id, change.date, change.storageAllowed, change.storageAllowed && change.recallAllowed],
-        );
+        await recordConsent(db, patient.id, branchId, actor, change);
         return { saved: true };
       });
     });
@@ -221,7 +259,7 @@ export function registerPatients(app: FastifyInstance, pool: Pool, currentActor:
     )).rows;
     const history = (await pool.query(
       `SELECT a.action,a.detail,a.created_at AS "createdAt",s.name AS actor FROM ops.patient_audit a JOIN ops.staff s ON s.id=a.actor_id
-       WHERE a.patient_id=$1 AND a.action IN ('branch_granted','branch_revoked','merged') ORDER BY a.created_at DESC,a.id`, [patient.id],
+       WHERE a.patient_id IN (SELECT ops.patient_identity_ids($1)) AND a.action IN ('branch_granted','branch_revoked') ORDER BY a.created_at DESC,a.id`, [patient.id],
     )).rows;
     return { branches, history };
   });
@@ -280,6 +318,15 @@ export function registerPatients(app: FastifyInstance, pool: Pool, currentActor:
         const subject = await patientFor(db, patient.id, branchId);
         const guardianRecord = await patientFor(db, related.id, branchId);
         if (subject.id !== patient.id || guardianRecord.id !== related.id) throw new OperationError(409, "A profile changed. Review the link again.");
+        if (guardian && active) {
+          const { rows: [check] } = await db.query<{ adult: boolean; reversed: boolean }>(
+            `SELECT birth_date + interval '18 years' <= (now() AT TIME ZONE 'Asia/Manila')::date AS adult,EXISTS (
+               SELECT FROM ops.patient_relationships r WHERE r.active AND r.guardian_authorized
+               AND r.patient_id IN (SELECT ops.patient_identity_ids($1)) AND r.related_id IN (SELECT ops.patient_identity_ids($2))) AS reversed
+             FROM ops.patients WHERE id=$1`, [related.id, patient.id]);
+          if (!check!.adult) throw new OperationError(400, "A guardian must be at least 18 years old.");
+          if (check!.reversed) throw new OperationError(400, "This patient is already recorded as that person's guardian.");
+        }
         await db.query(
           `UPDATE ops.patient_relationships SET active=false WHERE active
            AND patient_id IN (SELECT ops.patient_identity_ids($1))
@@ -294,25 +341,6 @@ export function registerPatients(app: FastifyInstance, pool: Pool, currentActor:
         );
         await auditPatient(db, patient.id, branchId, actor, "family_link", { relatedId: related.id, guardian, active, reason: requiredText(reason, "Verification reason") });
         return { saved: true };
-      });
-    });
-
-  app.post<{ Params: ClinicalParams; Body: { targetId: string; reason: string } }>("/api/clinical/:branchId/patients/:id/merge",
-    { schema: { ...clinicalParams, ...body({ targetId: uuid, reason: text(240, 1) }) } }, async (request) => {
-      const actor = await currentActor(request);
-      const { branchId, id } = request.params;
-      const { targetId, reason } = request.body;
-      return inTransaction(pool, async (db) => {
-        await branchRole(db, actor, branchId, clinicalRoles, true);
-        const patients = await db.query<{ id: string }>(
-          `SELECT id FROM ops.patients WHERE id=ANY($1::uuid[]) AND home_branch_id=$2 AND merged_into IS NULL ORDER BY id FOR UPDATE`,
-          [[id, targetId], branchId],
-        );
-        if (patients.rowCount !== 2) throw new OperationError(400, "Choose two active profiles at this home branch.");
-        const why = requiredText(reason, "Merge reason");
-        await db.query("UPDATE ops.patients SET merged_into=$2 WHERE id=$1", [id, targetId]);
-        await auditPatient(db, targetId, branchId, actor, "merged", { sourceId: id, reason: why });
-        return { id: targetId };
       });
     });
 }
