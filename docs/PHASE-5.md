@@ -21,9 +21,30 @@ Use the [dashboard guide](DASHBOARD.md) for operational sections, item movement 
 
 ## Owner summaries and alerts
 
-1. In demo mode, trigger a shift variance, leave a job open after the promise date, lower a configured stock position to its reorder level, and set two PRC expiries at 60 and 30 days. Open Owner alerts and run **Check for alerts** or wait for the synthetic worker. A daily summary becomes eligible at 08:00 Manila time for the previous day. It links to that day's posted sales and collections.
-2. Repeat the same sweep. The queue keeps one delivery per owner and incident. It keys variances by shift, low stock and late jobs by active episode, reminders by employee, expiry and lead time, and the daily summary by Manila business date. A resolved job or replenished position ends the episode once observed. Low-stock alerts evaluate configured branch positions. Dashboard reorder counts also include unconfigured positions under the catalog threshold.
-3. Test failed delivery and retry using the synthetic API. The owner inbox shows pending, sent or failed, attempt count and last attempt, and keeps an access-controlled record link. Production collects alerts in the owner inbox. Outbound delivery stays pending until the clinic approves the channel/provider, recipients, summary schedule, thresholds, message content, escalation and provider reconciliation. Deploy and exercise that integration before going live.
+Requirement **V1-06**. The server checks every minute and after each sale, stock or shift change.
+
+| Alert | When | Repeats |
+| --- | --- | --- |
+| Daily summary | Once a day at the owner's chosen time, for the day before | Once per date |
+| Cash over or short | A shift closes with a difference above the owner's limit | Once per shift |
+| Late job | The promised date has passed by more than the owner's limit | Once each time a job becomes late |
+| Low stock | Available stock reaches the item's reorder point. The alert names the item. | Once each time it drops to that level |
+| Large discount | A discount is above the owner's percentage. The default is above 20%, so a 20% senior or PWD discount stays quiet. | Once per sale |
+| Refund | Money above the owner's limit is paid back | Once per refund |
+| Expiring license | 60 days before, 30 days before, and on the day a PRC license expires | Once per stage |
+
+Each owner sets their own limits under **Owner alerts > Settings**. The bell counts alerts that owner has not read. Lowering a limit also covers the past day.
+
+### Email
+
+- Email is off until an owner turns it on and enters an address. Alerts made before that stay in the app.
+- Set `SMTP_URL` and `MAIL_FROM` on the server. Any SMTP provider works. The demo never sends real email.
+- New alerts are grouped into one message. During quiet hours they wait and go out together afterwards.
+- A failed email is tried again after 1, 5 and 30 minutes, then 2 and 6 hours. After that the alert shows the failure and a **Send again** button. Every attempt is kept with an error code and no address.
+- Two servers cannot send the same email at once. If a server stops in the middle of sending, the email is tried again after ten minutes, so a repeat is possible in that one case. Both copies carry the same message ID.
+- Emails contain amounts, items, job numbers and branches. They leave out patient and staff names.
+
+Run `npm run check:phase5` to test all of this with a pretend mail provider. Delivery through a real provider still has to be tried once an account exists.
 
 ## Responsive walkthrough and release checks
 
