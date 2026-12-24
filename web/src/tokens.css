@@ -6,6 +6,8 @@
   /* Actions */
   --navy: #101c3d; --navy-hover: #1a2a5c; --accent: #1d3f9e; --accent-soft: #e3edff; --accent-line: #9db8f0; --focus: #3461bf;
   --stub: #e1eafa; --stub-line: #afc3e7; --step: #adc2ef; --bar: #3d5190; --dashed: #9ba9bf;
+  /* Charts */
+  --chart: #0e6b66; --chart-grid: #dce8e4; --step-1: #7a8ab5;
   /* Status: text on its own soft background */
   --good: #1d6b3a; --good-soft: #dff5e6;
   --low: #7a5200; --low-soft: #fff4d6;

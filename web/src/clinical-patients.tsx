@@ -16,8 +16,8 @@ export type Patient = PatientSummary & { profile: Record<string, string | number
 export type PatientProps = { props: ViewProps; patient: Patient; base: string };
 export const patientName = (patient: PatientSummary) => [patient.firstName, patient.middleName, patient.lastName].filter(Boolean).join(" ");
 export const patientRoute = (branch: string, params: Record<string, string> = {}) => "/patients?" + query({ branch, ...params });
-export const findPatients = (base: string, token: string, search: string, page = 1, signal?: AbortSignal) =>
-  api<PatientPage>(base + "/patients/search", token, { ...write("POST", { search, page }), signal });
+export const findPatients = (base: string, token: string, search: string, page = 1, signal?: AbortSignal, expired = false) =>
+  api<PatientPage>(base + "/patients/search", token, { ...write("POST", { search, page, expired }), signal });
 const dates = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
 export const shortDate = (iso: string) => dates.format(new Date(iso + "T00:00:00Z")).replace("Sept", "Sep");
 type Field = [key: string, label: string, type?: string, options?: string[]];
@@ -169,17 +169,18 @@ export function ProfileForm({ props, base, patient, clinical, close }: {
   </section>;
 }
 
-export function PatientDirectory({ props, base, canEdit, selected, exam }: {
-  props: ViewProps; base: string; canEdit: boolean; selected: string; exam: boolean;
+export function PatientDirectory({ props, base, canEdit, selected, exam, startExpired }: {
+  props: ViewProps; base: string; canEdit: boolean; selected: string; exam: boolean; startExpired: boolean;
 }) {
   const [term, setTerm] = useState("");
   const [page, setPage] = useState(1);
+  const [expired, setExpired] = useState(startExpired);
   const [found, setFound] = useState<PatientPage>();
   const [error, setError] = useState("");
   useEffect(() => {
     const controller = new AbortController();
     const wait = window.setTimeout(() => {
-      findPatients(base, props.token, term.trim(), page, controller.signal).then((result) => {
+      findPatients(base, props.token, term.trim(), page, controller.signal, expired).then((result) => {
         if (controller.signal.aborted) return;
         setFound(result); setError("");
         props.setSubtitle(`${result.rows.length} of ${result.registered.toLocaleString("en-PH")} patients shown · ${result.expired.toLocaleString("en-PH")} with expired prescriptions`);
@@ -188,12 +189,14 @@ export function PatientDirectory({ props, base, canEdit, selected, exam }: {
       });
     }, term ? 250 : 0);
     return () => { window.clearTimeout(wait); controller.abort(); };
-  }, [base, props.token, props.revision, term, page]);
+  }, [base, props.token, props.revision, term, page, expired]);
   const search = <input className="page-search" type="search" aria-label="Search patients" placeholder="Name, phone, ID or birth date" value={term}
     maxLength={120} onChange={(event) => { setTerm(event.target.value); setPage(1); }} />;
   return <aside className="patient-directory">
     {props.headingTools && createPortal(search, props.headingTools)}
     {canEdit && <button type="button" onClick={() => props.navigate(patientRoute(props.branchId, { new: "1" }))}>+ New patient</button>}
+    {(expired || Boolean(found?.expired)) && <button type="button" className={expired ? "" : "secondary"} aria-pressed={expired}
+      onClick={() => { setExpired(!expired); setPage(1); }}>Expired prescriptions only</button>}
     <RequestMessage error={error} loading={!found && !error} />
     {found?.rows.length === 0 && <p className="muted" role="status">No patients match.</p>}
     <div className="patient-list">{found?.rows.map((row) => <button key={row.id} type="button" className="patient-choice"
@@ -379,7 +382,7 @@ export function PatientOverview(args: PatientProps & { editable: boolean }) {
   </>;
 }
 
-const stages: Record<string, number> = { ordered: 0, at_lab: 1, ready: 2 };
+const stages: Record<string, number> = { reserved: 0, at_lab: 1, ready: 2 };
 // What staff need when a patient walks in: who they are, their lenses, past visits and the open order.
 export function PatientHome({ props, patient, editable, sells }: PatientProps & { editable: boolean; sells: boolean }) {
   const open = (params: Record<string, string>) => props.navigate(patientRoute(props.branchId, { patient: patient.id, ...params }));
