@@ -33,6 +33,16 @@ export async function verifyDashboardBrowser(browser: Browser, origin: string, d
       }
       await page.getByRole("heading", { name: "Stock health" }).waitFor();
       assert.equal(performanceReads, 0);
+      const current = page.getByRole("region", { name: "Current snapshot" });
+      const selected = page.getByRole("region", { name: "Selected dates" });
+      await current.getByRole("link", { name: /Outstanding balances/ }).waitFor();
+      await selected.getByRole("link", { name: /Net collections/ }).waitFor();
+      const attention = page.getByRole("region", { name: "Needs attention" }).getByRole("link");
+      const titles = await attention.allTextContents();
+      const priorities = [/Late jobs/, /Transfer discrepancies/, /Low-stock positions/, /Overdue balances/, /Unreviewed variances/];
+      const ordered = titles.map((title) => priorities.findIndex((pattern) => pattern.test(title)));
+      assert.deepEqual(ordered, ordered.toSorted((a, b) => a - b));
+      assert(titles.every((title) => /View (jobs|transfers|stock|balances|shifts)/.test(title)));
       assert.match(await page.locator(".brand").innerText(), /Demo data/);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1),
         "Dashboard overflows at " + width + " CSS px");
@@ -68,6 +78,17 @@ export async function verifyDashboardBrowser(browser: Browser, origin: string, d
       await page.getByLabel("Active branch").selectOption(fixture.id);
       await page.getByRole("heading", { name: "Stock health" }).waitFor();
       assert.equal(await page.getByLabel("Display", { exact: true }).inputValue(), "reduced");
+      const stockMetric = current.getByRole("link", { name: /Stock available/ });
+      assert(await stockMetric.evaluate((link) => link.getBoundingClientRect().height >= 44));
+      if (touch) await stockMetric.tap();
+      else {
+        await stockMetric.focus();
+        await page.keyboard.press("Enter");
+      }
+      await page.getByRole("heading", { name: "Stock", exact: true }).waitFor();
+      assert.equal(new URL(page.url()).searchParams.get("branch"), fixture.id);
+      await page.getByRole("link", { name: "Back to dashboard" }).click();
+      await page.getByRole("heading", { name: "Stock health" }).waitFor();
       const dates = page.getByLabel("From", { exact: true });
       await dates.fill(fixture.today);
       await page.getByLabel("Through", { exact: true }).fill(fixture.today);

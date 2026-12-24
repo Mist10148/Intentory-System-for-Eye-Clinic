@@ -172,13 +172,14 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
   }
   const metric = (group: string, name: string) => report?.metrics[group]?.[name] ?? 0;
   const attention = [
-    { kind: "jobs", title: "Late jobs", value: metric("jobs", "late") },
-    { kind: "stock", title: "Low-stock positions", value: metric("stock", "low") },
-    { kind: "transfers", title: "Transfer discrepancies", value: metric("transfers", "discrepancies") },
-    { kind: "balances", title: "Overdue balances", value: metric("balances", "overdue") },
-    { kind: "shifts", title: "Unreviewed variances", value: metric("shifts", "exceptions") },
+    { kind: "jobs", title: "Late jobs", value: metric("jobs", "late"), destination: "View jobs", priority: true },
+    { kind: "transfers", title: "Transfer discrepancies", value: metric("transfers", "discrepancies"),
+      destination: "View transfers", priority: true },
+    { kind: "stock", title: "Low-stock positions", value: metric("stock", "low"), destination: "View stock" },
+    { kind: "balances", title: "Overdue balances", value: metric("balances", "overdue"), destination: "View balances" },
+    { kind: "shifts", title: "Unreviewed variances", value: metric("shifts", "exceptions"), destination: "View shifts" },
   ].filter(({ value }) => value !== 0);
-  const cards = [
+  const currentMetrics = [
     { kind: "stock", label: "Stock available", value: quantity.format(metric("stock", "available")),
       note: `${quantity.format(metric("stock", "units"))} on hand · ${quantity.format(metric("stock", "reserved"))} reserved` },
     { kind: "jobs", label: "Open optical jobs", value: quantity.format(metric("jobs", "open")), status: "open",
@@ -187,11 +188,13 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
       note: `${quantity.format(metric("transfers", "units"))} units in transit` },
     { kind: "purchasing", label: "Open purchase orders", value: quantity.format(metric("purchasing", "open")),
       note: `${quantity.format(metric("purchasing", "units"))} units still due` },
+    { kind: "balances", label: "Outstanding balances", value: pesos(metric("balances", "due")),
+      note: `${pesos(metric("balances", "overdue"))} overdue · ${pesos(Math.abs(metric("balances", "credit")))} credit` },
+  ];
+  const periodMetrics = [
     { kind: "sales", label: "Net sales", value: pesos(metric("sales", "net")),
       note: `${metric("sales", "count")} sales · ${pesos(metric("sales", "net") - (report?.priorSales ?? 0))} change vs prior period` },
     { kind: "collections", label: "Net collections", value: pesos(metric("collections", "net")), note: "Payments less posted refunds" },
-    { kind: "balances", label: "Outstanding balances", value: pesos(metric("balances", "due")),
-      note: `${pesos(metric("balances", "overdue"))} overdue · ${pesos(Math.abs(metric("balances", "credit")))} credit` },
     { kind: "shifts", label: "Closed shifts", value: quantity.format(metric("shifts", "closed")),
       note: `${metric("shifts", "exceptions")} variances to review` },
   ];
@@ -227,14 +230,16 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
       {report.branches.length === 0 ? <p>No branches are configured for this report.</p> : <>
         <section className="dashboard-attention" aria-labelledby="dashboard-attention">
           <h2 id="dashboard-attention">Needs attention</h2>
-          {attention.length === 0 ? <p>No exceptions in this report.</p> : <ul>{attention.map(({ kind, title, value }) =>
+          {attention.length === 0 ? <p>No exceptions in this report.</p> : <ul>{attention.map(({ kind, title, value, destination, priority }) =>
             <li key={kind}><ReportLink to={records(kind, { exception: true })} navigate={props.navigate}>
-              <strong>{kind === "balances" ? pesos(value) : quantity.format(value)}</strong><span>{title}</span>
+              <span>{title}{priority && <small>Needs action</small>}</span>
+              <strong>{kind === "balances" ? pesos(value) : quantity.format(value)}</strong>
+              <span className="dashboard-attention-destination">{destination} <span aria-hidden="true">→</span></span>
             </ReportLink></li>)}</ul>}
         </section>
         <section aria-labelledby="dashboard-operations">
-          <h2 id="dashboard-operations">Current operations</h2>
-          <div className="dashboard-metrics">{cards.slice(0, 4).map(card)}</div>
+          <h2 id="dashboard-operations">Current snapshot</h2>
+          <ul className="dashboard-metrics">{currentMetrics.map(metricLink)}</ul>
           <div className="dashboard-panels">
             <section className="dashboard-panel"><h2>Stock health</h2>
               <p>Branch and SKU positions against their reorder points.</p>
@@ -277,8 +282,8 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
           </div>
         </section>
         <section aria-labelledby="dashboard-finances">
-          <h2 id="dashboard-finances">Sales and payments</h2>
-          <div className="dashboard-metrics">{cards.slice(4).map(card)}</div>
+          <h2 id="dashboard-finances">Selected dates</h2>
+          <ul className="dashboard-metrics">{periodMetrics.map(metricLink)}</ul>
           <SalesTrend report={report} reduced={display.reduced} />
           <ReportLink to={"/analytics?" + period}
             navigate={props.navigate}>Compare branches in Analytics</ReportLink>
@@ -302,11 +307,13 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
     </section>;
   }
 
-  function card({ kind, label, value, status, note }: typeof cards[number]) {
-    return <section className="dashboard-metric" key={kind}>
-      <h3><ReportLink to={records(kind, { status })} navigate={props.navigate}>{label}</ReportLink></h3>
-      <strong>{value}</strong><p>{note}</p>
-      <small>{["sales", "collections", "shifts"].includes(kind) ? "Selected dates" : "Current snapshot"}</small>
-    </section>;
+  function metricLink({ kind, label, value, status, note }: typeof currentMetrics[number]) {
+    return <li key={kind} className="dashboard-metric">
+      <ReportLink to={records(kind, { status })} navigate={props.navigate}>
+        <span className="dashboard-metric-label">{label}</span>
+        <strong>{value}</strong>
+        <span className="dashboard-metric-note">{note}</span>
+      </ReportLink>
+    </li>;
   }
 }
