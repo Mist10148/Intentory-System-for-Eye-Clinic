@@ -88,6 +88,7 @@ export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { 
           AND COALESCE(has_table_privilege(to_regclass('ops.report_sale_events'), 'SELECT'), false)
           AND COALESCE(has_table_privilege(to_regclass('ops.staff_records'), 'SELECT'), false)
           AND COALESCE(has_table_privilege(to_regclass('ops.owner_alerts'), 'SELECT'), false)
+          AND COALESCE(has_table_privilege(to_regclass('ops.access_requests'), 'SELECT'), false)
           AND COALESCE(has_table_privilege(to_regclass('ops.report_snapshots'), 'SELECT'), false) AS ready`,
       );
       if (rows[0]?.ready) return { status: "ready" };

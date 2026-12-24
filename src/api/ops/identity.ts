@@ -1,3 +1,4 @@
+import { registerAccounts, requestAccess } from "./accounts.ts";
 import { createHash, randomBytes } from "node:crypto";
 import { CognitoJwtVerifier } from "aws-jwt-verify";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -91,13 +92,14 @@ export function registerIdentity(app: FastifyInstance, pool: Pool, identity: Ide
     return response;
   }
 
-  async function supabaseActor(token: string) {
+  async function supabaseActor(token: string, login = false) {
     const response = await supabaseRequest("user", { headers: { authorization: "Bearer " + token } },
       "Invalid or expired session.");
-    const user = await response.json() as { id?: string; role?: string; is_anonymous?: boolean };
-    if (!user.id || user.role !== "authenticated" || user.is_anonymous) {
+    const user = await response.json() as { id?: string; email?: string; email_confirmed_at?: string; role?: string; is_anonymous?: boolean };
+    if (!user.id || !user.email_confirmed_at || user.role !== "authenticated" || user.is_anonymous) {
       throw new OperationError(401, "Invalid or expired session.");
     }
+    if (login && user.email && user.email_confirmed_at) await requestAccess(pool, user.id, user.email);
     return staffActor("supabase", user.id);
   }
 
@@ -113,7 +115,7 @@ export function registerIdentity(app: FastifyInstance, pool: Pool, identity: Ide
       if (!session.access_token || session.token_type?.toLowerCase() !== "bearer") {
         throw new OperationError(503, "Supabase sign-in is temporarily unavailable.");
       }
-      await supabaseActor(session.access_token);
+      await supabaseActor(session.access_token, true);
       return { token: session.access_token };
     });
     app.delete("/api/auth/supabase-session", async (request, reply) => {
@@ -146,7 +148,7 @@ export function registerIdentity(app: FastifyInstance, pool: Pool, identity: Ide
     });
   }
 
-  return async function currentActor(request: FastifyRequest): Promise<Actor> {
+  async function currentActor(request: FastifyRequest): Promise<Actor> {
     if (identity.mode === "disabled") throw new OperationError(401, "Staff sign-in is unavailable.");
     const token = bearer(request);
     if (identity.mode === "demo") {
@@ -169,7 +171,9 @@ export function registerIdentity(app: FastifyInstance, pool: Pool, identity: Ide
       return supabaseActor(token);
     }
     throw new OperationError(401, "Invalid or expired session.");
-  };
+  }
+  if (identity.mode === "supabase") registerAccounts(app, pool, identity.origin, supabaseRequest, currentActor);
+  return currentActor;
 }
 
 export type CurrentActor = ReturnType<typeof registerIdentity>;

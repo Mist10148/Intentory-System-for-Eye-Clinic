@@ -13,11 +13,29 @@ The SQL installs the full app schema and creates `optical_runtime` with login di
 
 ## Supabase staff sign-in
 
-Set `AUTH_MODE=supabase`, `SUPABASE_URL=https://<project-ref>.supabase.co`, and `SUPABASE_PUBLISHABLE_KEY` in the API environment. Use the project's publishable key from **Project Settings → API Keys**. Keep elevated API keys with database operators. Fastify exchanges the email and password with Supabase Auth, validates the access token against the project's user endpoint, and looks up the active staff record.
+Set `AUTH_MODE=supabase`, `SUPABASE_URL=https://<project-ref>.supabase.co`, and `SUPABASE_PUBLISHABLE_KEY` in the API environment. Use the project's publishable key from **Project Settings → API Keys**. Keep elevated API keys out of the browser. Only the API invitation handler needs a server secret. Fastify exchanges the email and password with Supabase Auth, validates the access token against the project's user endpoint, and looks up the active staff record.
 
 Create or invite an approved user under **Authentication → Users**. As a database operator, add an `ops.staff` row with `provider='supabase'` and the Auth user's UUID in `subject`. Set membership only for the branches and roles the user needs. For a preview, use a synthetic branch and a manager grant to test dashboard access. Sign-in requires an active staff mapping even if a user can create an account through Supabase Auth. The browser retains the short-lived access token for the current tab. Sign in again after it expires.
 
 On an existing bootstrap, apply migration `0016_supabase_staff_identity.sql` through the versioned migration runner before provisioning Supabase staff.
+
+## Registration, invitations and recovery
+
+Apply migration 0017 and repeat the access controls below before starting the updated API. Provision the first owner manually with a verified Supabase UUID and owner flag. Use a separate server-only SUPABASE_SECRET_KEY (sb_secret_…) for invitations. The API uses the publishable key for all other authentication requests. Never put the secret in a VITE variable.
+
+Enable email signups and email confirmation. Set Site URL to the clinic web origin without a trailing slash. Configure SMTP for clinic recipients. Set a minimum password length of eight or more. Use the following link targets in the corresponding [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates). Keep the fragment after the # so the browser can remove credentials before the first API call.
+
+| Template | Link target |
+| --- | --- |
+| Confirm signup | `{{ .SiteURL }}/#type=signup&token_hash={{ .TokenHash }}` |
+| Invite user | `{{ .SiteURL }}/#type=invite&token_hash={{ .TokenHash }}` |
+| Reset password | `{{ .SiteURL }}/#type=recovery&token_hash={{ .TokenHash }}` |
+
+Also include `{{ .Token }}` as plain text in Reset password. Both reset methods use the same email. The link opens a password form and the code can be entered under Forgot password. Use one method per message. Request a fresh email after an expired or consumed credential.
+
+A verified applicant appears under More → Access management. Verify the person independently, then enter a name and select each authorized role per branch. Owners can also invite a new email directly. A successful provider invitation creates a staff mapping for that UUID. If delivery or a database commit is uncertain, reconcile Authentication → Users against staff and pending requests before retrying. An email alone grants no access.
+
+Run `npm run check:accounts` after building and seeding the loopback test database. This uses a simulated provider. Before deployment verify signup, approval, invitation acceptance, both recovery methods, expiry and mail delivery in a separate test project.
 
 ## Keep the file in sync
 

@@ -1,3 +1,4 @@
+import { AccessManagement } from "./accounts";
 import { Brand, Icon } from "./brand";
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, query, roleNames, stockRoles, useData, write, type Session } from "./api";
@@ -90,6 +91,8 @@ export function Workspace({ token, seedSession, signOut }: {
   const sync = useOfflineSync(session.actor.id, token, () => setRevision((value) => value + 1));
   const url = new URL(location, window.location.origin);
   const owner = session.actor.owner;
+  const auth = useData<{mode:string}>(owner && !session.demo ? "/auth/options" : null, "");
+  const manageAccess = owner && auth?.data?.mode === "supabase";
   const landedBranch = session.branches.find((item) => item.active && item.roles.some((role) => stockRoles.includes(role)));
   const clinicianBranch = session.branches.find((item) => item.active && item.roles.includes("optometrist"));
   const counterBranch = session.branches.find((item) => item.active && item.roles.includes("counter"));
@@ -167,7 +170,7 @@ export function Workspace({ token, seedSession, signOut }: {
   const scope = query({ branch: selected?.id || "" });
   const headings: Record<string, string> = {
     "/dashboard": "Dashboard", "/report-records": "Report records",
-    "/staff-records": "Staff records",
+    "/staff-records": "Staff records", "/access":"Access management",
     "/analytics": "Analytics", "/performance": "Targets and commissions", "/owner-alerts": "Owner alerts",
     "/branches": "Branches", "/inventory": "Inventory", "/ledger": "Stock ledger",
     "/purchasing": "Purchasing", "/transfers": "Transfers",
@@ -179,7 +182,7 @@ export function Workspace({ token, seedSession, signOut }: {
   const pending = sync.entries.filter((entry) => entry.status === "pending" || entry.status === "review" || entry.status === "staged").length;
   const secondary = [
     [canManageCounter,"/dashboard","Dashboard"],
-    [owner,"/staff-records","Staff records"],
+    [owner,"/staff-records","Staff records"], [manageAccess,"/access","Access management"],
     [canManageCounter,"/analytics","Analytics"], [canManageCounter,"/performance","Targets and commissions"], [owner,"/owner-alerts","Owner alerts"],
     [true,"/branches","Branches"], [canReadStock,"/inventory","Inventory"], [canReadLedger,"/purchasing","Purchasing"],
     [canReadLedger,"/transfers","Transfers"], [canReadLedger,"/ledger","Stock ledger"], [canFindPatients,"/patients","Patients"],
@@ -248,6 +251,7 @@ export function Workspace({ token, seedSession, signOut }: {
           : notInScope ? <p className="notice error" role="alert">This branch is outside your access.</p>
           : section === "/dashboard" && canManageCounter ? <Dashboard key={route.href} {...props} params={route.searchParams} />
           : section === "/report-records" && canManageCounter ? <ReportRecords key={route.href} {...props} params={route.searchParams} />
+          : section === "/access" && manageAccess ? <AccessManagement {...props} />
           : section === "/staff-records" && owner ? <StaffRecords key={route.href} {...props} params={route.searchParams} />
           : section === "/analytics" && canManageCounter ? <ReportAnalytics key={route.href} {...props} params={route.searchParams} />
           : section === "/performance" && canManageCounter ? <ReportPerformance key={route.href} {...props} params={route.searchParams} />

@@ -1078,6 +1078,21 @@ ALTER TABLE ops.staff ADD CONSTRAINT staff_provider_check CHECK (provider IN ('d
 INSERT INTO phase0.schema_migrations (name, checksum)
 VALUES ('0016_supabase_staff_identity.sql', 'ec694630f8baf467d608c2b64830cf236e57d61565e90e20d06de33901311cd4');
 
+-- 0017_staff_access.sql
+CREATE TABLE ops.access_requests (
+  subject uuid PRIMARY KEY,
+  email text NOT NULL,
+  name text NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 120),
+  requested_at timestamptz NOT NULL DEFAULT now(),
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','declined','invited')),
+  decided_by uuid REFERENCES ops.staff,
+  decided_at timestamptz,
+  CHECK ((status = 'pending') = (decided_by IS NULL AND decided_at IS NULL))
+);
+
+INSERT INTO phase0.schema_migrations (name, checksum)
+VALUES ('0017_staff_access.sql', '63a92a4bc0683d2ba10688d922c84fa636980b4e7252c25a6bb1f2a7d99cfd24');
+
 -- Start of Supabase access controls. Application identities are checked by Fastify.
 CREATE ROLE optical_runtime NOLOGIN NOINHERIT;
 DO $runtime_connect$
@@ -1117,6 +1132,9 @@ $private_tables$;
 
 -- infra/aws/runtime-grants.sql
 GRANT USAGE ON SCHEMA ops TO optical_runtime;
+GRANT SELECT, INSERT ON ops.access_requests TO optical_runtime;
+GRANT UPDATE (status, decided_by, decided_at) ON ops.access_requests TO optical_runtime;
+GRANT INSERT (provider, subject, name) ON ops.staff TO optical_runtime;
 GRANT SELECT ON ops.branches, ops.staff, ops.memberships, ops.products,
   ops.stock_positions, ops.reservations, ops.movements, ops.position_balances,
   ops.adjustment_requests TO optical_runtime;

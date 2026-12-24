@@ -16,6 +16,7 @@
     "start:api": "node --env-file-if-exists=.env dist/api/main.js",
     "db:migrate": "node --env-file-if-exists=.env src/api/db/migrate.ts",
     "db:seed": "node --env-file-if-exists=.env src/api/db/seed.ts",
+    "check:accounts": "node --env-file-if-exists=.env scripts/check-accounts.ts",
     "check:phase0": "node --env-file-if-exists=.env scripts/check-phase0.ts",
     "check:phase1": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase1",
     "check:phase2": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase2",

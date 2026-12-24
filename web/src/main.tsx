@@ -1,3 +1,4 @@
+import { AccountForm, mailAction } from "./accounts";
 import { Brand } from "./brand";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -77,7 +78,7 @@ function Login({ onSignIn, message }: { onSignIn: (token: string) => Promise<voi
   return <main className="login-wrap">
     <Brand />
     <section className="panel">
-      <h2>Staff sign-in</h2>
+      {options?.data?.mode !== "supabase" && <h2>Staff sign-in</h2>}
       {(error || message || demos?.error || options?.error) && <p role="alert" className="notice error">{error || message || demos?.error || options?.error}</p>}
       {!options && <p role="status">Checking sign-in availability…</p>}
       {options && (!options.data?.mode || demos?.error) && <button type="button" className="secondary"
@@ -86,15 +87,7 @@ function Login({ onSignIn, message }: { onSignIn: (token: string) => Promise<voi
         {demos?.data?.map((account) => <button key={account.id} disabled={busy} onClick={() => void signIn(account.id)}>{account.name}</button>)}
       </div></>}
       {options?.data?.mode === "cognito" && oidc && <button disabled={busy} onClick={() => void signIn()}>Continue to staff sign-in</button>}
-      {options?.data?.mode === "supabase" && <form className="field-grid" onSubmit={(event) => {
-        event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        void signIn({ email: String(form.get("email")), password: String(form.get("password")) });
-      }}>
-        <label className="full">Email<input type="email" name="email" autoComplete="username" required maxLength={320} /></label>
-        <label className="full">Password<input type="password" name="password" autoComplete="current-password" required maxLength={1024} /></label>
-        <div className="full"><button disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button></div>
-      </form>}
+      {options?.data?.mode === "supabase" && <AccountForm signIn={signIn} busy={busy} clear={() => setError("")} />}
       {(options?.data?.mode === "disabled" || (options?.data?.mode === "cognito" && !oidc)) &&
         <p className="notice">Staff sign-in is unavailable in this environment.</p>}
     </section>
@@ -119,6 +112,7 @@ function App() {
   }
   useEffect(() => {
     async function restore() {
+      if (mailAction) { clearLocalSession(); forgetActor(); return; }
       let token = "";
       try {
         if (sessionEnded()) {

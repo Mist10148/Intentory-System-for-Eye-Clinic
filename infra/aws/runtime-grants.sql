@@ -1,4 +1,7 @@
 GRANT USAGE ON SCHEMA ops TO optical_runtime;
+GRANT SELECT, INSERT ON ops.access_requests TO optical_runtime;
+GRANT UPDATE (status, decided_by, decided_at) ON ops.access_requests TO optical_runtime;
+GRANT INSERT (provider, subject, name) ON ops.staff TO optical_runtime;
 GRANT SELECT ON ops.branches, ops.staff, ops.memberships, ops.products,
   ops.stock_positions, ops.reservations, ops.movements, ops.position_balances,
   ops.adjustment_requests TO optical_runtime;

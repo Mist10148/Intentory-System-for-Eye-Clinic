@@ -146,3 +146,8 @@ tbody tr:hover {background:var(--bg)}
 .pipeline a:nth-child(2) strong {background:#adc2ef}
 .pipeline a:last-child strong {background:var(--navy);color:white}
 @media(max-width:600px) { .kpis>a {padding:16px} .kpis>a strong {font-size:24px} }
+
+.auth-fields fieldset {border:1px solid var(--border);border-radius:10px}
+.auth-fields .check {margin-right:14px}
+.auth-fields h2 {overflow-wrap:anywhere}
+.auth-fields + .auth-fields,.login-wrap form {margin-top:16px}
