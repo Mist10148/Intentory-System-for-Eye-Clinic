@@ -10,7 +10,8 @@ import { Checkout, PriceSettings, StockCounts, SyncQueue } from "./operations";
 import { useOfflineSync } from "./offline-sync";
 import { OpticalJobs } from "./optical-jobs";
 import { CounterSales, CounterSettingsView, CounterShifts } from "./counter-records";
-import { Dashboard, ReportRecords } from "./reporting";
+import { Dashboard } from "./dashboard";
+import { ReportRecords } from "./reporting";
 import { StaffRecords } from "./staff-records";
 import { ReportAnalytics } from "./report-analytics";
 import { ReportPerformance } from "./report-performance";
@@ -199,7 +200,7 @@ export function Workspace({ token, seedSession, signOut }: {
   return <>
     <a className="skip-link" href="#content">Skip to content</a>
     <header className="shell-header">
-      <div className="brand"><img src="/icon-192.png" width="36" height="36" alt="" /><div><strong>Optical Operations</strong><span>Iloilo clinic system</span></div></div>
+      <div className="brand"><img src="/icon-192.png" width="36" height="36" alt="" /><div><strong>Optical Operations</strong><span>Iloilo clinic system{session.demo && " · Demo data"}</span></div></div>
       <label className="scope">Active branch
         <select aria-label="Active branch" value={selected?.id || ""} onChange={(event) => {
           const reporting = ["/dashboard", "/analytics", "/report-records", "/performance", "/owner-alerts"].includes(section);

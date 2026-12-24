@@ -373,6 +373,8 @@ export async function verifyOfflineBrowser(connectionString: string, rollout = f
         await rm(target, { recursive: true, maxRetries: 3, retryDelay: 80 });
       }
       if (rollout) {
+        const { verifyDashboardBrowser } = await import("./verify-dashboard-browser.ts");
+        await verifyDashboardBrowser(browser, origin, db);
         const { verifyRolloutBrowser } = await import("./verify-rollout-browser.ts");
         await verifyRolloutBrowser(browser, origin, db);
       }

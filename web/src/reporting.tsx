@@ -1,6 +1,5 @@
-import { useData } from "./api";
+import { stockRoles, useData } from "./api";
 import { RequestMessage, type ViewProps } from "./workspace";
-import { MonthlyTargets } from "./report-performance";
 
 export type ReportContext = {
   branches: { id: string; name: string }[];
@@ -8,12 +7,6 @@ export type ReportContext = {
   to: string;
   today: string;
   asOf: string;
-};
-type DashboardData = ReportContext & {
-  metrics: Record<string, Record<string, number>>;
-  priorSales: number;
-  trend: { day: string; net: number }[];
-  pipeline: { kind: string; count: number }[];
 };
 type RecordData = ReportContext & { page: number; totalRows: number; rows: ReportRow[] };
 type ReportRow = Record<string, string | number | boolean | null> & { id: string; branchId: string; recordId: string };
@@ -79,80 +72,6 @@ export function Trend({ title, values, summary }: { title: string; values: numbe
   </figure>;
 }
 
-export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchParams }) {
-  const filters = reportFilters(props.branchId, params, "14d");
-  const result = useData<DashboardData>("/reports/dashboard?" + filters, props.token, props.revision);
-  const report = result?.data;
-  function records(kind: string, exception = false, status?: string) {
-    const next = new URLSearchParams(params);
-    next.set("kind", kind);
-    if (report) { next.set("from", report.from); next.set("to", report.to); }
-    if (exception) next.set("exception", "true");
-    if (status) next.set("status", status);
-    return "/report-records?" + next;
-  }
-  const metric = (group: string, name: string) => report?.metrics[group]?.[name] ?? 0;
-  const cards = [
-    ["sales", pesos(metric("sales", "net")), `${metric("sales", "count")} original sales · ${pesos(metric("sales", "net") - (report?.priorSales ?? 0))} change vs prior period`],
-    ["collections", pesos(metric("collections", "net")), "Payments less posted refunds"],
-    ["balances", pesos(metric("balances", "due")), `${pesos(metric("balances", "overdue"))} overdue · ${pesos(Math.abs(metric("balances", "credit")))} in credits`],
-    ["jobs", `${metric("jobs", "open")} open`, `${metric("jobs", "ready")} ready · ${metric("jobs", "late")} overdue`],
-    ["stock", `${metric("stock", "units")} on hand`, `${metric("stock", "low")} positions at or below reorder`],
-    ["purchasing", `${metric("purchasing", "open")} open`, `${metric("purchasing", "units")} units still due`],
-    ["transfers", `${metric("transfers", "pending")} pending`, `${metric("transfers", "units")} units in transit`],
-    ["shifts", `${metric("shifts", "closed")} closed`, `${metric("shifts", "exceptions")} variances to review`],
-  ];
-  return <>
-    <form className="report-filters" onSubmit={(event) => {
-      event.preventDefault();
-      const form = new FormData(event.currentTarget);
-      const next = new URLSearchParams(params);
-      for (const key of ["from", "to"]) {
-        const value = String(form.get(key) ?? "");
-        if (value) next.set(key, value); else next.delete(key);
-      }
-      props.navigate("/dashboard?" + next);
-    }}>
-      <label>From<input type="date" name="from" defaultValue={params.get("from") ?? ""} /></label>
-      <label>Through<input type="date" name="to" defaultValue={params.get("to") ?? ""} /></label>
-      <button>Apply dates</button><button type="button" className="secondary" onClick={() => props.refresh("Report refreshed.")}>Refresh</button>
-    </form>
-    <RequestMessage error={result?.error} loading={!result} />
-    {report && <>
-      <ReportContextLine report={report} />
-      <section className="panel report-exceptions">
-        <h2>Needs attention</h2>
-        <ul>{[
-          ["jobs", `${metric("jobs", "late")} late jobs`], ["stock", `${metric("stock", "low")} low-stock positions`],
-          ["balances", `${pesos(metric("balances", "overdue"))} overdue`],
-          ["transfers", `${metric("transfers", "discrepancies")} transfer discrepancies`],
-          ["shifts", `${metric("shifts", "exceptions")} unresolved variances`],
-        ].map(([kind, text]) => <li key={kind}><ReportLink to={records(kind!, true)} navigate={props.navigate}>{text}</ReportLink></li>)}</ul>
-      </section>
-      <div className="report-grid">{cards.map(([kind, amount, note]) => <section className="panel report-card" key={kind}>
-        <h2><ReportLink to={records(kind!, false, kind === "jobs" ? "open" : undefined)} navigate={props.navigate}>{labels[kind!]}</ReportLink></h2>
-        <strong>{amount}</strong><p>{note}</p>
-        {["balances", "jobs", "stock", "purchasing", "transfers"].includes(kind!) && <small>Current snapshot</small>}
-      </section>)}</div>
-      <div className="report-panels">
-        <section className="panel"><h2>Daily net sales</h2>
-          <Trend title="Daily net sales" values={report.trend.map((row) => row.net)}
-            summary={`Total ${pesos(metric("sales", "net"))} over the selected dates`} />
-          <details><summary>View daily values</summary><ReportTable title="Sales by posting date" headings={["Date", "Net sales"]}
-            rows={report.trend.map((row) => [row.day, pesos(row.net)])} /></details>
-        </section>
-        <section className="panel"><h2>Job progression</h2>
-          <ReportTable title="Current job counts" headings={["Status", "Jobs"]}
-            rows={report.pipeline.map((row) => [
-              <ReportLink to={records("jobs", false, row.kind)} navigate={props.navigate}>{labels[row.kind]}</ReportLink>, row.count,
-            ])} />
-        </section>
-      </div>
-      <MonthlyTargets props={props} />
-    </>}
-  </>;
-}
-
 export function ReportRecords({ params, ...props }: ViewProps & { params: URLSearchParams }) {
   const kind = params.get("kind") ?? "sales";
   const filters = reportFilters(props.branchId, params, "14d");
@@ -183,10 +102,13 @@ export function ReportRecords({ params, ...props }: ViewProps & { params: URLSea
             typeof row.age === "number" ? `${row.age} days${typeof row.labAge === "number" ? ` · ${row.labAge} at lab` : ""}` : "";
           const scope = new URLSearchParams({ branch: row.branchId });
           const reference = String(row.reference ?? row.recordId.slice(0, 8));
+          const roles = props.session.branches.find((branch) => branch.id === row.branchId)?.roles ?? [];
+          const stock = props.session.actor.owner || roles.some((role) => stockRoles.includes(role));
+          const procurement = props.session.actor.owner || roles.includes("stock");
           const destination = ["sales", "collections", "balances"].includes(kind) ? "/sales"
-            : kind === "jobs" ? "/jobs" : kind === "shifts" ? "/shifts" : props.session.actor.owner && kind === "stock" ? "/inventory"
-            : props.session.actor.owner && kind === "purchasing" ? "/purchasing"
-            : props.session.actor.owner && kind === "transfers" ? "/transfers" : "";
+            : kind === "jobs" ? "/jobs" : kind === "shifts" ? "/shifts" : stock && kind === "stock" ? "/inventory"
+            : procurement && kind === "purchasing" ? "/purchasing"
+            : procurement && kind === "transfers" ? "/transfers" : "";
           if (destination) scope.set(({ "/sales": "sale", "/jobs": "job", "/shifts": "shift", "/inventory": "item", "/purchasing": "order", "/transfers": "transfer" })[destination]!, row.recordId);
           return [destination ? <ReportLink to={destination + "?" + scope} navigate={props.navigate}>{reference}</ReportLink> : reference,
             report.branches.find((branch) => branch.id === row.branchId)?.name, String(row.name ?? labels[String(row.kind)] ?? ""),

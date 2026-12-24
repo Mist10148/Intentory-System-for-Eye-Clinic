@@ -24,7 +24,7 @@ function values(branch: Branch) {
   return [branch.code.toUpperCase(), name, branch.address.trim()];
 }
 
-export function registerBranches(app: FastifyInstance, pool: Pool, currentActor: CurrentActor) {
+export function registerBranches(app: FastifyInstance, pool: Pool, currentActor: CurrentActor, demo: boolean) {
   app.get("/api/session", async (request) => {
     const actor = await currentActor(request);
     const ids = await allowedBranches(pool, actor, []);
@@ -34,7 +34,7 @@ export function registerBranches(app: FastifyInstance, pool: Pool, currentActor:
        FROM ops.branches b WHERE b.id = ANY($2::uuid[]) ORDER BY b.active DESC, b.name`,
       [actor.id, ids],
     );
-    return { actor, branches: rows };
+    return { actor, branches: rows, demo };
   });
 
   app.get("/api/branches", async (request) => {

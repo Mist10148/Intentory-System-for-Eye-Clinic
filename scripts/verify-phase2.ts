@@ -139,6 +139,13 @@ export async function verifyPhase2(connectionString: string) {
     assert.equal((await position(city)).onHand, sourceStart.onHand - 3);
     assert.equal((await position(city, lens)).reserved, 2);
     assert.equal((await position(pavia)).onHand, destStart.onHand + 10);
+    const reportScope = `branches=${city}&branches=${pavia}`;
+    const dashboard = await expect(call("GET", "/reports/dashboard?" + reportScope, owner));
+    const transit = await expect(call("GET", "/reports/records/transfers?status=in_transit&" + reportScope, owner));
+    assert.deepEqual(transit.rows.filter((row: { recordId: string }) => row.recordId === transfer.id)
+      .map((row: { units: number }) => row.units), [5]);
+    assert.equal(dashboard.metrics.transfers.dispatched, transit.totalRows);
+    await expect(call("GET", "/reports/records/transfers?status=ready", owner), 400);
     const receive = { version: 2, reason: "", lines: draft.lines, ...key() };
     await expect(call("POST", transferPath + "/receive", source, receive), 403);
     const received = await Promise.all([1, 2].map(() => expect(call("POST", transferPath + "/receive", destination, receive))));

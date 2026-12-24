@@ -57,7 +57,7 @@ export function write(method: string, data?: object): RequestInit {
 }
 
 export type Branch = { id: string; code: string; name: string; active: boolean; roles: string[] };
-export type Session = { actor: { id: string; name: string; owner: boolean }; branches: Branch[] };
+export type Session = { actor: { id: string; name: string; owner: boolean }; branches: Branch[]; demo?: boolean };
 export type BranchSummary = Omit<Branch, "roles"> & { address: string; onHand: number | null; openReservations: number | null };
 export type Stock = {
   branchId: string; branchName: string; active: boolean; productId: string; sku: string; barcode: string | null;

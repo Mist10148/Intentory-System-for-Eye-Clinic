@@ -1,0 +1,259 @@
+import { useEffect, useState } from "react";
+import { api, ApiError } from "./api";
+import { MonthlyTargets } from "./report-performance";
+import { pesos, ReportContextLine, reportFilters, ReportLink, ReportTable, type ReportContext } from "./reporting";
+import type { ViewProps } from "./workspace";
+import "./dashboard.css";
+
+type DashboardData = ReportContext & {
+  metrics: Record<string, Record<string, number>>;
+  priorSales: number;
+  salesActivity: boolean;
+  trend: { day: string; net: number }[];
+  pipeline: { kind: string; count: number }[];
+};
+
+const displayKey = "optical-dashboard-reduced";
+const maxAge = 5 * 60 * 1000;
+const quantity = new Intl.NumberFormat("en-PH");
+const shortMoney = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", notation: "compact" });
+const stages = [
+  ["reserved", "Reserved"], ["at_lab", "At lab"], ["ready", "Ready for pickup"],
+  ["collected", "Collected"], ["cancelled", "Cancelled"],
+];
+
+function useDashboardDisplay() {
+  const [preferred, setPreferred] = useState(() => {
+    try { return localStorage.getItem(displayKey) === "true"; } catch { return false; }
+  });
+  const [automatic, setAutomatic] = useState(false);
+  useEffect(() => {
+    const media = ["(prefers-reduced-motion: reduce)", "(prefers-reduced-data: reduce)", "(forced-colors: active)"]
+      .map((query) => window.matchMedia(query));
+    const hints = navigator as Navigator & {
+      deviceMemory?: number;
+      connection?: EventTarget & { saveData?: boolean };
+    };
+    function update() {
+      setAutomatic(media.some((query) => query.matches) || hints.connection?.saveData === true ||
+        (hints.deviceMemory ?? Infinity) <= 4);
+    }
+    update();
+    for (const query of media) query.addEventListener("change", update);
+    hints.connection?.addEventListener("change", update);
+    return () => {
+      for (const query of media) query.removeEventListener("change", update);
+      hints.connection?.removeEventListener("change", update);
+    };
+  }, []);
+  return {
+    preferred, automatic, reduced: preferred || automatic,
+    select(reduced: boolean) {
+      setPreferred(reduced);
+      try { localStorage.setItem(displayKey, String(reduced)); } catch { /* Keep the current view choice. */ }
+    },
+  };
+}
+
+function useDashboardReport(path: string, token: string, revision: number) {
+  const scope = JSON.stringify([token, path]);
+  const [result, setResult] = useState<{ scope: string; revision: number; data?: DashboardData; error?: string }>();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const abort = new AbortController();
+    api<DashboardData>(path, token, { signal: abort.signal }).then((data) => {
+      if (!abort.signal.aborted) {
+        setResult({ scope, revision, data });
+        setNow(Date.now());
+      }
+    }, (error: Error) => {
+      if (abort.signal.aborted) return;
+      const recoverable = !(error instanceof ApiError) || error.status >= 500;
+      setResult((previous) => ({
+        scope, revision, error: error.message,
+        data: recoverable && previous?.scope === scope ? previous.data : undefined,
+      }));
+    });
+    return () => abort.abort();
+  }, [path, token, scope, revision]);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const current = result?.scope === scope ? result : undefined;
+  const data = current?.data;
+  const loading = current?.revision !== revision;
+  const error = loading ? undefined : current.error;
+  return { data, loading, error, stale: data && (loading || current?.error || now - Date.parse(data.asOf) >= maxAge) };
+}
+
+type Link = { label: string; to?: string; count: number };
+
+function Breakdown({ rows, navigate }: { rows: Link[]; navigate: ViewProps["navigate"] }) {
+  const max = Math.max(1, ...rows.map(({ count }) => count));
+  return <ul className="dashboard-breakdown">{rows.map(({ label, count, to }) => <li key={label}>
+    <div>{to ? <ReportLink to={to} navigate={navigate}>{label}</ReportLink> : <span>{label}</span>}
+      <strong>{quantity.format(count)}</strong></div>
+    <span className="dashboard-track" aria-hidden="true"><span style={{ width: `${100 * count / max}%` }} /></span>
+  </li>)}</ul>;
+}
+
+function SalesTrend({ report, reduced }: { report: DashboardData; reduced: boolean }) {
+  const { trend } = report;
+  const values = trend.map(({ net }) => net);
+  const min = Math.min(0, ...values);
+  const max = Math.max(1, ...values);
+  const y = (value: number) => 104 - 96 * (value - min) / (max - min);
+  const x = (index: number) => trend.length === 1 ? 300 : 4 + 592 * index / (trend.length - 1);
+  const points = values.map((value, index) => `${x(index)},${y(value)}`).join(" ");
+  return <section className="dashboard-panel">
+    <h2>Daily net sales</h2>
+    {report.salesActivity ? <figure className="dashboard-trend">
+      <figcaption>{pesos(report.metrics.sales?.net ?? 0)} total for the selected dates</figcaption>
+      <div className="dashboard-scale" aria-hidden="true">
+        <span>{shortMoney.format(max / 100)}</span>
+        {min < 0 && <span>{shortMoney.format(min / 100)}</span>}
+      </div>
+      <svg viewBox="0 0 600 112" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        {!reduced && <g className="dashboard-trend-detail">
+          <path d={`M4 ${y((max + min) / 2)} H596`} stroke="currentColor" opacity=".23" />
+          {trend.length > 1 && <polygon points={`${points} 596,${y(0)} 4,${y(0)}`} fill="currentColor" opacity=".12" />}
+        </g>}
+        <path d={`M4 ${y(0)} H596`} stroke="currentColor" opacity=".5" />
+        {trend.length === 1
+          ? <path d={`M292 ${y(values[0]!)} H308`} stroke="currentColor" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+          : <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
+      </svg>
+      <div className="dashboard-axis" aria-hidden="true"><span>{report.from}</span>{report.from !== report.to && <span>{report.to}</span>}</div>
+    </figure> : <p>No sales or corrections posted in these dates.</p>}
+    <details><summary>View daily values</summary>
+      <ReportTable title="Sales by posting date" headings={["Date", "Net sales"]}
+        rows={trend.map(({ day, net }) => [day, pesos(net)])} />
+    </details>
+  </section>;
+}
+
+export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchParams }) {
+  const [revision, setRevision] = useState(0);
+  const filters = reportFilters(props.branchId, params, "14d");
+  const { data: report, loading, error, stale } = useDashboardReport(
+    "/reports/dashboard?" + filters, props.token, props.revision + revision);
+  const display = useDashboardDisplay();
+  const period = new URLSearchParams(params);
+  if (report) { period.set("from", report.from); period.set("to", report.to); }
+  function records(kind: string, options: { exception?: boolean; status?: string } = {}) {
+    const next = new URLSearchParams(period);
+    next.set("kind", kind);
+    if (options.exception) next.set("exception", "true");
+    if (options.status) next.set("status", options.status);
+    return "/report-records?" + next;
+  }
+  const metric = (group: string, name: string) => report?.metrics[group]?.[name] ?? 0;
+  const attention = [
+    { kind: "jobs", title: "Late jobs", value: metric("jobs", "late") },
+    { kind: "stock", title: "Low-stock positions", value: metric("stock", "low") },
+    { kind: "transfers", title: "Transfer discrepancies", value: metric("transfers", "discrepancies") },
+    { kind: "balances", title: "Overdue balances", value: metric("balances", "overdue") },
+    { kind: "shifts", title: "Unreviewed variances", value: metric("shifts", "exceptions") },
+  ];
+  const cards = [
+    { kind: "stock", label: "Stock available", value: quantity.format(metric("stock", "available")),
+      note: `${quantity.format(metric("stock", "units"))} on hand · ${quantity.format(metric("stock", "reserved"))} reserved` },
+    { kind: "jobs", label: "Open optical jobs", value: quantity.format(metric("jobs", "open")), status: "open",
+      note: `${metric("jobs", "ready")} ready · ${metric("jobs", "late")} late` },
+    { kind: "transfers", label: "Pending transfers", value: quantity.format(metric("transfers", "pending")),
+      note: `${quantity.format(metric("transfers", "units"))} units in transit` },
+    { kind: "purchasing", label: "Open purchase orders", value: quantity.format(metric("purchasing", "open")),
+      note: `${quantity.format(metric("purchasing", "units"))} units still due` },
+    { kind: "sales", label: "Net sales", value: pesos(metric("sales", "net")),
+      note: `${metric("sales", "count")} sales · ${pesos(metric("sales", "net") - (report?.priorSales ?? 0))} change vs prior period` },
+    { kind: "collections", label: "Net collections", value: pesos(metric("collections", "net")), note: "Payments less posted refunds" },
+    { kind: "balances", label: "Outstanding balances", value: pesos(metric("balances", "due")),
+      note: `${pesos(metric("balances", "overdue"))} overdue · ${pesos(Math.abs(metric("balances", "credit")))} credit` },
+    { kind: "shifts", label: "Closed shifts", value: quantity.format(metric("shifts", "closed")),
+      note: `${metric("shifts", "exceptions")} variances to review` },
+  ];
+  return <div className="dashboard" data-display={display.reduced ? "reduced" : "standard"}>
+    <div className="dashboard-toolbar">
+      <form className="report-filters" onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        const next = new URLSearchParams(params);
+        for (const key of ["from", "to"]) {
+          const value = String(form.get(key) ?? "");
+          if (value) next.set(key, value); else next.delete(key);
+        }
+        props.navigate("/dashboard" + (next.size ? "?" + next : ""));
+      }}>
+        <label>From<input type="date" name="from" defaultValue={params.get("from") ?? ""} /></label>
+        <label>Through<input type="date" name="to" defaultValue={params.get("to") ?? ""} /></label>
+        <button>Apply dates</button>
+        <button type="button" className="secondary" onClick={() => setRevision((value) => value + 1)}>Refresh dashboard</button>
+      </form>
+      <label>Display<select aria-label="Display" value={display.preferred ? "reduced" : "auto"}
+        onChange={(event) => display.select(event.target.value === "reduced")}>
+        <option value="auto">{display.automatic ? "Automatic (reduced)" : "Automatic"}</option>
+        <option value="reduced">Reduced</option>
+      </select></label>
+    </div>
+    {loading && <p className="dashboard-state" role="status">{report ? "Refreshing dashboard…" : "Loading dashboard…"}</p>}
+    {error && <p className="notice error dashboard-state" role="alert">{error} Use Refresh dashboard to retry.</p>}
+    {report && <>
+      <ReportContextLine report={report} />
+      {stale && <p className="dashboard-state" role="status">Stale snapshot. Showing values from the last successful read.</p>}
+      {report.branches.length === 0 ? <p>No branches are configured for this report.</p> : <>
+        <section className="dashboard-attention" aria-labelledby="dashboard-attention">
+          <h2 id="dashboard-attention">Needs attention</h2>
+          {attention.every(({ value }) => value === 0) && <p>No exceptions in this report.</p>}
+          <ul>{attention.map(({ kind, title, value }) =>
+            <li key={kind}><ReportLink to={records(kind, { exception: true })} navigate={props.navigate}>
+              <strong>{kind === "balances" ? pesos(value) : quantity.format(value)}</strong><span>{title}</span>
+            </ReportLink></li>)}</ul>
+        </section>
+        <section aria-labelledby="dashboard-operations">
+          <h2 id="dashboard-operations">Current operations</h2>
+          <div className="dashboard-metrics">{cards.slice(0, 4).map(card)}</div>
+          <div className="dashboard-panels">
+            <section className="dashboard-panel"><h2>Stock health</h2>
+              <p>Branch and SKU positions against their reorder points.</p>
+              <Breakdown navigate={props.navigate} rows={[
+                { label: "Out of stock", count: metric("stock", "out") },
+                { label: "Low with stock", count: metric("stock", "low") - metric("stock", "out") },
+                { label: "Above reorder", count: metric("stock", "healthy") },
+              ]} />
+              <ReportLink to={records("stock", { exception: true })} navigate={props.navigate}>View all low positions</ReportLink>
+            </section>
+            <section className="dashboard-panel"><h2>Transfer status</h2>
+              <Breakdown navigate={props.navigate} rows={[
+                { label: "Draft", count: metric("transfers", "drafts"), to: records("transfers", { status: "draft" }) },
+                { label: "In transit", count: metric("transfers", "dispatched"), to: records("transfers", { status: "in_transit" }) },
+              ]} />
+            </section>
+            <section className="dashboard-panel"><h2>Job progression</h2>
+              <Breakdown navigate={props.navigate} rows={stages.map(([kind, label]) => ({
+                label, count: report.pipeline.find((row) => row.kind === kind)?.count ?? 0,
+                to: records("jobs", { status: kind }),
+              }))} />
+            </section>
+          </div>
+        </section>
+        <section aria-labelledby="dashboard-finances">
+          <h2 id="dashboard-finances">Sales and payments</h2>
+          <div className="dashboard-metrics">{cards.slice(4).map(card)}</div>
+          <SalesTrend report={report} reduced={display.reduced} />
+          <ReportLink to={"/analytics?" + period}
+            navigate={props.navigate}>Compare branches in Analytics</ReportLink>
+        </section>
+        <MonthlyTargets props={props} />
+      </>}
+    </>}
+  </div>;
+
+  function card({ kind, label, value, status, note }: typeof cards[number]) {
+    return <section className="dashboard-metric" key={kind}>
+      <h3><ReportLink to={records(kind, { status })} navigate={props.navigate}>{label}</ReportLink></h3>
+      <strong>{value}</strong><p>{note}</p>
+      <small>{["sales", "collections", "shifts"].includes(kind) ? "Selected dates" : "Current snapshot"}</small>
+    </section>;
+  }
+}

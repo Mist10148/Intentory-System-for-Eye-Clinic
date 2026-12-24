@@ -65,6 +65,7 @@ export const drilldowns = {
     FROM ops.optical_jobs j WHERE j.branch_id=ANY($1::uuid[])`,
   stock: `SELECT p.id,b.id AS "branchId",p.id AS "recordId",p.sku AS reference,p.name,
     coalesce(v.on_hand,0)::float8 AS units,(coalesce(v.on_hand,0)-coalesce(v.reserved,0))::float8 AS available,
+    coalesce(v.reserved,0)::float8 AS reserved,
     coalesce(v.reorder_override,p.reorder_point) AS threshold,
     (coalesce(v.on_hand,0)-coalesce(v.reserved,0))<=coalesce(v.reorder_override,p.reorder_point) AS low
     FROM ops.products p CROSS JOIN ops.branches b
@@ -96,15 +97,24 @@ const exceptions: Partial<Record<Drilldown, string>> = {
   jobs: "late", stock: "low", transfers: "discrepancy", balances: "age>30 AND amount>0", shifts: '"needsReview"',
 };
 
+const statuses = {
+  jobs: ["open", "reserved", "at_lab", "ready", "collected", "cancelled"],
+  transfers: ["draft", "in_transit"],
+} satisfies Partial<Record<Drilldown, string[]>>;
+
 export async function dashboard(db: PoolClient, context: Awaited<ReturnType<typeof reportContext>>) {
   const totals = {
     sales: "coalesce(sum(amount),0) AS net,count(*) FILTER (WHERE kind='original')::int AS count",
     collections: "coalesce(sum(amount),0) AS net",
     balances: 'coalesce(sum(amount) FILTER (WHERE amount>0),0) AS due,coalesce(sum(amount) FILTER (WHERE amount<0),0) AS credit,coalesce(sum(amount) FILTER (WHERE age>30 AND amount>0),0) AS overdue',
     jobs: "count(*) FILTER (WHERE kind IN ('reserved','at_lab','ready'))::int AS open,count(*) FILTER (WHERE late)::int AS late,count(*) FILTER (WHERE kind='ready')::int AS ready",
-    stock: "coalesce(sum(units),0) AS units,count(*) FILTER (WHERE low)::int AS low",
+    stock: `coalesce(sum(units),0) AS units,coalesce(sum(available),0) AS available,coalesce(sum(reserved),0) AS reserved,
+       count(*) FILTER (WHERE low)::int AS low,count(*) FILTER (WHERE available=0)::int AS out,
+       count(*) FILTER (WHERE NOT low)::int AS healthy`,
     purchasing: "count(*)::int AS open,coalesce(sum(units),0) AS units",
-    transfers: "count(*)::int AS pending,coalesce(sum(units) FILTER (WHERE kind='in_transit'),0) AS units,count(*) FILTER (WHERE discrepancy)::int AS discrepancies",
+    transfers: `count(*)::int AS pending,coalesce(sum(units) FILTER (WHERE kind='in_transit'),0) AS units,
+       count(*) FILTER (WHERE discrepancy)::int AS discrepancies,
+       count(*) FILTER (WHERE kind='draft')::int AS drafts,count(*) FILTER (WHERE kind='in_transit')::int AS dispatched`,
     shifts: 'count(*)::int AS closed,count(*) FILTER (WHERE "needsReview")::int AS exceptions',
   };
   const metrics: Record<string, Record<string, number>> = {};
@@ -119,7 +129,10 @@ export async function dashboard(db: PoolClient, context: Awaited<ReturnType<type
     FROM generate_series($2::date,$3::date,interval '1 day') d
     LEFT JOIN (${drilldowns.sales}) s ON s.day=d::date::text GROUP BY d ORDER BY d`, [...context.args]);
   const { rows: pipeline } = await db.query(`SELECT kind,count(*)::int AS count FROM (${drilldowns.jobs}) jobs GROUP BY kind ORDER BY kind`, [context.args[0]]);
-  return { metrics, priorSales: prior[0].net, trend, pipeline };
+  const { rows: [activity] } = await db.query<{ exists: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM ops.report_sale_events WHERE branch_id=ANY($1::uuid[]) AND ${dates("posted_at")})`,
+    [...context.args]);
+  return { metrics, priorSales: prior[0].net, trend, pipeline, salesActivity: activity!.exists };
 }
 
 export function registerReporting(app: FastifyInstance, pool: Pool, currentActor: CurrentActor) {
@@ -135,13 +148,15 @@ export function registerReporting(app: FastifyInstance, pool: Pool, currentActor
     "/api/reports/records/:kind", { schema: {
       params: object({ kind: { type: "string", enum: Object.keys(drilldowns) } }),
       querystring: object({ ...filterFields, exception: { type: "boolean" }, record: uuid,
-        status: { type: "string", enum: ["open","reserved","at_lab","ready","collected","cancelled"] },
+        status: { type: "string", enum: Object.values(statuses).flat() },
         page: { type: "integer", minimum: 1, maximum: 100000 } }, []),
     } }, async (request) => {
       const actor = await currentActor(request);
       const { kind } = request.params;
       const { exception, record, status, page = 1 } = request.query;
-      if (status && kind !== "jobs") throw new OperationError(400, "Job status only applies to job records.");
+      if (status && !((statuses as Partial<Record<Drilldown, string[]>>)[kind]?.includes(status))) {
+        throw new OperationError(400, "This status does not apply to these report records.");
+      }
       return inTransaction(pool, async (db) => {
         await db.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
         const { args, ...context } = await reportContext(db, actor, request.query);

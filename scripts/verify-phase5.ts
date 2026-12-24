@@ -38,6 +38,9 @@ export async function verifyPhase5(connectionString: string) {
     const secondCashier = await actor("Phase 5 Pavia Cashier", pavia, "counter", owner);
     const dashboard = await check(send("GET", "/reports/dashboard", manager.token));
     assert.deepEqual(dashboard.branches.map((branch: { id: string }) => branch.id), [city]);
+    const stock = await check(send("GET", "/reports/records/stock", manager.token));
+    assert.equal(dashboard.metrics.stock.available, dashboard.metrics.stock.units - dashboard.metrics.stock.reserved);
+    assert.equal(dashboard.metrics.stock.low + dashboard.metrics.stock.healthy, stock.totalRows);
     const today = dashboard.today as string;
     const month = today.slice(0, 7);
     const { rows: [calendar] } = await pool.query(`SELECT ($1::date-1)::text AS yesterday,
@@ -132,6 +135,7 @@ export async function verifyPhase5(connectionString: string) {
     const date = "from=" + today + "&to=" + today;
     const money = await check(send("GET", `/counter/${city}/sales?${date}`, manager.token));
     const todayReport = await check(send("GET", "/reports/dashboard?" + date, manager.token));
+    assert.equal(todayReport.salesActivity, true);
     assert.equal(todayReport.metrics.sales.net, money.totals.net);
     assert.equal(todayReport.metrics.sales.count, money.totals.count);
     assert.equal(todayReport.metrics.collections.net, money.collections.reduce((sum: number, item: { net: number }) => sum + item.net, 0));

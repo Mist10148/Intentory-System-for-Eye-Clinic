@@ -100,7 +100,7 @@ export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { 
   });
   app.addHook("onClose", async () => pool.end());
   const currentActor = registerIdentity(app, pool, identity);
-  registerBranches(app, pool, currentActor);
+  registerBranches(app, pool, currentActor, identity.mode === "demo");
   registerInventory(app, pool, currentActor);
   registerPurchasing(app, pool, currentActor);
   registerTransfers(app, pool, currentActor);
