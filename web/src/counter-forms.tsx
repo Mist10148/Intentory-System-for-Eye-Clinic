@@ -16,6 +16,13 @@ export type HandoffChoice = { id: string; patientId: string; patientName: string
 export type Tender = "cash" | "card" | "ewallet" | "company" | "hmo";
 export const tenderNames: Record<Tender, string> = { cash: "Cash", card: "Card", ewallet: "E-wallet", company: "Company", hmo: "HMO" };
 
+// Money and stock belong to one branch, so ask for it instead of leaving a dead end.
+export function ChooseBranch({ props, title, route, counterOnly = true }: { props: ViewProps; title: string; route: string; counterOnly?: boolean }) {
+  const branches = props.session.branches.filter((row) => row.active && (row.roles.includes("counter") || !counterOnly));
+  return <section className="panel"><h2>{title}</h2><div className="cats">{branches.map((row) =>
+    <button key={row.id} className="secondary" onClick={() => props.navigate(counterRoute(route, row.id))}>{row.name}</button>)}</div></section>;
+}
+
 export function PatientPicker({ props, label, selected, onSelect }: {
   props: ViewProps; label: string; selected: PatientChoice | null; onSelect: (value: PatientChoice | null) => void;
 }) {

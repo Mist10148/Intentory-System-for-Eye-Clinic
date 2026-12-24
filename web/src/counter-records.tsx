@@ -1,19 +1,20 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { categoryNames, query, useData } from "./api";
-import { centavos, counterPath, counterRoute, manilaToday, paymentFrom, pesosInput, shortRef, TenderFields, tenderNames, type Tender } from "./counter-forms";
+import { centavos, ChooseBranch, counterPath, counterRoute, manilaToday, paymentFrom, pesosInput, shortRef, TenderFields, tenderNames, type Tender } from "./counter-forms";
 import type { CounterSettings } from "./checkout";
 import { taxLabel } from "../../src/api/ops/tax";
 import { shortDate } from "./clinical-patients";
 import { clearCapturedShift, currentDevice, pendingShiftSales, readIntents, type Shift } from "./offline-store";
 import type { Sync } from "./operations";
 import { money, timestamp } from "./procurement";
+import { PageButtons } from "./reporting";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 
 type PaymentRow = { id: string; saleId: string; tender: Tender; amount: number; postedAt: string };
 type SaleRow = { id: string; balance: number; payer?: string; total: number; createdAt: string; corrected?: boolean; age?: number };
 type SaleSummary = { rows: SaleRow[]; totals: { net: number; count: number };
   adjustments?: { id: string; saleId: string; kind: string; amount: number; postedAt: string }[];
-  collections: { tender: Tender; net: number }[]; paymentRows: PaymentRow[] };
+  collections: { tender: Tender; net: number }[]; paymentRows: PaymentRow[]; counts: { sales: number; payments: number; adjustments: number } };
 type SaleDetail = SaleRow & { tax: number; taxBasisPoints: number; taxIncluded: boolean; subtotal: number; discount: number; discountKind?: string; paid: number; accountKind?: "hmo" | "company";
   branch: string; cashier: string; guaranteeReference?: string; externalReference?: string; jobId?: string; jobStatus?: string;
   correctionReason?: string; legacy?: boolean;
@@ -123,32 +124,34 @@ export function CounterSales(props: ViewProps & { params: URLSearchParams }) {
   const [mode, setMode] = useState(props.params.get("view") === "balances" ? "balances" : "sales");
   const [filter, setFilter] = useState({ from: manilaToday(), to: manilaToday() });
   const [onlyOverdue, setOnlyOverdue] = useState(false);
+  const [page, setPage] = useState(1);
   const roles = props.session.branches.find((branch) => branch.id === props.branchId)?.roles ?? [];
   const manager = props.session.actor.owner;
   const cashier = roles.includes("counter");
   const base = counterPath(props.branchId);
-  const sales = useData<SaleSummary>(props.branchId && !id && mode !== "balances" ? base + "/sales?" + query(filter) : null, props.token, props.revision);
-  const balances = useData<{ rows: SaleRow[]; outstanding: number; overdue: number }>(
-    props.branchId && !id && mode === "balances" ? base + "/balances" : null, props.token, props.revision);
-  if (!props.branchId) return <p className="notice">Select a branch to review posted sales.</p>;
+  const sales = useData<SaleSummary>(props.branchId && !id && mode !== "balances" ? base + "/sales?" + query({ ...filter, page: String(page) }) : null, props.token, props.revision);
+  const balances = useData<{ rows: SaleRow[]; outstanding: number; overdue: number; total: number }>(
+    props.branchId && !id && mode === "balances" ? base + "/balances?" + query({ page: String(page), overdue: onlyOverdue ? "true" : "" }) : null, props.token, props.revision);
+  if (!props.branchId) return <ChooseBranch props={props} title="Which branch’s sales?" route="/sales" counterOnly={!props.session.actor.owner} />;
   if (id) return <><div className="toolbar"><button className="secondary" onClick={() => props.navigate(counterRoute("/sales", props.branchId))}>Back to sales</button></div>
     <SalesDetail props={props} id={id} manager={manager} cashier={cashier} /></>;
   const current = mode === "balances" ? balances : sales;
-  const rows = mode === "balances" && onlyOverdue ? balances?.data?.rows.filter((row) => (row.age ?? 0) > 30) : current?.data?.rows;
+  const rows = current?.data?.rows;
   return <>
     <div className="toolbar" role="group" aria-label="Sales views">{["sales", "collections", "balances"].map((key) =>
-      <button key={key} className={mode === key ? "" : "secondary"} aria-pressed={mode === key} onClick={() => setMode(key)}>
+      <button key={key} className={mode === key ? "" : "secondary"} aria-pressed={mode === key} onClick={() => { setMode(key); setPage(1); }}>
         {key[0].toUpperCase() + key.slice(1)}
       </button>)}</div>
     {mode !== "balances" ? <form className="toolbar" onSubmit={(event) => {
       event.preventDefault(); const form = new FormData(event.currentTarget);
+      setPage(1);
       setFilter({ from: String(form.get("from")), to: String(form.get("to")) });
     }}>
       <label>From · Manila date<input type="date" name="from" defaultValue={filter.from} /></label>
       <label>To · Manila date<input type="date" name="to" defaultValue={filter.to} /></label>
       <button className="secondary">Apply dates</button>
     </form> : <label className="check"><input type="checkbox" checked={onlyOverdue}
-      onChange={(event) => setOnlyOverdue(event.target.checked)} /> Only balances older than 30 days</label>}
+      onChange={(event) => { setOnlyOverdue(event.target.checked); setPage(1); }} /> Only balances older than 30 days</label>}
     <RequestMessage loading={!current} error={current?.error} />
     {mode === "balances" && balances?.data && <div className="counter-metrics">
       <div className="counter-metric"><span>Outstanding now</span><strong>{money(balances.data.outstanding)}</strong></div>
@@ -184,8 +187,9 @@ export function CounterSales(props: ViewProps & { params: URLSearchParams }) {
             <td className="number">{money(event.amount)}</td></tr>)}</tbody></table>
       </div>
     </section>}
-    {(rows?.length === 150 || sales?.data?.paymentRows.length === 150 || sales?.data?.adjustments?.length === 150) &&
-      <p className="muted">Lists show up to 150 records. Summary totals include all matching records.</p>}
+    {mode === "balances" ? balances?.data && <PageButtons page={page} pageSize={50} total={balances.data.total} onPage={setPage} />
+      : sales?.data && <PageButtons page={page} pageSize={50} onPage={setPage}
+        total={mode === "collections" ? sales.data.counts.payments : Math.max(sales.data.counts.sales, sales.data.counts.adjustments)} />}
   </>;
 }
 
@@ -195,6 +199,8 @@ type ShiftRow = { activity?: { sales:number; nonCash:number; refunds:number }; i
 
 export function CounterShifts(props: ViewProps & { sync: Sync; focusedShift?: string }) {
   const [selected, setSelected] = useState(props.focusedShift ?? "");
+  const [justClosed, setJustClosed] = useState("");
+  const [page, setPage] = useState(1);
   const [closeError, setCloseError] = useState("");
   const closing = useRef(false);
   const mutation = useSave(props);
@@ -203,10 +209,14 @@ export function CounterShifts(props: ViewProps & { sync: Sync; focusedShift?: st
   const cashier = roles.includes("counter");
   const online = props.sync.connection === "online";
   const path = counterPath(props.branchId) + "/shifts";
-  const list = path + (props.focusedShift ? "?" + query({ shift: props.focusedShift }) : "");
+  const list = path + "?" + query({ shift: props.focusedShift ?? "", page: page > 1 ? String(page) : "" });
   const result = useData<ShiftRow[]>(props.branchId && online ? list : null, props.token, props.revision);
   const movements = useData<PaymentRow[]>(props.branchId && online && selected ? path + "/" + selected + "/payments" : null, props.token, props.revision);
-  if (!props.branchId) return <p className="notice">Select a branch to open its shifts.</p>;
+  const mine = result?.data?.find((row) => !row.closedAt);
+  const place = props.session.branches.find((branch) => branch.id === props.branchId)?.name;
+  useEffect(() => { if (place) props.setSubtitle(mine ? `${place} · cashier ${mine.cashier} · opened ${timestamp(mine.openedAt)}` : `${place} · ${props.session.actor.name}`); },
+    [place, mine?.id]);
+  if (!props.branchId) return <ChooseBranch props={props} title="Which branch’s shift?" route="/shifts" counterOnly={!props.session.actor.owner} />;
   if (!online) return <p className="notice">Reconnect to close or reconcile a shift.</p>;
   const rows = result?.data ?? [];
   const open = rows.find((row) => !row.closedAt);
@@ -214,6 +224,9 @@ export function CounterShifts(props: ViewProps & { sync: Sync; focusedShift?: st
   const pendingNet = pending.reduce((sum, entry) =>
     sum + (entry.payload.lines ?? []).reduce((total, line) => total + line.unitPrice * line.quantity, 0), 0);
   const detail = rows.find((row) => row.id === selected);
+  const finished = open ? undefined : rows.find((row) => row.id === justClosed);
+  const nonCash = finished?.summary?.tenders.filter((row) => ["card", "ewallet"].includes(row.tender)).reduce((sum, row) => sum + row.received, 0) ?? 0;
+  const refunded = finished?.summary?.tenders.reduce((sum, row) => sum + Math.abs(row.refunded), 0) ?? 0;
   const variance = rows.filter((row) => Boolean(row.variance) && !row.reviewReason);
   const operation = "/operations/" + props.branchId + "/shifts";
   async function closeShift(shift: string, count: number) {
@@ -232,7 +245,7 @@ export function CounterShifts(props: ViewProps & { sync: Sync; focusedShift?: st
         return;
       }
       await mutation.post(operation + "/" + shift + "/close", { count }, "Shift closed.", () => {
-        setSelected(shift);
+        setSelected(shift); setJustClosed(shift); setPage(1);
         if (currentDevice()) void clearCapturedShift(actor, props.branchId, shift)
           .catch(() => setCloseError("The shift closed. Refresh the offline snapshot before using this device again."));
       });
@@ -243,9 +256,11 @@ export function CounterShifts(props: ViewProps & { sync: Sync; focusedShift?: st
   return <>
     <RequestMessage error={result?.error || mutation.error || closeError} loading={!result} />
     {props.focusedShift && result?.data?.length === 0 && <p className="notice">No accessible closed shift matches this link.</p>}
-    {cashier && !props.focusedShift && result?.data && <div className="shift-review"><section className="panel editor"><h2>{open ? "Count the drawer" : "Open your shift"}</h2>
-      {open && <p>{open.cashier} · Opened {timestamp(open.openedAt)}</p>}
-      {open && <p className="muted">Enter the cash you counted. The expected amount stays hidden until you submit. Check pending sales on all devices before closing.</p>}
+    {cashier && !props.focusedShift && result?.data && <div className="shift-review">{finished ? <section className="panel"><h2>Shift closed</h2>
+      <p>You counted {money(finished.count ?? 0)}.</p>
+      <button onClick={() => setJustClosed("")}>Open a new shift</button></section>
+      : <section className="panel editor"><h2>{open ? "Count the drawer" : "Open your shift"}</h2>
+      <p className="muted">{open ? "Enter the cash you counted. The expected amount stays hidden until you submit, so the count is honest." : "Enter the cash already in the drawer. Sales are counted against this shift."}</p>
       {open && pending.length > 0 ? <div className="notice">
         <p>This device · {pending.length} pending or under review for this shift · {money(pendingNet)} in cash sales</p>
         <button type="button" className="link" onClick={() => props.navigate(counterRoute("/sync", props.branchId, { shift: open.id }))}>Review shift queue</button>
@@ -256,16 +271,25 @@ export function CounterShifts(props: ViewProps & { sync: Sync; focusedShift?: st
           if (open) void closeShift(open.id, value);
           else void mutation.post(operation, { openingCash: value }, "Shift opened.");
         }}>
-          <label>{open ? "Counted cash (PHP)" : "Opening cash (PHP)"}<input name="cash" placeholder="0.00" {...pesosInput} defaultValue={open ? "" : "0"} required /></label>
-          <div className="actions"><button disabled={mutation.busy}>{open ? "Submit blind count" : "Open shift"}</button></div>
+          <label>{open ? "Cash counted (PHP)" : "Opening cash (PHP)"}<input name="cash" placeholder="0.00" {...pesosInput} defaultValue={open ? "" : "0"} required /></label>
+          <div className="actions"><button disabled={mutation.busy}>{open ? "Submit count and close shift" : "Open shift"}</button></div>
         </form>}
-    </section>
+    </section>}
     {open?.activity && <section className="panel"><h2>Shift summary</h2>
       <dl className="counter-totals">
         <div><dt>Sales rung up</dt><dd>{open.activity.sales}</dd></div>
         <div><dt>Card and e-wallet</dt><dd>{money(open.activity.nonCash)}</dd></div>
         <div><dt>Refunds approved</dt><dd>{open.activity.refunds}</dd></div>
       </dl>
+    </section>}
+    {finished && <section className="panel"><h2>Shift summary</h2>
+      <dl className="counter-totals">
+        <div><dt>Sales rung up</dt><dd>{finished.summary?.saleCount ?? 0}</dd></div>
+        <div><dt>Card and e-wallet</dt><dd>{money(nonCash)}</dd></div>
+        <div><dt>Refunds</dt><dd>{money(refunded)}</dd></div>
+      </dl>
+      <p className={"sale-banner" + (finished.variance ? " warn" : "")} role="status">Expected cash {money(finished.expected ?? 0)}. {finished.variance
+        ? `Difference of ${money(Math.abs(finished.variance))} ${finished.variance < 0 ? "short" : "over"}. The owner will review it.` : "The count matches."}</p>
     </section>}
     </div>}
     {manager && result?.data && <div className="counter-metrics"><div className="counter-metric">
@@ -292,12 +316,15 @@ export function CounterShifts(props: ViewProps & { sync: Sync; focusedShift?: st
         <div className="actions"><button disabled={mutation.busy}>Resolve variance</button></div>
       </form>}
     </section>}
+    {rows.some((row) => row.closedAt) && <h2 className="section-title">Past shifts</h2>}
     <div className="job-rows">{rows.filter((row) => Boolean(row.closedAt)).map((row) => <button className="counter-row" key={row.id}
       aria-current={selected === row.id ? "true" : undefined} onClick={() => setSelected(row.id)}>
       <span><strong>{row.cashier}</strong><small>{timestamp(row.closedAt!)}</small></span>
       <span className={row.variance && !row.reviewReason ? "badge low" : "badge neutral"}>
         {row.variance ? money(row.variance) + (row.reviewReason ? " · Reviewed" : " · Needs review") : "Balanced"}
       </span></button>)}</div>
+    {(page > 1 || rows.length === 50) && !props.focusedShift && <nav className="pager" aria-label="Pages"><button className="link" disabled={page === 1} onClick={() => setPage(page - 1)}>Newer shifts</button>
+      <button className="link" disabled={rows.length < 50} onClick={() => setPage(page + 1)}>Older shifts</button></nav>}
   </>;
 }
 
@@ -305,7 +332,7 @@ export function CounterSettingsView(props: ViewProps) {
   const path = counterPath(props.branchId);
   const settings = useData<CounterSettings>(props.branchId ? path + "/settings" : null, props.token, props.revision);
   const mutation = useSave(props);
-  if (!props.branchId) return <p className="notice">Select a branch to manage its checkout setup.</p>;
+  if (!props.branchId) return <ChooseBranch props={props} title="Which branch’s setup?" route="/counter-settings" counterOnly={false} />;
   if (!settings?.data) return <RequestMessage error={settings?.error} loading={!settings} />;
   const data = settings.data;
   return <>

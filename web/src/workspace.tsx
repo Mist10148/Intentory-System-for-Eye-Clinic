@@ -212,7 +212,10 @@ export function Workspace({ token, seedSession, signOut }: {
     [canReviewSales,"/shifts","Close shift"], [owner,"/counter-settings","Counter setup"],
     [canReadStock,"/stock-counts","Stock counts"], [owner,"/prices","Checkout prices"], [true,"/sync","Sync queue"],
   ] as const;
-  const order = [...(!owner && canCheckout ? ["/checkout"] : []), "/dashboard","/analytics","/inventory","/transfers","/patients","/eye-exams","/jobs","/checkout","/shifts"];
+  const order = ["/dashboard","/analytics","/inventory","/transfers","/patients","/eye-exams","/jobs"];
+  // The counter starts from the sale; the owner starts from the numbers.
+  order.splice(owner ? order.length : 0, 0, "/checkout");
+  order.push("/shifts");
   const primary = order.flatMap((key) => secondary.filter(([visible,path]) => visible && path === key));
   const extra = secondary.filter(([visible,path]) => visible && !order.includes(path));
   const priority = owner ? ["/dashboard", canCheckout ? "/checkout" : "/shifts", "/jobs"] : [canCheckout ? "/checkout" : canHandOff ? "/patients" : "/dashboard",

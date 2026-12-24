@@ -3,16 +3,19 @@ import { api, useData, write } from "./api";
 import { counterPath, counterRoute, JobFields, jobFrom, PatientPicker, paymentFrom, TenderFields,
   type HandoffChoice, type PatientChoice, type Tender } from "./counter-forms";
 import type { Shift } from "./offline-store";
+import { shortDate } from "./clinical-patients";
+import { confirmAction } from "./dialog";
 import { money, timestamp } from "./procurement";
+import { Pager } from "./reporting";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 import { cylinderText } from "../../src/api/ops/prescription-values";
 
 const labels: Record<string, string> = {
-  reserved: "Ordered / Reserved", at_lab: "At lab", ready: "Ready", collected: "Collected", cancelled: "Cancelled",
+  reserved: "Ordered", at_lab: "At the lab", ready: "Ready for pickup", collected: "Collected", cancelled: "Cancelled",
   move_back: "Moved back", remake: "Remake recorded", warranty: "Warranty claim",
 };
 type Row = { branchId?:string; id: string; reference: string; saleId: string | null; status: string; version: number; promisedOn: string;
-  lab: string; supplier: string; age: number; daysAtLab: number | null; overdue: boolean; patientName?: string };
+  lab: string; supplier: string; age: number; daysAtLab: number | null; overdue: boolean; patientName?: string; items?: string | null; balance?: number | null; accountKind?: string | null };
 type Detail = Row & { readyAt?: string; rxVersion?: number; rx?: Record<string, string>; instructions?: string;
   components: { sku: string; name: string; quantity: number; releasedAt: string | null; issueId: string | null }[];
   events: { id: string; kind: string; reason?: string; actor: string; createdAt: string }[];
@@ -82,7 +85,7 @@ function JobDetail({ props, id, canWork, canReview, canCounter }: { props: ViewP
   const needsReason = ["move_back", "remake", "warranty", "cancelled"].includes(action);
   return <section className="panel counter-detail">
     <div className="record-header"><div><h2>{job.reference}{job.patientName ? " · " + job.patientName : ""}</h2>
-      <p>{labels[job.status]} · Promised {job.promisedOn}{job.overdue && " · Overdue"}</p></div>
+      <p>{labels[job.status]} · Promised {shortDate(job.promisedOn)}{job.overdue && " · Late"}</p></div>
       <span className={job.overdue ? "badge low" : "badge"}>{job.age} days open</span></div>
     <dl className="profile-values">
       <div><dt>Lab</dt><dd>{job.lab}</dd></div>
@@ -138,119 +141,127 @@ function JobDetail({ props, id, canWork, canReview, canCounter }: { props: ViewP
   </section>;
 }
 
-export function OpticalJobs(props: ViewProps & { params: URLSearchParams }) {
-  const [filter, setFilter] = useState("all");
-  const [options,setOptions] = useState(false);
-  const [board, setBoard] = useState(true);
-  const [oldestFirst, setOldestFirst] = useState(true);
-  const [search, setSearch] = useState("");
-  const [searched, setSearched] = useState<{ query: string; rows: Row[] }>();
-  const [error, setError] = useState("");
-  const role = props.session.branches.find((branch) => branch.id === props.branchId)?.roles ?? [];
-  const canCounter = role.includes("counter");
-  const canWork = canCounter;
-  const canReview = Boolean(props.branchId) && (canWork || props.session.actor.owner);
-  const path = counterPath(props.branchId) + "/jobs";
-  const branches = props.session.branches.filter(b=>props.session.actor.owner || b.roles.some(r=>["counter","optometrist"].includes(r)));
-  const scope = JSON.stringify(branches.map(b=>b.id));
-  const single = useData<Row[]>(props.branchId ? path : null, props.token, props.revision);
-  const [combined,setCombined] = useState<{scope:string;data?:Row[];error?:string}>();
-  useEffect(()=>{
-    if (props.branchId) return;
-    const controller = new AbortController();
-    setCombined(undefined);
-    const ids:string[] = JSON.parse(scope);
-    Promise.all(ids.map(async branchId=>{
-      const jobs = await api<Row[]>(counterPath(branchId)+"/jobs",props.token,{signal:controller.signal});
-      return jobs.map(job=>({...job,branchId}));
-    })).then(groups=>{
-      if (!controller.signal.aborted) setCombined({scope,data:groups.flat()});
-    }).catch(problem=>{
-      if (!controller.signal.aborted) setCombined({scope,error:problem.message});
-    });
-    return ()=>controller.abort();
-  },[scope,props.token,props.revision,props.branchId]);
-  const data = props.branchId ? single : combined?.scope===scope ? combined : undefined;
-  const id = props.branchId && (props.params.get("job") ?? "");
-  const create = canWork && props.params.get("new") === "1";
+const promised = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const nextStep: Record<string, { action: string; label: string; done: string }> = {
+  reserved: { action: "at_lab", label: "Send to lab", done: "sent to the lab" },
+  at_lab: { action: "ready", label: "Mark ready", done: "ready for pickup" },
+  ready: { action: "collected", label: "Hand over", done: "handed over" },
+};
 
-  const local = search.trim().toLowerCase();
-  const list = data?.data ?? [];
-  const scanned = searched?.query === local ? searched.rows : list.filter((job) => !local || [job.reference, job.lab, job.supplier].some((field) => field.toLowerCase().includes(local)));
-  const filtered = scanned.filter((job) => filter === "all" || (filter === "open" && !["collected", "cancelled"].includes(job.status))
-    || (filter === "overdue" && job.overdue) || filter === job.status);
-  if (oldestFirst) filtered.sort((left, right) => right.age - left.age || left.promisedOn.localeCompare(right.promisedOn));
-  const renderJob = (job: Row) => <button key={job.id} className="counter-row"
-    aria-current={job.id === id ? "true" : undefined} onClick={() => props.navigate(counterRoute("/jobs", job.branchId ?? props.branchId, { job: job.id }))}>
-    <span><strong>{job.reference}</strong>{job.patientName && <small>{job.patientName}</small>}
-      <small>{job.lab} · Due {job.promisedOn}</small><small>{job.daysAtLab === null ? `${job.age} days since order` : `${job.daysAtLab} days at lab`}</small></span>
-    <span className={job.overdue ? "badge low" : "badge neutral"}>{job.overdue ? "Overdue · " : ""}{labels[job.status]}</span>
-  </button>;
-  return <>
-    {!id && !create && <div className="cats job-filters">
-      {[{id:"",name:"All branches"},...branches].map(b=>
-        <button key={b.id} type="button" className={b.id===props.branchId?"":"secondary"}
-          aria-pressed={b.id===props.branchId} onClick={()=>props.navigate(counterRoute("/jobs",b.id))}>{b.name}</button>)}
-      <button className="secondary" onClick={()=>setOptions(!options)} aria-expanded={options}>Search and filters</button>
-      {canWork && <button onClick={()=>props.navigate(counterRoute("/jobs",props.branchId,{new:"1"}))}>New standalone job</button>}
-    </div>}
-    <div className="toolbar">
-      {(id || create) && <button className="secondary" onClick={() => props.navigate(counterRoute("/jobs", props.branchId))}>Back to job queue</button>}
-      {canWork && id && !create && <button onClick={() => props.navigate(counterRoute("/jobs", props.branchId, { new: "1" }))}>New standalone job</button>}
+function JobTicket({ props, job, works, reviews }: { props: ViewProps; job: Row; works: boolean; reviews: boolean }) {
+  const mutation = useSave(props);
+  const branch = job.branchId ?? props.branchId;
+  const step = works ? nextStep[job.status] : undefined;
+  const owed = !job.accountKind && (job.balance ?? 0) > 0 ? job.balance! : 0;
+  const collects = step?.action === "collected" && owed > 0;
+  const open = (action = "") => props.navigate(counterRoute("/jobs", branch, { job: job.id, action }));
+  async function advance() {
+    // A balance needs the payment form. A handover issues the stock, so it asks first.
+    if (collects) { open("collected"); return; }
+    if (step!.action === "collected" && !await confirmAction({ title: `Hand over ${job.reference}?`,
+      detail: "This records the pickup and takes the items out of stock.", action: "Hand over" })) return;
+    void mutation.post(counterPath(branch) + "/jobs/" + job.id + "/actions", { action: step!.action, version: job.version, reason: "", shiftId: null, payment: null },
+      `${job.reference} ${step!.done}.`);
+  }
+  return <article className="job-ticket">
+    <button className="stub" onClick={() => open()} aria-label={"Open " + job.reference}>Job<strong>{job.reference.replace(/^J-/, "")}</strong></button>
+    <div><b>{job.patientName || "Name not shared with this branch"}</b>{job.items && <span>{job.items}</span>}
+      <small>{props.session.branches.find((row) => row.id === branch)?.name} · promised {promised.format(new Date(job.promisedOn + "T00:00:00Z"))}
+        {job.balance != null && <> · balance <strong>{money(Math.max(0, job.balance))}</strong></>}{job.accountKind && (job.balance ?? 0) > 0 && " billed to account"}</small>
+      {job.daysAtLab !== null && job.daysAtLab >= 5 ? <span className="badge down">{job.daysAtLab} days at lab</span> : job.overdue && <span className="badge down">Past the promised date</span>}
+      {["collected", "cancelled"].includes(job.status) && <span className={job.status === "collected" ? "badge" : "badge neutral"}>{labels[job.status]}</span>}
+      <RequestMessage error={mutation.error} />
+      {step ? <button className={step.action === "collected" ? "" : "secondary"} disabled={mutation.busy} onClick={() => void advance()}>
+        {collects ? `Collect ${money(owed)} and hand over` : step.label}</button>
+        : <button className="secondary" onClick={() => open()}>View job</button>}
+      {reviews && ["ready", "at_lab"].includes(job.status) && <button className="link" onClick={() => open("move_back")}>Move back</button>}
     </div>
-    {create ? <CreateJob props={props} handoffId={props.params.get("handoff") ?? ""} /> :
-      <div className={id ? "job-workspace with-detail" : "job-workspace"}>
-        <div className="job-list">
-          <div hidden={!options && !id}><div className="counter-metrics">
-            <button className="counter-metric" onClick={() => setFilter("ready")}><span>Ready for pickup</span><strong>{list.filter((job) => job.status === "ready").length}</strong></button>
-            <button className="counter-metric" onClick={() => setFilter("overdue")}><span>Overdue jobs</span><strong>{list.filter((job) => job.overdue).length}</strong></button>
-          </div>
-          <form className="toolbar counter-search" onSubmit={async (event) => {
-            event.preventDefault(); setError("");
-            if (!canWork || !local) return;
-            try {
-              const rows = await api<Row[]>(path + "/search", props.token, write("POST", { search: search.trim() }));
-              setSearched({ query: local, rows }); setFilter("all");
-            } catch (problem) { setError(problem instanceof Error ? problem.message : "Could not search jobs."); }
-          }}>
-            <label>Search jobs<input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
-              placeholder={canWork ? "Job number, lab or patient" : "Job number or lab"} /></label>
-            {canWork && <button className="secondary" disabled={!local}>Find by patient or job</button>}
-            <label>Status<select value={filter} onChange={(event) => setFilter(event.target.value)}>
-              <option value="open">Open jobs</option><option value="all">All states</option><option value="overdue">Overdue</option>
-              {Object.entries(labels).slice(0, 5).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-            </select></label>
-          </form>
-          <label className="check"><input type="checkbox" checked={oldestFirst} onChange={(event) => setOldestFirst(event.target.checked)} />Oldest jobs first</label>
-          </div>
-          <RequestMessage loading={!data} error={error || data?.error} />
-          {data && !filtered.length && <p className="notice">No jobs match this view.</p>}
-          {!id && options && <div className="toolbar job-view-toggle" role="group" aria-label="Job layout">
-            <button className={board ? "secondary" : ""} aria-pressed={!board} onClick={() => setBoard(false)}>List</button>
-            <button className={board ? "" : "secondary"} aria-pressed={board} onClick={() => { setBoard(true); setFilter("all"); }}>Status board</button>
-          </div>}
-          <div className={board && !id ? "job-rows board-fallback" : "job-rows"}>{filtered.map(renderJob)}</div>
-          {board && !id && <div className="job-board">{Object.entries(labels).slice(0, 5).filter(([status]) => status !== "cancelled" || filtered.some(job => job.status === status)).map(([status, title]) => {
-            const group = filtered.filter((job) => job.status === status);
-            return <section key={status} aria-label={title}><h3>{title} <span className="badge neutral">{group.length}</span></h3>
-              <div className="job-rows">{group.map(job=>{
-                const next = status==="reserved" ? "at_lab" : status==="at_lab" ? "ready" : status==="ready" ? "collected" : "";
-                const review = (action:string) => props.navigate(counterRoute("/jobs",job.branchId ?? props.branchId,{job:job.id,action}));
-                return <article className="job-ticket" key={job.id}>
-                  <button className="stub" onClick={()=>review("")} aria-label={"Open "+job.reference}>Job<strong>{job.reference.replace(/^J-/,"")}</strong></button>
-                  <div><b>{job.patientName || job.lab}</b><p>{job.supplier}</p>
-                    <small>{props.session.branches.find(b=>b.id===(job.branchId ?? props.branchId))?.name} · Promised {job.promisedOn}</small>
-                    {job.overdue && <span className="badge down">Overdue</span>}
-                    {job.daysAtLab !== null && <small>{job.daysAtLab} days at lab</small>}
-                    <button className={next==="collected"?"":"secondary"} onClick={()=>review(canWork ? next : "")}>
-                      {canWork && next ? next==="at_lab"?"Send to lab":next==="ready"?"Mark ready":"Review pickup":"View job"}</button>
-                    {canReview && ["ready","at_lab"].includes(job.status) && <button className="link" onClick={()=>review("move_back")}>Move back</button>}
-                  </div>
-                </article>;
-              })}{!group.length && <p className="muted">No jobs</p>}</div></section>;
-          })}</div>}
-        </div>
-        {id && <JobDetail key={id} props={props} id={id} canWork={canWork} canReview={canReview} canCounter={canCounter} />}
-      </div>}
+  </article>;
+}
+
+const columns = [["reserved", "Ordered"], ["at_lab", "At the lab"], ["ready", "Ready for pickup"], ["collected", "Collected today"]] as const;
+const firstCards = 20;
+
+export function OpticalJobs(props: ViewProps & { params: URLSearchParams }) {
+  const [search, setSearch] = useState("");
+  const [found, setFound] = useState<{ query: string; rows: Row[] }>();
+  const [searching, setSearching] = useState(false);
+  const [error, setError] = useState("");
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const owner = props.session.actor.owner;
+  const branches = props.session.branches.filter((branch) => owner || branch.roles.some((role) => ["counter", "optometrist"].includes(role)));
+  const worksAt = (branchId: string) => Boolean(branches.find((branch) => branch.id === branchId)?.roles.includes("counter"));
+  const works = worksAt(props.branchId);
+  const scope = JSON.stringify(props.branchId ? [props.branchId] : branches.map((branch) => branch.id));
+  const id = props.branchId && (props.params.get("job") ?? "");
+  const create = works && props.params.get("new") === "1";
+  const past = Boolean(props.branchId) && props.params.get("view") === "history";
+  const page = Math.max(1, Number(props.params.get("page")) || 1);
+  const board = !id && !create && !past;
+  const [loaded, setLoaded] = useState<{ scope: string; data?: Row[]; error?: string }>();
+  useEffect(() => {
+    if (!board) return;
+    const controller = new AbortController();
+    Promise.all((JSON.parse(scope) as string[]).map(async (branchId) =>
+      (await api<Row[]>(counterPath(branchId) + "/jobs", props.token, { signal: controller.signal })).map((job) => ({ ...job, branchId }))))
+      .then((groups) => { if (!controller.signal.aborted) setLoaded({ scope, data: groups.flat() }); })
+      .catch((problem) => { if (!controller.signal.aborted) setLoaded({ scope, error: problem instanceof Error ? problem.message : "Could not load the jobs." }); });
+    return () => controller.abort();
+  }, [scope, props.token, props.revision, board]);
+  const history = useData<{ rows: Row[]; total: number }>(past ? counterPath(props.branchId) + "/jobs/history?page=" + page : null, props.token, props.revision);
+  const data = loaded?.scope === scope ? loaded : undefined;
+  const jobs = data?.data ?? [];
+  const open = jobs.filter((job) => !["collected", "cancelled"].includes(job.status)).length;
+  useEffect(() => { if (data?.data) props.setSubtitle(`${open} open · oldest in each column first`); }, [data, open]);
+  useEffect(() => { if (past || create) props.setSubtitle(past ? "Collected and cancelled jobs, newest first" : "Reserve stock without a sale"); }, [past, create]);
+  const back = (label: string) => <div className="toolbar"><button className="secondary" onClick={() => props.navigate(counterRoute("/jobs", props.branchId))}>{label}</button></div>;
+  if (create) return <>{back("Back to job orders")}<CreateJob props={props} handoffId={props.params.get("handoff") ?? ""} /></>;
+  if (id) return <>{back("Back to job orders")}<JobDetail key={id} props={props} id={id} canWork={works} canReview={works || owner} canCounter={works} /></>;
+  const row = (job: Row) => <button key={job.id} className="counter-row" onClick={() => props.navigate(counterRoute("/jobs", job.branchId ?? props.branchId, { job: job.id }))}>
+    <span><strong>{job.reference}{job.patientName && " · " + job.patientName}</strong>{job.items && <small>{job.items}</small>}
+      <small>{job.lab} · promised {shortDate(job.promisedOn)}{job.balance ? " · balance " + money(job.balance) : ""}</small></span>
+    <span className={job.overdue ? "badge down" : job.status === "collected" ? "badge" : "badge neutral"}>{job.overdue ? "Late · " : ""}{labels[job.status]}</span></button>;
+  if (past) return <>{back("Back to job orders")}
+    <RequestMessage error={history?.error} loading={!history} />
+    {history?.data?.total === 0 && <p className="notice">No job has been collected or cancelled at this branch yet.</p>}
+    <div className="job-rows">{history?.data?.rows.map(row)}</div>
+    {history?.data && <Pager page={page} total={history.data.total} navigate={props.navigate}
+      href={(next) => counterRoute("/jobs", props.branchId, { view: "history", page: String(next) })} />}</>;
+  async function find() {
+    const term = search.trim();
+    if (!term) { setFound(undefined); return; }
+    setError(""); setSearching(true);
+    try {
+      const targets = (JSON.parse(scope) as string[]).filter(worksAt);
+      const groups = await Promise.all(targets.map(async (branchId) =>
+        (await api<Row[]>(counterPath(branchId) + "/jobs/search", props.token, write("POST", { search: term }))).map((job) => ({ ...job, branchId }))));
+      setFound({ query: term, rows: groups.flat() });
+    } catch (problem) { setError(problem instanceof Error ? problem.message : "Could not search the jobs."); }
+    finally { setSearching(false); }
+  }
+  return <>
+    <div className="cats" role="group" aria-label="Branch">
+      {[{ id: "", name: "All branches" }, ...branches].map((branch) => <button key={branch.id} type="button" className={branch.id === props.branchId ? "" : "secondary"}
+        aria-pressed={branch.id === props.branchId} onClick={() => props.navigate(counterRoute("/jobs", branch.id))}>{branch.name}</button>)}
+    </div>
+    {branches.some((branch) => branch.roles.includes("counter")) && <form className="job-find" onSubmit={(event) => { event.preventDefault(); void find(); }}>
+      <input type="search" aria-label="Find a job" placeholder="Job number, patient or lab, then press Enter" value={search} maxLength={120}
+        onChange={(event) => { setSearch(event.target.value); if (!event.target.value) setFound(undefined); }} />
+      {props.branchId && <button type="button" className="link" onClick={() => props.navigate(counterRoute("/jobs", props.branchId, { view: "history" }))}>Past jobs</button>}
+      {works && <button type="button" className="link" onClick={() => props.navigate(counterRoute("/jobs", props.branchId, { new: "1" }))}>New job without a sale</button>}
+    </form>}
+    <RequestMessage loading={!data || searching} error={error || data?.error} />
+    {found && <section className="panel"><div className="record-header"><h2>Jobs matching “{found.query}”</h2>
+      <button className="link" onClick={() => { setFound(undefined); setSearch(""); }}>Clear search</button></div>
+      {found.rows.length ? <div className="job-rows">{found.rows.map(row)}</div> : <p className="muted">No job matches. Check the number or try the patient’s last name.</p>}
+      {found.rows.length >= 100 && <p className="muted">Showing the first 100 at each branch. Add more of the name to narrow it down.</p>}</section>}
+    {data?.data && !found && <div className="job-board">{[...columns, ...(jobs.some((job) => job.status === "cancelled") ? [["cancelled", "Cancelled today"] as const] : [])].map(([status, title]) => {
+      const group = jobs.filter((job) => job.status === status).sort((a, b) => (b.daysAtLab ?? b.age) - (a.daysAtLab ?? a.age));
+      const shown = expanded.includes(status) ? group : group.slice(0, firstCards);
+      return <section key={status} aria-label={title}><h2>{title}<span>{group.length}</span></h2>
+        {shown.map((job) => <JobTicket key={job.id} props={props} job={job} works={worksAt(job.branchId!)} reviews={owner || worksAt(job.branchId!)} />)}
+        {group.length > shown.length && <button className="secondary" onClick={() => setExpanded([...expanded, status])}>Show {group.length - shown.length} more</button>}
+        {!group.length && <p className="muted">Nothing here.</p>}</section>;
+    })}</div>}
   </>;
 }
