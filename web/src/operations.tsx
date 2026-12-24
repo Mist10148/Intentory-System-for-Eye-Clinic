@@ -1,20 +1,17 @@
 import { useEffect, useState } from "react";
-import { api, useData, write } from "./api";
+import { api, write } from "./api";
 import { eligibleScope, enrolledDevice, readScope, saveIntent, saveScope, scopeKey, updateIntent,
-  type CaptureScope, type CatalogItem, type Intent, type Shift } from "./offline-store";
+  type CaptureScope, type Intent } from "./offline-store";
 import { OfflineDevices } from "./offline-devices";
-import { money, timestamp } from "./procurement";
-import { PageButtons } from "./reporting";
-import { RequestMessage, useSave, type ViewProps } from "./workspace";
+import { timestamp } from "./procurement";
+import { RequestMessage, type ViewProps } from "./workspace";
 import type { useOfflineSync } from "./offline-sync";
-import { ChooseBranch, counterRoute } from "./counter-forms";
+import { counterRoute } from "./counter-forms";
 
 export type Sync = ReturnType<typeof useOfflineSync>;
 export type OperationView = ViewProps & { sync: Sync };
 
 export function operationsPath(props: ViewProps) { return `/operations/${props.branchId}`; }
-function inCentavos(value: FormDataEntryValue | string | null) { return Math.round(Number(value) * 100); }
-const moneyInput = { type: "number", min: "0", max: "9999999999.99", step: ".01", required: true };
 
 export function useEnrollment(props: OperationView) {
   const key = scopeKey(props.session.actor.id, props.branchId);
@@ -77,32 +74,6 @@ export function Setup({ enrolled, online }: { enrolled: ReturnType<typeof useEnr
     </button></div>
     <RequestMessage error={enrolled.error} />
   </section>;
-}
-
-export function PriceSettings(props: ViewProps) {
-  const data = useData<CatalogItem[]>(props.branchId ? operationsPath(props) + "/prices" : null, props.token, props.revision);
-  const mutation = useSave(props);
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  if (!props.branchId) return <ChooseBranch props={props} title="Which branch’s prices?" route="/prices" counterOnly={false} />;
-  const words = search.trim().toLowerCase().split(/\s+/);
-  const found = data?.data?.filter((item) => words.every((word) => (item.name + " " + item.sku).toLowerCase().includes(word))) ?? [];
-  const unpriced = data?.data?.filter((item) => item.unitPrice === null).length ?? 0;
-  return <>
-    <label>Search products<input type="search" value={search} maxLength={120} placeholder="Name or code"
-      onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></label>
-    <RequestMessage error={data?.error ?? mutation.error} loading={!data} />
-    {unpriced > 0 && <p className="notice">{unpriced} product{unpriced === 1 ? " has" : "s have"} no price at this branch yet, so {unpriced === 1 ? "it" : "they"} cannot be sold here.</p>}
-    {data?.data && !found.length && <p className="notice">No products match.</p>}
-    {found.length > 0 && <section className="panel price-list">{found.slice((page - 1) * 50, page * 50).map((item) => <form key={item.id} onSubmit={(event) => {
-      event.preventDefault();
-      void mutation.save(operationsPath(props) + "/prices", "PUT", { productId: item.id,
-        unitPrice: inCentavos(new FormData(event.currentTarget).get("price")) }, `Price of ${item.name} saved.`);
-    }}><div><b>{item.name}</b><small>{item.sku}</small></div>
-      <input {...moneyInput} aria-label={`Price of ${item.name} (PHP)`} defaultValue={item.unitPrice === null ? "" : item.unitPrice / 100} min=".01" name="price" />
-      <button className="secondary" disabled={mutation.busy} aria-label={`Save price of ${item.name}`}>Save price</button></form>)}</section>}
-    <PageButtons page={page} pageSize={50} total={found.length} onPage={setPage} />
-  </>;
 }
 
 function outcome(item: Intent) {

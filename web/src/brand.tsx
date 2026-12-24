@@ -10,14 +10,15 @@ const icons = {
   analytics: <><path d="M4 20V11M10 20V4M16 20v-6M22 20H2"/></>,
   shift: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
   bell: <path d="M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4"/>,
+  settings: <path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5a2.5 2.5 0 110 5 2.5 2.5 0 010-5zM8 14.5a2.5 2.5 0 110 5 2.5 2.5 0 010-5z"/>,
   more: <path d="M4 6h16M4 12h16M4 18h16"/>,
 };
 const routes: Record<string, keyof typeof icons> = {
   "/dashboard":"dash", "/inventory":"inv", "/transfers":"stock", "/patients":"pat",
-  "/eye-exams":"exam", "/handoffs":"exam", "/analytics":"analytics", "/jobs":"orders", "/checkout":"pos",
-  "/shifts":"shift", "/owner-alerts":"bell", "/activity":"orders", "/appointments":"shift", "/branches":"inv",
-  "/staff-records":"pat", "/access":"pat", "/sync":"stock", "/performance":"analytics",
-  "/clinical-admin":"exam", "/my-attendance":"shift", "/sales":"pos", more:"more",
+  "/eye-exams":"exam", "/analytics":"analytics", "/jobs":"orders", "/checkout":"pos",
+  "/shifts":"shift", "/owner-alerts":"bell", "/appointments":"shift", "/settings":"settings",
+  "/staff-records":"pat", "/sync":"stock", "/performance":"analytics",
+  "/my-attendance":"shift", "/sales":"pos", more:"more",
 };
 export function Icon({ path }: { path: string }) {
   return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"

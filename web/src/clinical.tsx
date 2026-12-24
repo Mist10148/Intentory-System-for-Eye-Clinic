@@ -1,20 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { downloadFile, fileUrl, query, useData } from "./api";
 import { manilaTime } from "./clinical-appointments";
-import { Checkups, PrescriptionList, RxValues } from "./clinical-exams";
+import { Checkups, PrescriptionList } from "./clinical-exams";
 import { patientName, patientRoute, PatientDirectory, PatientHome, PatientOverview, ProfileForm, type Patient, type PatientProps } from "./clinical-patients";
-import { ChooseBranch } from "./counter-forms";
-import { PageButtons } from "./reporting";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 import { money } from "./procurement";
-import type { ExamValues } from "../../src/api/ops/exam-fields";
 
 type RouteProps = ViewProps & { params: URLSearchParams };
 type Document = { id: string; name: string; category: string; mediaType: string; encounterId: string | null; createdAt: string };
 type Recall = { id: string; cycleDate: string; status: string; channel: string; createdAt: string;
   events: { status: string; createdAt: string }[] };
-type Handoff = { id: string; version: number; prescriptionId: string; patientId: string; patientNumber: string; patientName: string;
-  snapshot?: ExamValues; valid: boolean; createdAt?: string };
 
 function fileBase64(file: File) {
   return new Promise<string>((resolve, reject) => {
@@ -204,40 +199,6 @@ export function Patients(props: RouteProps) {
       {chart}
     </div>
   </div>;
-}
-
-export function Handoffs(props: RouteProps) {
-  const id = props.params.get("handoff");
-  const base = `/clinical/${props.branchId}/handoffs`;
-  const [page, setPage] = useState(1);
-  const list = useData<{ rows: Handoff[]; total: number }>(props.branchId && !id ? base + "?page=" + page : null, props.token, props.revision);
-  const detail = useData<Handoff>(props.branchId && id ? base + "/" + id : null, props.token, props.revision);
-  const roles = props.session.branches.find((branch) => branch.id === props.branchId)?.roles ?? [];
-  if (!props.branchId) return <ChooseBranch props={props} title="Which branch’s handoffs?" route="/handoffs" counterOnly={false} />;
-  if (id) return <>
-    <div className="toolbar"><button className="secondary" onClick={() => props.navigate("/handoffs?" + query({ branch: props.branchId }))}>Back to handoffs</button></div>
-    <RequestMessage loading={!detail} error={detail?.error} />
-    {detail?.data && <section className="panel"><h2>{detail.data.patientName}</h2>
-      <p>{detail.data.patientNumber} · Prescription v{detail.data.version} · {detail.data.valid ? "Valid" : "Needs a current prescription"}</p>
-      <p className="muted">Handoff {detail.data.id}</p>
-      {detail.data.snapshot && <RxValues snapshot={detail.data.snapshot} />}
-      {detail.data.valid && <div className="actions">
-        {roles.includes("counter") && <button onClick={() => props.navigate("/checkout?" + query({ branch: props.branchId, handoff: id }))}>Start sale with this Rx</button>}
-        {roles.includes("counter") && <button className="secondary"
-          onClick={() => props.navigate("/jobs?" + query({ branch: props.branchId, new: "1", handoff: id }))}>Reserve standalone job</button>}
-      </div>}
-    </section>}
-  </>;
-  return <>
-    <RequestMessage loading={!list} error={list?.error} />
-    {list?.data?.total === 0 && <p className="notice">No prescription handoffs for this branch.</p>}
-    <div className="cards">{list?.data?.rows.map((handoff) => <article className="panel record-card" key={handoff.id}>
-      <h2>{handoff.patientName}</h2><p>{handoff.patientNumber} · Prescription v{handoff.version}</p>
-      <p>{handoff.createdAt && manilaTime.format(new Date(handoff.createdAt))}</p>
-      <button className="link" onClick={() => props.navigate("/handoffs?" + query({ branch: props.branchId, handoff: handoff.id }))}>Open handoff</button>
-    </article>)}</div>
-    {list?.data && <PageButtons page={page} pageSize={24} total={list.data.total} onPage={setPage} />}
-  </>;
 }
 
 type CatalogEntry = { id: string; name: string; active: boolean };
