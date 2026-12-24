@@ -24,6 +24,7 @@ import { registerStaffRegister } from "./ops/staff-register.ts";
 import { registerStaffDocuments } from "./ops/staff-documents.ts";
 import { registerStaffOperations } from "./ops/staff-operations.ts";
 import { registerPerformance } from "./ops/performance.ts";
+import type { Mailer } from "./ops/mail.ts";
 import { registerOwnerAlerts } from "./ops/owner-alerts.ts";
 import { registerActivity } from "./ops/activity.ts";
 import { registerFileLinks } from "./ops/file-links.ts";
@@ -47,7 +48,7 @@ const duplicateMessages: Record<string, string> = {
   staff_records_staff_id_key: "That sign-in account is already linked to a staff record.",
 };
 
-export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { mode: "disabled" }) {
+export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { mode: "disabled" }, mailer: Mailer | null = null) {
   // Signed file links are longer than the default limit of 100 characters.
   const app = Fastify({ logger: true, routerOptions: { maxParamLength: 600 }, logController: new LogController({ disableRequestLogging: true }) });
   app.addHook("onResponse", async (request, reply) => {
@@ -155,7 +156,7 @@ export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { 
   registerStaffOperations(app, pool, currentActor);
   registerStaffTime(app, pool, currentActor);
   registerPerformance(app, pool, currentActor, identity.mode === "demo");
-  registerOwnerAlerts(app, pool, currentActor, identity.mode);
+  registerOwnerAlerts(app, pool, currentActor, identity.mode, mailer, webOrigin);
   registerAnalytics(app, pool, currentActor);
   registerActivity(app, pool, currentActor);
   registerFileLinks(app, pool);

@@ -884,3 +884,16 @@ img.avatar {object-fit:cover}
 .report-table :is(th,td),.table-region :is(th,td) {overflow-wrap:break-word;word-break:normal}
 .report-table :is(td,th) .badge {white-space:nowrap}
 .contribution-table td small {white-space:nowrap}
+.bell {position:relative}
+.bell-count {position:absolute;top:-6px;right:-6px;min-width:20px;padding:1px 5px;border-radius:999px;background:var(--late);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}
+.alert-list {list-style:none;margin:0;padding:0}
+.alert-list li {display:flex;justify-content:space-between;gap:16px;padding:14px 0;border-top:1px solid var(--border)}
+.alert-list li:first-child {border-top:0}
+.alert-list li>div {min-width:0}
+.alert-list a {font-weight:600;margin-right:8px}
+.alert-list li[data-seen=true] a {font-weight:500}
+.alert-list p {margin:4px 0 0}
+.alert-list li>small {text-align:right;flex:none;max-width:40%}
+.check-list {border:0;padding:0;margin:0 0 14px;display:flex;flex-wrap:wrap;gap:6px 20px}
+.check-list legend {font-weight:600;padding:0}
+.inline-label {display:flex;align-items:center;gap:8px}

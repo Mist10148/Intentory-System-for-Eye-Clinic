@@ -16,7 +16,6 @@ export async function verifyRuntimeRole(connectionString: string) {
     await admin.query(grants.replaceAll(/\boptical_runtime\b/g, role));
     // Exercise production table grants using the local demo identity adapter.
     await admin.query(`GRANT SELECT, INSERT ON ops.demo_sessions TO ${role}`);
-    await admin.query(`GRANT UPDATE (state, attempts, last_attempt_at, delivered_at) ON ops.owner_alerts TO ${role}`);
     const runtime = new pg.Pool({ connectionString, options: "-c role=" + role });
     const app = buildApp(runtime, undefined, { mode: "demo" });
     try {

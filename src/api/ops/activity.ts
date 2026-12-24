@@ -11,7 +11,7 @@ const areas: Record<string, string[]> = {
   catalog: ["products", "checkout_prices", "stock_positions", "suppliers"],
   branches: ["branches", "counter_policies", "tax_rates", "billing_accounts", "sales_targets", "commission_rules", "clinical_settings", "diagnoses"],
   staff: ["staff", "memberships", "staff_records", "staff_identifiers", "staff_schedules", "staff_attendance",
-    "staff_contributions", "staff_leave_balances", "staff_documents", "clinical_issuers"],
+    "staff_contributions", "staff_leave_balances", "staff_documents", "clinical_issuers", "alert_settings"],
   patients: ["patients", "patient_grants", "patient_relationships"],
 };
 const pageSize = 25;
