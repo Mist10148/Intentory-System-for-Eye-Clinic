@@ -1,7 +1,9 @@
 import { useRef, useState } from "react";
 import { categoryNames, query, useData } from "./api";
 import { centavos, counterPath, counterRoute, manilaToday, paymentFrom, pesosInput, shortRef, TenderFields, tenderNames, type Tender } from "./counter-forms";
-import type { CounterSettings } from "./checkout-payment";
+import type { CounterSettings } from "./checkout";
+import { taxLabel } from "../../src/api/ops/tax";
+import { shortDate } from "./clinical-patients";
 import { clearCapturedShift, currentDevice, pendingShiftSales, readIntents, type Shift } from "./offline-store";
 import type { Sync } from "./operations";
 import { money, timestamp } from "./procurement";
@@ -12,7 +14,7 @@ type SaleRow = { id: string; balance: number; payer?: string; total: number; cre
 type SaleSummary = { rows: SaleRow[]; totals: { net: number; count: number };
   adjustments?: { id: string; saleId: string; kind: string; amount: number; postedAt: string }[];
   collections: { tender: Tender; net: number }[]; paymentRows: PaymentRow[] };
-type SaleDetail = SaleRow & { subtotal: number; discount: number; discountKind?: string; paid: number; accountKind?: "hmo" | "company";
+type SaleDetail = SaleRow & { tax: number; taxBasisPoints: number; taxIncluded: boolean; subtotal: number; discount: number; discountKind?: string; paid: number; accountKind?: "hmo" | "company";
   branch: string; cashier: string; guaranteeReference?: string; externalReference?: string; jobId?: string; jobStatus?: string;
   correctionReason?: string; legacy?: boolean;
   lines: { id: string; sku: string; name: string; quantity: number; unitPrice: number; discount: number; issueId?: string; reserved: boolean }[];
@@ -54,6 +56,7 @@ function SalesDetail({ props, id, manager, cashier }: { props: ViewProps; id: st
       <dl className="counter-totals">
         <div><dt>Subtotal</dt><dd>{money(sale.subtotal)}</dd></div>
         {sale.discount > 0 && <div><dt>{sale.discountKind?.toUpperCase()} discount</dt><dd>{money(sale.discount)}</dd></div>}
+        {sale.taxBasisPoints > 0 && <div><dt>{taxLabel({ basisPoints: sale.taxBasisPoints, included: sale.taxIncluded })}</dt><dd>{money(sale.tax)}</dd></div>}
         <div><dt>Original sale total</dt><dd>{money(sale.total)}</dd></div>
         <div><dt>Net payments</dt><dd>{money(sale.paid)}</dd></div>
         <div><dt>{sale.balance < 0 ? "Credit to refund" : "Outstanding balance"}</dt><dd>{money(Math.abs(sale.balance))}</dd></div>
@@ -319,6 +322,21 @@ export function CounterSettingsView(props: ViewProps) {
         </label>)}</fieldset>
         <label>Referral discount (PHP)<input name="referral" {...pesosInput} defaultValue={data.policy.referralCentavos / 100} required /></label>
         <div className="actions"><button disabled={mutation.busy}>Save policy</button></div>
+      </form>
+    </section>}
+    {props.session.actor.owner && <section className="panel editor"><h2>Sales tax</h2>
+      <p>{data.tax.basisPoints ? `${data.tax.basisPoints / 100}% ${data.tax.included ? "is already inside the prices" : "is added on top of the prices"}.` : "Tax is off. Sales show no tax line."}
+        {data.nextTax && ` From ${shortDate(data.nextTax.from)}: ${data.nextTax.basisPoints ? `${data.nextTax.basisPoints / 100}% ${data.nextTax.included ? "inside the prices" : "added on top"}` : "off"}.`}</p>
+      <p className="muted">Ask your accountant for the right rate. Past sales keep the rate they were made with. Official receipts stay outside this app.</p>
+      <form key={"tax" + props.revision} onChange={() => props.setDirty(true)} onSubmit={(event) => {
+        event.preventDefault(); const form = new FormData(event.currentTarget);
+        void mutation.post(path + "/tax", { basisPoints: centavos(form.get("rate")), included: form.get("included") === "yes", from: form.get("from") }, "Sales tax saved.");
+      }}>
+        <label>Tax rate (%), 0 turns it off<input name="rate" {...pesosInput} max="50" required defaultValue={data.tax.basisPoints / 100} /></label>
+        <label>Prices<select name="included" defaultValue={data.tax.basisPoints && !data.tax.included ? "no" : "yes"}>
+          <option value="yes">Already include the tax</option><option value="no">Tax is added on top</option></select></label>
+        <label>Starts on<input name="from" type="date" min={manilaToday()} defaultValue={manilaToday()} required /></label>
+        <div className="actions"><button disabled={mutation.busy}>Save sales tax</button></div>
       </form>
     </section>}
     <section className="panel editor"><h2>Company and HMO accounts</h2>

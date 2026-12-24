@@ -121,8 +121,14 @@ export function registerPatients(app: FastifyInstance, pool: Pool, currentActor:
            FROM ops.optical_jobs j WHERE j.branch_id=$2 AND j.patient_id IN (SELECT ops.patient_identity_ids($1))
              AND j.status NOT IN ('collected','cancelled') ORDER BY j.created_at DESC,j.id LIMIT 1`, [patient.id, branchId],
         );
+        // The newest prescription handed to this branch that is still current, so a sale can use it without retyping.
+        const { rows: [handoff] } = await db.query<{ id: string }>(
+          `SELECT h.id FROM ops.dispensing_handoffs h JOIN ops.prescriptions r ON r.id=h.prescription_id JOIN ops.encounters e ON e.id=r.encounter_id
+           WHERE h.branch_id=$2 AND r.id=$1 AND r.valid_until>=(now() AT TIME ZONE 'Asia/Manila')::date AND r.encounter_version=e.version
+           ORDER BY h.created_at DESC,h.id LIMIT 1`, [rx?.id ?? null, branchId],
+        );
         await auditPatient(db, patient.id, branchId, actor, clinical ? "chart_view" : "identity_view");
-        return { ...rows[0], clinical, signs, prescriptionStatus: rx?.status ?? "none", prescription: prescription ?? null, visits, order: order ?? null };
+        return { ...rows[0], clinical, signs, prescriptionStatus: rx?.status ?? "none", prescription: prescription ?? null, handoffId: handoff?.id ?? null, visits, order: order ?? null };
       });
     });
 

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool, PoolClient } from "pg";
-import { inTransaction, lockBranch, lockPosition, requireOwner } from "./access.ts";
+import { allowedBranches, inTransaction, lockBranch, lockPosition, requireOwner } from "./access.ts";
+import { addedTax, currentTax, lineTax, noTax, type TaxRate } from "./tax.ts";
 import { branchParams, branchRole, clinicalParams, type ClinicalParams } from "./clinical-access.ts";
 import { OperationError, type Actor, type CurrentActor } from "./identity.ts";
 import { checkProducts, linesOf, positiveUnits, requiredText, sortedLines } from "./procurement.ts";
@@ -11,7 +12,7 @@ type Kind = "sale" | "count";
 type Device = { deviceId: string; capability: Kind };
 type Price = { productId: string; unitPrice: number };
 type SaleLine = Price & { quantity: number };
-type Sale = { requestKey: string; shiftId: string; cash: number; lines: SaleLine[]; leaseId: string | null; deviceId: string | null };
+type Sale = { requestKey: string; shiftId: string; cash: number; lines: SaleLine[]; tax?: TaxRate; leaseId: string | null; deviceId: string | null };
 type Count = { requestKey: string; leaseId: string; deviceId: string; productId: string; quantity: number; baseline: number; revision: string; at: string; reason: string };
 type Review = { requestKey: string; quantity: number; revision: string; recounted: boolean; reason: string };
 export const money = { type: "integer", minimum: 0, maximum: 999999999999 };
@@ -89,7 +90,15 @@ export function registerOffline(app: FastifyInstance, pool: Pool, currentActor: 
       `SELECT id,total::float8 AS total,received::float8 AS received,created_at AS "createdAt" FROM ops.retail_sales
        WHERE cashier_id=$1 AND branch_id=$2 ORDER BY created_at DESC,id LIMIT 25`, [actor.id, branchId],
     )).rows;
-    return { checkoutEnabled, offlineEnabled, shift, products, sales };
+    // For items that ran out here, name the best-stocked branch this person may see.
+    const elsewhere = (await pool.query(`SELECT DISTINCT ON (v.product_id) v.product_id AS "productId",b.name AS branch,
+        (v.on_hand-v.reserved)::float8 AS available
+      FROM ops.position_balances v JOIN ops.branches b ON b.id=v.branch_id AND b.active
+      WHERE v.branch_id=ANY($1::uuid[]) AND v.branch_id<>$2 AND v.on_hand>v.reserved
+      ORDER BY v.product_id,available DESC,b.name`, [await allowedBranches(pool, actor, ["counter"]), branchId])).rows;
+    const nearby = new Map(elsewhere.map(({ productId, ...row }) => [productId, row]));
+    return { checkoutEnabled, offlineEnabled, shift, sales, tax: await currentTax(pool, branchId),
+      products: products.map((item) => item.onHand > item.reserved ? item : { ...item, elsewhere: nearby.get(item.id) ?? null }) };
   });
   app.get<{ Params: ClinicalParams }>("/api/operations/:branchId/sales/:id", { schema: clinicalParams }, async (request) => {
     const actor = await currentActor(request);
@@ -97,6 +106,7 @@ export function registerOffline(app: FastifyInstance, pool: Pool, currentActor: 
     await branchRole(pool, actor, branchId, ["counter"]);
     const result = await pool.query(
       `SELECT s.id,b.name AS branch,a.name AS cashier,s.created_at AS "createdAt",s.total::float8 AS total,s.received::float8 AS received,
+         s.tax::float8 AS tax,s.tax_basis_points AS "taxBasisPoints",s.tax_included AS "taxIncluded",
          jsonb_agg(jsonb_build_object('sku',p.sku,'name',p.name,'quantity',l.quantity,'unitPrice',l.unit_price) ORDER BY p.sku) AS lines
        FROM ops.retail_sales s JOIN ops.retail_sale_lines l ON l.sale_id=s.id JOIN ops.products p ON p.id=l.product_id
        JOIN ops.branches b ON b.id=s.branch_id JOIN ops.staff a ON a.id=s.cashier_id
@@ -218,7 +228,7 @@ export function registerOffline(app: FastifyInstance, pool: Pool, currentActor: 
         const products = (await db.query(`${stockCatalog} ${capability === "sale" ? "WHERE pr.unit_price IS NOT NULL" : ""} ORDER BY p.name,p.id`,
           [branchId])).rows;
         const shift = capability === "sale" ? await currentShift(db, actor, branchId) : null;
-        return { ...active, products, shift, capturedAt: new Date().toISOString() };
+        return { ...active, products, shift, tax: await currentTax(db, branchId), capturedAt: new Date().toISOString() };
       });
     });
   app.post<{ Params: ClinicalParams }>("/api/operations/:branchId/enrollment/:id/revoke", { schema: clinicalParams }, async (request) => {
@@ -230,10 +240,11 @@ export function registerOffline(app: FastifyInstance, pool: Pool, currentActor: 
     return { revoked: true };
   });
 
-  app.post<{ Params: Branch; Body: Sale }>("/api/operations/:branchId/sales", { schema: { ...branchParams, ...body({
+  app.post<{ Params: Branch; Body: Sale }>("/api/operations/:branchId/sales", { schema: { ...branchParams, body: object({
     requestKey: uuid, shiftId: uuid, cash: money, leaseId: { ...uuid, type: ["string","null"] }, deviceId: { ...uuid, type: ["string","null"] },
     lines: linesOf({ quantity: positiveUnits, unitPrice }),
-  }) } }, async (request) => {
+    tax: object({ basisPoints: { type: "integer", minimum: 0, maximum: 5000 }, included: { type: "boolean" } }),
+  }, ["requestKey", "shiftId", "cash", "leaseId", "deviceId", "lines"]) } }, async (request) => {
     const actor = await currentActor(request);
     const { branchId } = request.params;
     const sale = request.body;
@@ -253,11 +264,18 @@ export function registerOffline(app: FastifyInstance, pool: Pool, currentActor: 
           [sale.shiftId, branchId, actor.id]);
         if (!shift.rowCount) throw new OperationError(409, "The original shift is closed or unavailable.");
         await checkProducts(db, lines);
-        const total = lines.reduce((sum, line) => sum + BigInt(line.quantity) * BigInt(line.unitPrice), 0n);
+        const rate = await currentTax(db, branchId);
+        const asked = sale.tax ?? noTax;
+        if (rate.basisPoints !== asked.basisPoints || rate.included !== asked.included) {
+          throw new OperationError(409, "The sales tax changed. Review the original sale before proceeding.");
+        }
+        const tax = lines.reduce((sum, line) => sum + lineTax(line.quantity * line.unitPrice, rate), 0);
+        const total = lines.reduce((sum, line) => sum + BigInt(line.quantity) * BigInt(line.unitPrice), BigInt(addedTax(tax, rate)));
         if (total > BigInt(sale.cash)) throw new OperationError(400, "Cash received must cover the sale total.");
         const saved = await db.query<{ id: string }>(
-          `INSERT INTO ops.retail_sales (branch_id,cashier_id,shift_id,total,received) VALUES ($1,$2,$3,$4,$5) RETURNING id`,
-          [branchId, actor.id, sale.shiftId, total.toString(), sale.cash],
+          `INSERT INTO ops.retail_sales (branch_id,cashier_id,shift_id,total,received,tax,tax_basis_points,tax_included)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+          [branchId, actor.id, sale.shiftId, total.toString(), sale.cash, tax, rate.basisPoints, rate.included],
         );
         const id = saved.rows[0]!.id;
         for (const line of lines) {

@@ -11,7 +11,7 @@ type Activity = { total: number; page: number; pageSize: number; rows: {
 const areas = { "": "Everything", catalog: "Items and prices", branches: "Branches and settings", staff: "Staff and access", patients: "Patients" };
 const records: Record<string, string> = {
   products: "Item", checkout_prices: "Selling price", stock_positions: "Reorder point", suppliers: "Supplier", branches: "Branch",
-  counter_policies: "Discount settings", billing_accounts: "Billing account", sales_targets: "Sales target",
+  counter_policies: "Discount settings", tax_rates: "Sales tax", billing_accounts: "Billing account", sales_targets: "Sales target",
   commission_rules: "Commission rule", clinical_settings: "Exam settings", diagnoses: "Diagnosis list", staff: "Staff account",
   memberships: "Branch access", staff_records: "Staff record", staff_identifiers: "Government number",
   clinical_issuers: "Optometrist license", patients: "Patient", patient_grants: "Patient branch access", patient_relationships: "Family link",

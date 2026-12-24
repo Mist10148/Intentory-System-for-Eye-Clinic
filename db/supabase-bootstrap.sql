@@ -1251,6 +1251,49 @@ CREATE TRIGGER audit_staff_identifiers AFTER INSERT OR UPDATE OR DELETE ON ops.s
 INSERT INTO phase0.schema_migrations (name, checksum)
 VALUES ('0021_sealed_records.sql', 'ea8f01a1e188f747c1593b74fc4668515add8c35b4524c4ac1b90b40731cfece');
 
+-- 0022_sales_tax.sql
+-- Sales tax is off until the owner sets a rate. A rate starts on its own date, and each sale keeps the rate it was made with.
+CREATE TABLE ops.tax_rates (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  branch_id uuid NOT NULL REFERENCES ops.branches(id),
+  effective_from date NOT NULL,
+  basis_points integer NOT NULL CHECK (basis_points BETWEEN 0 AND 5000),
+  included boolean NOT NULL,
+  actor_id uuid NOT NULL REFERENCES ops.staff(id),
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX tax_rates_branch ON ops.tax_rates(branch_id,effective_from DESC,created_at DESC);
+CREATE TRIGGER immutable_tax_rates BEFORE UPDATE OR DELETE ON ops.tax_rates
+  FOR EACH ROW EXECUTE FUNCTION ops.protect_counter_event();
+CREATE TRIGGER audit_tax_rates AFTER INSERT ON ops.tax_rates
+  FOR EACH ROW EXECUTE FUNCTION ops.record_change('id','branch_id','');
+
+ALTER TABLE ops.counter_sales
+  ADD COLUMN tax bigint NOT NULL DEFAULT 0 CHECK (tax >= 0),
+  ADD COLUMN tax_basis_points integer NOT NULL DEFAULT 0 CHECK (tax_basis_points BETWEEN 0 AND 5000),
+  ADD COLUMN tax_included boolean NOT NULL DEFAULT false,
+  ALTER COLUMN total DROP EXPRESSION;
+-- The total stays calculated from its parts. Tax already inside the price does not change it.
+CREATE FUNCTION ops.total_counter_sale() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.total := NEW.subtotal-NEW.discount+CASE WHEN NEW.tax_included THEN 0 ELSE NEW.tax END;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER total_counter_sale BEFORE INSERT ON ops.counter_sales
+  FOR EACH ROW EXECUTE FUNCTION ops.total_counter_sale();
+ALTER TABLE ops.counter_sales
+  ALTER COLUMN total SET NOT NULL,
+  ADD CONSTRAINT counter_sales_total_check CHECK (total=subtotal-discount+CASE WHEN tax_included THEN 0 ELSE tax END);
+
+ALTER TABLE ops.counter_sale_lines ADD COLUMN tax bigint NOT NULL DEFAULT 0 CHECK (tax >= 0);
+ALTER TABLE ops.retail_sales
+  ADD COLUMN tax bigint NOT NULL DEFAULT 0 CHECK (tax >= 0),
+  ADD COLUMN tax_basis_points integer NOT NULL DEFAULT 0 CHECK (tax_basis_points BETWEEN 0 AND 5000),
+  ADD COLUMN tax_included boolean NOT NULL DEFAULT false;
+
+INSERT INTO phase0.schema_migrations (name, checksum)
+VALUES ('0022_sales_tax.sql', '317a167e81ef384d6715d89940fcf0ee8ba2345b17877d49b8dfc0f5d7050b6a');
+
 -- Start of Supabase access controls. Application identities are checked by Fastify.
 CREATE ROLE optical_runtime NOLOGIN NOINHERIT;
 DO $runtime_connect$
@@ -1324,7 +1367,7 @@ GRANT SELECT, INSERT ON ops.checkout_prices, ops.counter_shifts,
 GRANT UPDATE (unit_price) ON ops.checkout_prices TO optical_runtime;
 GRANT UPDATE (closed_at, cash_count, expected_cash, close_summary) ON ops.counter_shifts TO optical_runtime;
 GRANT UPDATE (revoked_at) ON ops.offline_leases TO optical_runtime;
-GRANT SELECT, INSERT ON ops.counter_policies, ops.billing_accounts, ops.counter_sales,
+GRANT SELECT, INSERT ON ops.counter_policies, ops.tax_rates, ops.billing_accounts, ops.counter_sales,
   ops.counter_sale_lines, ops.counter_payment_events, ops.counter_sale_corrections,
   ops.counter_stock_returns, ops.legacy_cash_refunds, ops.optical_jobs,
   ops.optical_job_components, ops.optical_job_events, ops.shift_reviews TO optical_runtime;

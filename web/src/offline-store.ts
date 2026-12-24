@@ -1,11 +1,13 @@
 import type { Session } from "./api";
 
 export type Mode = "sale" | "count";
+import type { TaxRate } from "../../src/api/ops/tax";
+
 export type CatalogItem = { id: string; sku: string; barcode: string | null; name: string; unitPrice: number | null;
   onHand: number; reserved: number; revision: string; category?: string };
 export type Shift = { id: string; openedAt: string };
 export type CaptureScope = { key: string; id: string; expiresAt: string; capturedAt: string; products: CatalogItem[];
-  actorId: string; branchId: string; mode: Mode; deviceId: string; shift: Shift | null; session: Session };
+  actorId: string; branchId: string; mode: Mode; deviceId: string; shift: Shift | null; session: Session; tax?: TaxRate };
 export type Intent = { key: string; actorId: string; branchId: string; mode: Mode; createdAt: string; label: string;
   payload: { deviceId?: string | null; shiftId?: string; lines?: { quantity: number; unitPrice: number }[] };
   details?: string[]; status: "pending" | "synced" | "review" | "staged" | "reviewed" | "resolved";

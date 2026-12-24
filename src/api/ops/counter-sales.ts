@@ -7,6 +7,7 @@ import { checkAvailability, counterAccess, counterCommand, issueStock, jobFields
   type JobInput, type Payment, type Subject } from "./counter.ts";
 import { OperationError, type Actor, type CurrentActor } from "./identity.ts";
 import { money } from "./offline.ts";
+import { addedTax, currentTax, lineTax, type TaxRate } from "./tax.ts";
 import { linesOf, positiveUnits, requiredText, sortedLines, unitCost } from "./procurement.ts";
 import { body, categories, object, text, uuid } from "./validation.ts";
 
@@ -32,7 +33,12 @@ async function counterSettings(db: Pool | PoolClient, branchId: string) {
       referral_centavos::float8 AS "referralCentavos" FROM ops.counter_policies WHERE branch_id=$1`, [branchId]);
   const { rows: accounts } = await db.query<{ id: string; name: string; kind: string }>(
     "SELECT id,name,kind FROM ops.billing_accounts WHERE branch_id=$1 ORDER BY name,id", [branchId]);
-  return { policy: policy ?? policyDefaults, accounts };
+  const { rows: [nextTax] } = await db.query<TaxRate & { from: string }>(
+    `SELECT basis_points AS "basisPoints",included,effective_from::text AS "from" FROM ops.tax_rates
+      WHERE branch_id=$1 AND effective_from>${manilaDay} ORDER BY effective_from,created_at DESC LIMIT 1`, [branchId]);
+  const { rows: [lastJob] } = await db.query<{ lab: string; supplier: string }>(
+    "SELECT lab,supplier FROM ops.optical_jobs WHERE branch_id=$1 ORDER BY created_at DESC,id LIMIT 1", [branchId]);
+  return { policy: policy ?? policyDefaults, accounts, tax: await currentTax(db, branchId), nextTax: nextTax ?? null, lastJob: lastJob ?? null };
 }
 
 async function quote(db: PoolClient, branchId: string, basket: Basket, subject: Awaited<ReturnType<typeof resolveSubject>>) {
@@ -45,12 +51,12 @@ async function quote(db: PoolClient, branchId: string, basket: Basket, subject: 
   const lines = requested.map((asked) => {
     const price = prices.get(asked.productId);
     if (!price || price.unitPrice !== asked.unitPrice) throw new OperationError(409, "A price changed. Reload branch prices and review the cart.");
-    return { ...asked, ...price, lineTotal: asked.quantity * price.unitPrice, lineDiscount: 0 };
+    return { ...asked, ...price, lineTotal: asked.quantity * price.unitPrice, lineDiscount: 0, lineTax: 0 };
   });
   const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
   if (subtotal > money.maximum) throw new OperationError(400, "Split this order into smaller sales.");
   let referralPatientId: string | null = null;
-  const { policy } = await counterSettings(db, branchId);
+  const { policy, tax: rate } = await counterSettings(db, branchId);
   if (basket.discount !== "none" && !subject.patientId) throw new OperationError(400, "Select an eligible patient for the discount.");
   if (basket.discount === "senior" || basket.discount === "pwd") {
     const eligibility = await db.query(`SELECT 1 FROM ops.patients p WHERE p.id=$1 AND p.profile->>'discountType'=$2
@@ -87,10 +93,13 @@ async function quote(db: PoolClient, branchId: string, basket: Basket, subject: 
   }
   const discount = lines.reduce((sum, line) => sum + line.lineDiscount, 0);
   if (basket.discount !== "none" && !discount) throw new OperationError(409, "No items in this cart qualify for this discount.");
-  const readyTotal = lines.filter((line) => !line.reserved).reduce((sum, line) => sum + line.lineTotal - line.lineDiscount, 0);
+  for (const line of lines) line.lineTax = lineTax(line.lineTotal - line.lineDiscount, rate);
+  const tax = lines.reduce((sum, line) => sum + line.lineTax, 0);
+  const readyTotal = lines.filter((line) => !line.reserved)
+    .reduce((sum, line) => sum + line.lineTotal - line.lineDiscount + addedTax(line.lineTax, rate), 0);
   const discountBasis = basket.discount === "referral" ? { referralCentavos: policy.referralCentavos }
     : basket.discount !== "none" ? { basisPoints: policy.statutoryBasisPoints, categories: policy.eligibleCategories } : {};
-  return { ...subject, lines, subtotal, discount, total: subtotal - discount, readyTotal, referralPatientId, discountBasis };
+  return { ...subject, lines, subtotal, discount, tax, rate, total: subtotal - discount + addedTax(tax, rate), readyTotal, referralPatientId, discountBasis };
 }
 
 export function registerCounterSales(app: FastifyInstance, pool: Pool, currentActor: CurrentActor, demo: boolean) {
@@ -119,6 +128,25 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
     return { saved: true };
   });
 
+  app.post<{ Params: Branch; Body: TaxRate & { requestKey: string; from: string } }>(base + "/tax", {
+    schema: { ...branchParams, ...body({ requestKey: uuid, basisPoints: { type: "integer", minimum: 0, maximum: 5000 },
+      included: { type: "boolean" }, from: dateField }) },
+  }, async (request) => {
+    const actor = await currentActor(request);
+    if (!actor.owner) throw new OperationError(403, "Only the owner can change the sales tax.");
+    const { branchId } = request.params;
+    const { basisPoints, included, from } = request.body;
+    return inTransaction(pool, async (db) => {
+      await counterAccess(db, actor, branchId, ownerApproval, true, true);
+      return counterCommand(db, request, actor, branchId, "tax_rate", request.body, async () => {
+        const { rows } = await db.query(`INSERT INTO ops.tax_rates (branch_id,effective_from,basis_points,included,actor_id)
+          SELECT $1,$2,$3,$4,$5 WHERE $2::date>=${manilaDay} RETURNING id`, [branchId, validDate(from), basisPoints, included, actor.id]);
+        if (!rows[0]) throw new OperationError(400, "Start the tax rate today or later. Past sales keep the rate they were made with.");
+        return rows[0];
+      });
+    });
+  });
+
   app.post<{ Params: Branch; Body: { requestKey: string; name: string; kind: "company" | "hmo" } }>(base + "/accounts", {
     schema: { ...branchParams, ...body({ requestKey: uuid, name: text(120, 1), kind: { type: "string", enum: ["company", "hmo"] } }) },
   }, async (request) => {
@@ -142,8 +170,8 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
     return inTransaction(pool, async (db) => {
       await counterAccess(db, actor, branchId, ["counter"]);
       const subject = await resolveSubject(db, actor, branchId, request.body);
-      const { subtotal, discount, total, readyTotal, lines } = await quote(db, branchId, request.body, subject);
-      return { subtotal, discount, total, readyTotal, lines };
+      const { subtotal, discount, tax, rate, total, readyTotal, lines } = await quote(db, branchId, request.body, subject);
+      return { subtotal, discount, tax, rate, total, readyTotal, lines };
     });
   });
 
@@ -188,18 +216,19 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
         }
         const { rows: [sale] } = await db.query<{ id: string }>(
           `INSERT INTO ops.counter_sales (branch_id,cashier_id,shift_id,patient_id,prescription_id,account_id,guarantee_reference,
-            external_reference,subtotal,discount,discount_kind,referral_patient_id,discount_basis)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+            external_reference,subtotal,discount,discount_kind,referral_patient_id,discount_basis,tax,tax_basis_points,tax_included)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`,
           [branchId, actor.id, command.shiftId, priced.patientId, priced.prescriptionId, command.accountId, guarantee,
             command.externalReference.trim() || null, priced.subtotal, priced.discount,
-            command.discount === "none" ? null : command.discount, priced.referralPatientId, JSON.stringify(priced.discountBasis)]);
+            command.discount === "none" ? null : command.discount, priced.referralPatientId, JSON.stringify(priced.discountBasis),
+            priced.tax, priced.rate.basisPoints, priced.rate.included]);
         const id = sale!.id;
         const job = command.job ? await reserveJob(db, actor, branchId, priced, command.job, components, id) : null;
         for (const line of priced.lines) {
           const movement = line.reserved ? null : await issueStock(db, actor, branchId, line, id, "Ready-stock sale");
-          await db.query(`INSERT INTO ops.counter_sale_lines (sale_id,product_id,sku,name,quantity,unit_price,discount,job_id,issue_id)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [id, line.productId, line.sku, line.name,
-            line.quantity, line.unitPrice, line.lineDiscount, line.reserved ? job!.id : null, movement]);
+          await db.query(`INSERT INTO ops.counter_sale_lines (sale_id,product_id,sku,name,quantity,unit_price,discount,job_id,issue_id,tax)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [id, line.productId, line.sku, line.name,
+            line.quantity, line.unitPrice, line.lineDiscount, line.reserved ? job!.id : null, movement, line.lineTax]);
         }
         if (command.payment.amount > 0) await postPayment(db, actor, id, command.shiftId, command.payment, priced.total);
         return { id, job, total: priced.total, paid: command.payment.amount, balance: priced.total - command.payment.amount };
@@ -292,7 +321,8 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
     const allowed = actor.owner;
     const { rows: [sale] } = await pool.query(
       `SELECT s.id,s.created_at AS "createdAt",s.subtotal::float8 AS subtotal,s.discount::float8 AS discount,
-        s.discount_kind AS "discountKind",s.total::float8 AS total,b.name AS branch,a.name AS cashier,
+        s.discount_kind AS "discountKind",s.tax::float8 AS tax,s.tax_basis_points AS "taxBasisPoints",s.tax_included AS "taxIncluded",
+        s.total::float8 AS total,b.name AS branch,a.name AS cashier,
         account.name AS payer,s.guarantee_reference AS "guaranteeReference",s.external_reference AS "externalReference",
         j.id AS "jobId",j.status AS "jobStatus",c.id AS "correctionId",c.reason AS "correctionReason"
        FROM ops.counter_sales s JOIN ops.branches b ON b.id=s.branch_id JOIN ops.staff a ON a.id=s.cashier_id
@@ -304,7 +334,8 @@ export function registerCounterSales(app: FastifyInstance, pool: Pool, currentAc
        ))`, [id, branchId, allowed, actor.id]);
     if (!sale) {
       const { rows: [legacy] } = await pool.query(
-        `SELECT s.id,s.created_at AS "createdAt",s.total::float8 AS subtotal,s.total::float8 AS total,
+        `SELECT s.id,s.created_at AS "createdAt",(s.total-CASE WHEN s.tax_included THEN 0 ELSE s.tax END)::float8 AS subtotal,s.total::float8 AS total,
+          s.tax::float8 AS tax,s.tax_basis_points AS "taxBasisPoints",s.tax_included AS "taxIncluded",
           0 AS discount,b.name AS branch,a.name AS cashier,c.id AS "correctionId",c.reason AS "correctionReason",
           (CASE WHEN r.id IS NULL THEN s.total ELSE 0 END)::float8 AS paid,
           (CASE WHEN c.id IS NOT NULL AND r.id IS NULL THEN -s.total ELSE 0 END)::float8 AS balance,

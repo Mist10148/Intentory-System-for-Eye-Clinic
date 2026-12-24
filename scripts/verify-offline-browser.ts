@@ -140,13 +140,13 @@ export async function verifyOfflineBrowser(connectionString: string, rollout = f
                   throw new DOMException("Synthetic storage failure", "QuotaExceededError");
                 };
               });
-              await page.getByRole("button", { name: "Confirm cash sale" }).click();
+              await page.getByRole("button", { name: "Complete sale" }).click();
               await page.getByText("This sale could not be saved on the device. Keep the cart and retry.").first().waitFor();
               assert.equal(await page.getByLabel("Cash received (PHP)").inputValue(), "200");
               assert.equal(await page.getByText("Saved on this device · Pending sync.", { exact: true }).count(), 0);
               assert.equal(await page.getByLabel("Units · " + sku).inputValue(), "1");
             }
-            await page.getByRole("button", { name: "Confirm cash sale" }).click();
+            await page.getByRole("button", { name: "Complete sale" }).click();
             await page.getByText("Saved on this device · Pending sync.", { exact: true }).waitFor();
             await page.goto(origin + "/sync" + scope);
             const card = page.locator("article").filter({ hasText: "Pending sync" });
@@ -352,7 +352,7 @@ export async function verifyOfflineBrowser(connectionString: string, rollout = f
           await page.reload({ waitUntil: "domcontentloaded" });
           await page.getByRole("button", { name: "Add " + sku, exact: true }).click();
           await page.getByLabel("Cash received (PHP)").fill("200");
-          await page.getByRole("button", { name: "Confirm cash sale" }).click();
+          await page.getByRole("button", { name: "Complete sale" }).click();
           await page.getByText("Saved on this device · Pending sync.", { exact: true }).waitFor();
           await page.goto(origin + "/sync" + scope);
           const card = page.locator("article").filter({ hasText: "Pending sync" });

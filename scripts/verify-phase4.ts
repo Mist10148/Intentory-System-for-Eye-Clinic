@@ -191,6 +191,47 @@ export async function verifyPhase4(connectionString: string) {
       await check(send("POST", path + "/sales", cashier, noncash));
       await check(send("POST", path + "/sales", cashier, { ...noncash, ...key() }), 409);
     }
+    // Sales tax: off by default, frozen on each sale, and never applied to a past day.
+    const today = (await pool.query("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Manila')::date::text AS day")).rows[0].day;
+    const plain = { ...subject, lines: retail, discount: "none" };
+    assert.equal((await check(send("POST", path + "/quote", cashier, plain))).tax, 0);
+    const taxed = (basisPoints: number, included: boolean, from = today) =>
+      send("POST", path + "/tax", owner, { ...key(), basisPoints, included, from });
+    await check(send("POST", path + "/tax", cashier, { ...key(), basisPoints: 1200, included: true, from: today }), 403);
+    await check(taxed(1200, true, "2024-01-01"), 400);
+    await check(taxed(700, false, "2090-01-01"));
+    assert.equal((await check(send("GET", path + "/settings", cashier))).nextTax.basisPoints, 700);
+    await check(taxed(1200, true));
+    const inside = await check(send("POST", path + "/quote", cashier, plain));
+    assert.equal(inside.total, frame.unitPrice, "Tax inside the price leaves the total alone");
+    assert.equal(inside.tax, Math.round(frame.unitPrice * 12 / 112));
+    await check(taxed(1000, false));
+    const added = await check(send("POST", path + "/quote", cashier, { ...subject, lines, discount: "none" }));
+    const frameTax = Math.round(frame.unitPrice / 10), lensTax = Math.round(lens.unitPrice / 10);
+    assert.deepEqual([added.tax, added.total, added.readyTotal],
+      [frameTax + lensTax, frame.unitPrice + lens.unitPrice + frameTax + lensTax, frame.unitPrice + frameTax]);
+    await check(send("POST", path + "/sales", cashier, { ...purchase, ...key() }), 409);
+    const taxedSale = await check(send("POST", path + "/sales", cashier, { ...purchase, ...key(), expectedTotal: added.total, payment: cash(added.total) }));
+    const taxedDetail = await check(send("GET", path + "/sales/" + taxedSale.id, owner));
+    assert.deepEqual([taxedDetail.tax, taxedDetail.taxBasisPoints, taxedDetail.taxIncluded, taxedDetail.balance], [added.tax, 1000, false, 0]);
+    await check(send("POST", path + "/jobs/" + taxedSale.job.id + "/actions", owner, action("cancelled", 1, "Synthetic cancellation")));
+    assert.equal((await check(send("GET", path + "/sales/" + taxedSale.id, owner))).balance, -(lens.unitPrice + lensTax), "Cancelling the job credits its tax too");
+    const walkIn = { shiftId: shift.id, cash: 99999999, leaseId: null, deviceId: null, lines: [{ productId: frame.id, unitPrice: frame.unitPrice, quantity: 1 }] };
+    await check(send("POST", operations + "/sales", cashier, { ...key(), ...walkIn }), 409);
+    const walkInSale = await check(send("POST", operations + "/sales", cashier, { ...key(), ...walkIn, tax: { basisPoints: 1000, included: false } }));
+    assert.equal(walkInSale.total, frame.unitPrice + frameTax);
+    const walkInDetail = await check(send("GET", path + "/sales/" + walkInSale.id, owner));
+    assert.deepEqual([walkInDetail.subtotal, walkInDetail.tax], [frame.unitPrice, frameTax]);
+    // Return the test drawer to where the rest of this check expects it.
+    for (const id of [taxedSale.id, walkInSale.id]) {
+      const record = await check(send("GET", path + "/sales/" + id, owner));
+      await check(send("POST", path + "/sales/" + id + "/correct", owner, { ...key(), reason: "Synthetic return",
+        returnedIssues: record.lines.flatMap((line: { issueId?: string }) => line.issueId ? [line.issueId] : []) }));
+      const credit = await check(send("GET", path + "/sales/" + id, owner));
+      await check(send("POST", path + "/sales/" + id + "/refund", cashier, { ...key(), shiftId: shift.id, paymentId: credit.payments[0].id, amount: -credit.balance, reference: "" }));
+      assert.equal((await check(send("GET", path + "/sales/" + id, owner))).balance, 0);
+    }
+    await check(taxed(0, false));
     const beforeLegacy = await issuedUnits(frame.id);
     const legacy = await check(send("POST", operations + "/sales", cashier, {
       ...key(), shiftId: shift.id, cash: frame.unitPrice, leaseId: null, deviceId: null,
@@ -231,7 +272,7 @@ export async function verifyPhase4(connectionString: string) {
     assert.deepEqual(await check(send("POST", operations + "/shifts/" + shift.id + "/close", cashier, close)), closed);
     assert.equal(closed.expected, 20000 + first.total - refund.amount);
     assert.equal(closed.variance, close.count - closed.expected);
-    assert.equal((await check(send("GET", path + "/shifts/" + shift.id + "/payments", owner))).length, 9);
+    assert.equal((await check(send("GET", path + "/shifts/" + shift.id + "/payments", owner))).length, 13);
     await check(send("GET", path + "/shifts/" + shift.id + "/payments", remote), 403);
     await check(send("POST", path + "/shifts/" + shift.id + "/review", owner, { ...key(), reason: "Synthetic variance checked" }));
     assert.equal((await check(send("GET", path + "/shifts", owner))).find((row: { id: string }) => row.id === shift.id).reviewReason,
