@@ -18,7 +18,7 @@ export const manilaTime = (value: string) => new Intl.DateTimeFormat("en-PH", {
 }).format(new Date(value));
 export const kindLabels: Record<string, string> = {
   sales: "Sales", collections: "Collections", balances: "Balances", jobs: "Jobs",
-  stock: "Stock", purchasing: "Purchasing", transfers: "Transfers", shifts: "Closed shifts",
+  stock: "Stock", transfers: "Transfers", shifts: "Closed shifts",
   original: "Original sale", sale: "Sale correction", job: "Job correction", reserved: "Reserved",
   at_lab: "At lab", ready: "Ready", collected: "Collected", cancelled: "Cancelled",
   in_transit: "In transit", draft: "Draft", cash: "Cash", card: "Card", ewallet: "E-wallet",
@@ -161,9 +161,8 @@ export function ReportRecords({ params, ...props }: ViewProps & { params: URLSea
           const procurement = props.session.actor.owner || roles.includes("counter");
           const destination = ["sales", "collections", "balances"].includes(kind) ? "/sales"
             : kind === "jobs" ? "/jobs" : kind === "shifts" ? "/shifts" : stock && kind === "stock" ? "/inventory"
-            : procurement && kind === "purchasing" ? "/purchasing"
             : procurement && kind === "transfers" ? "/transfers" : "";
-          if (destination) scope.set(({ "/sales": "sale", "/jobs": "job", "/shifts": "shift", "/inventory": "item", "/purchasing": "order", "/transfers": "transfer" })[destination]!, row.recordId);
+          if (destination) scope.set(({ "/sales": "sale", "/jobs": "job", "/shifts": "shift", "/inventory": "item", "/transfers": "transfer" })[destination]!, row.recordId);
           return [destination ? <ReportLink to={destination + "?" + scope} navigate={props.navigate}>{reference}</ReportLink> : reference,
             report.branches.find((branch) => branch.id === row.branchId)?.name, String(row.name ?? kindLabels[String(row.kind)] ?? ""),
             row.day, value];

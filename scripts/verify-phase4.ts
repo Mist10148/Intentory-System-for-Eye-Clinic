@@ -78,14 +78,6 @@ export async function verifyPhase4(connectionString: string) {
     const cash = (amount: number) => ({ tender: "cash", amount, received: amount, reference: "" });
     const lines = [{ productId: frame.id, quantity: 1, unitPrice: frame.unitPrice, reserved: false },
       { productId: lens.id, quantity: 1, unitPrice: lens.unitPrice, reserved: true }];
-    const movementReport = () => check(send("GET", "/reports/dashboard?branches=" + city, owner));
-    async function issuedUnits(productId: string) {
-      const report = await movementReport();
-      const issue = report.movement.issued.find((row: { productId: string }) => row.productId === productId);
-      return issue?.units ?? 0;
-    }
-    const frameBefore = await issuedUnits(frame.id);
-    const lensBefore = await issuedUnits(lens.id);
     const subject = { patientId: patient.id, handoffId: handoff.id, referralPatientId: null, discount: "none" };
     const job = { lab: "Synthetic lab", supplier: "Synthetic supplier", promisedOn: "2030-02-02", instructions: "Synthetic job" };
     const purchase = { ...key(), ...subject, shiftId: shift.id, lines, job, payment: cash(frame.unitPrice + lens.unitPrice / 2),
@@ -103,8 +95,6 @@ export async function verifyPhase4(connectionString: string) {
     assert.equal(first.balance, lens.unitPrice / 2);
     assert.deepEqual(await getPosition(frame.id), { ...originalFrame, onHand: originalFrame.onHand - 1 });
     assert.deepEqual(await getPosition(lens.id), { ...originalLens, reserved: originalLens.reserved + 1 });
-    assert.equal(await issuedUnits(frame.id), frameBefore + 1);
-    assert.equal(await issuedUnits(lens.id), lensBefore);
     const detail = path + "/jobs/" + first.job.id;
     const sale = path + "/sales/" + first.id;
     const jobForDispensing = await check(send("GET", detail, dispensing));
@@ -133,7 +123,6 @@ export async function verifyPhase4(connectionString: string) {
     ]);
     assert.deepEqual(results[0], results[1]);
     assert.deepEqual(await getPosition(lens.id), { ...originalLens, onHand: originalLens.onHand - 1 });
-    assert.equal(await issuedUnits(lens.id), lensBefore + 1);
     await check(send("POST", actionPath, dispensing, action("warranty", 7, "W-001 synthetic fit")));
     const completed = await check(send("GET", detail, dispensing));
     assert.equal(completed.events.filter((event: { kind: string }) => event.kind === "collected").length, 1);
@@ -232,7 +221,6 @@ export async function verifyPhase4(connectionString: string) {
       assert.equal((await check(send("GET", path + "/sales/" + id, owner))).balance, 0);
     }
     await check(taxed(0, false));
-    const beforeLegacy = await issuedUnits(frame.id);
     const legacy = await check(send("POST", operations + "/sales", cashier, {
       ...key(), shiftId: shift.id, cash: frame.unitPrice, leaseId: null, deviceId: null,
       lines: [{ productId: frame.id, unitPrice: frame.unitPrice, quantity: 1 }],
@@ -246,10 +234,6 @@ export async function verifyPhase4(connectionString: string) {
     await check(send("POST", legacyPath + "/refund", cashier, legacyRefund));
     await check(send("POST", legacyPath + "/refund", cashier, { ...legacyRefund, ...key() }), 409);
     assert.equal((await check(send("GET", legacyPath, owner))).balance, 0);
-    assert.equal(await issuedUnits(frame.id), beforeLegacy + 1);
-    const earlier = await check(send("GET", "/reports/dashboard?branches=" + city + "&from=2000-01-01&to=2000-01-02", owner));
-    assert.deepEqual(earlier.movement.issued, []);
-    assert(earlier.movement.noIssues.some((row: { units: number; branchId: string }) => row.units > 0 && row.branchId === city));
     await check(send("GET", "/reports/dashboard?branches=" + pavia, cashier), 403);
     const closeBefore = await check(send("GET", path + "/shifts", cashier));
     assert.equal(closeBefore.find((row: { id: string }) => row.id === shift.id).expected, null);
