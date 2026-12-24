@@ -31,7 +31,7 @@ GRANT UPDATE (cancelled_at, cancelled_by, cancel_reason) ON ops.appointments TO 
 GRANT SELECT, INSERT, DELETE ON ops.exam_drafts TO optical_runtime;
 GRANT SELECT, INSERT ON ops.checkout_prices, ops.counter_shifts,
   ops.offline_leases, ops.retail_sales, ops.retail_sale_lines, ops.retail_cash_payments,
-  ops.offline_counts, ops.count_reviews, ops.offline_commands, ops.offline_resolutions TO optical_runtime;
+  ops.offline_commands, ops.offline_resolutions TO optical_runtime;
 GRANT UPDATE (unit_price) ON ops.checkout_prices TO optical_runtime;
 GRANT UPDATE (closed_at, cash_count, expected_cash, close_summary) ON ops.counter_shifts TO optical_runtime;
 GRANT UPDATE (revoked_at) ON ops.offline_leases TO optical_runtime;
@@ -66,7 +66,3 @@ GRANT SELECT, INSERT ON ops.alert_email_attempts TO optical_runtime;
 GRANT DELETE ON ops.report_snapshots TO optical_runtime;
 GRANT SELECT, INSERT ON ops.audit_log TO optical_runtime;
 GRANT SELECT, INSERT ON ops.request_keys TO optical_runtime;
-GRANT SELECT, INSERT ON ops.import_batches, ops.import_rows TO optical_runtime;
-GRANT UPDATE (undone_at, undone_by) ON ops.import_batches TO optical_runtime;
-GRANT UPDATE (undone_at) ON ops.import_rows TO optical_runtime;
-GRANT EXECUTE ON FUNCTION ops.undo_import_row(uuid,integer) TO optical_runtime;
