@@ -141,12 +141,12 @@ export function Workspace({ token, seedSession, signOut }: {
   const day = new Intl.DateTimeFormat("en-GB", { weekday:"long", day:"numeric", month:"long", timeZone:"Asia/Manila" }).format(new Date());
   const subtitles: Record<string,string> = {
     "/transfers":"Pick an item, then the route. Branch chips show current stock.",
-    "/jobs":context + " · Oldest in each column first",
+    "/jobs":context + ", Oldest in each column first",
     "/analytics":"Revenue and sales across " + context,
-    "/checkout":context + " · Cashier " + session.actor.name,
-    "/shifts":context + " · " + session.actor.name,
+    "/checkout":context + ", Cashier " + session.actor.name,
+    "/shifts":context + ", " + session.actor.name,
     "/patients":exam ? "Optometrist on duty, " + context : context,
-    "/inventory":context + " · Available stock after reservations",
+    "/inventory":context + ", Available stock after reservations",
   };
 
   function discard(action: () => void) {
