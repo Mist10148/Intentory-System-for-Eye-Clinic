@@ -96,13 +96,13 @@ export async function verifyPhase5(connectionString: string) {
     }), 201);
     assert((await check(send("GET", staffPath, owner))).expiredDocument);
     for (const nonOwner of [secondCashier.token, cashier.token, undefined]) {
-      await check(send("GET", staffPath + "/documents/" + doc.id, nonOwner), nonOwner ? 403 : 401);
+      await check(send("POST", staffPath + "/documents/" + doc.id + "/link", nonOwner), nonOwner ? 403 : 401);
     }
-    await check(send("GET", "/staff-records/" + employee2.id + "/documents/" + doc.id, owner), 404);
-    const file = await send("GET", staffPath + "/documents/" + doc.id, owner);
+    await check(send("POST", "/staff-records/" + employee2.id + "/documents/" + doc.id + "/link", owner), 404);
+    const file = await send("GET", (await check(send("POST", staffPath + "/documents/" + doc.id + "/link", owner))).url);
     assert.equal(file.statusCode, 200);
     assert.deepEqual(file.rawPayload, data);
-    assert.equal(file.headers["cache-control"], "no-store");
+    assert.equal(file.headers["cache-control"], "private, no-store");
 
     const operations = staffPath + "/operations";
     for (const agency of ["SSS", "PhilHealth", "Pag-IBIG"]) await check(send("PUT", operations + "/contributions", owner,

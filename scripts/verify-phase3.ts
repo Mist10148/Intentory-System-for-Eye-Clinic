@@ -161,10 +161,10 @@ export async function verifyPhase3(connectionString: string) {
       category: "Old prescription", name: "synthetic.pdf", encounterId: visits[2],
       content: Buffer.from("%PDF-1.4\n% Synthetic test").toString("base64"),
     }));
-    const download = base + `/documents/${attached.id}`;
-    await expect(call("GET", download, cashier), 403);
-    await expect(call("GET", remote + `/documents/${attached.id}`, alternate), 404);
-    const response = await call("GET", download, clinician);
+    const download = base + `/documents/${attached.id}/link`;
+    await expect(call("POST", download, cashier), 403);
+    await expect(call("POST", remote + `/documents/${attached.id}/link`, alternate), 404);
+    const response = await call("GET", (await expect(call("POST", download, clinician))).url);
     assert.equal(response.statusCode, 200);
     assert.match(response.body, /^%PDF-/);
     assert.equal(response.headers["x-content-type-options"], "nosniff");
