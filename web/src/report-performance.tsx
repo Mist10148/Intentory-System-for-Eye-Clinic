@@ -1,12 +1,13 @@
 import { shortDate } from "./clinical-patients";
+import { branchColor, Track } from "./charts";
 import { centavos, pesosInput } from "./counter-forms";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useData } from "./api";
-import { manilaTime, pesos, Pager, ReportLink, ReportTable } from "./reporting";
+import { pesos, Pager, ReportLink, ReportTable } from "./reporting";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 
 const base = "/reports/performance";
-export type TargetRow = { branch: string; cashier: string | null; target: number; actual: number; progress: number };
+export type TargetRow = { branchId?: string; branch: string; cashier: string | null; target: number; actual: number; progress: number };
 type Performance = {
   branches: { id: string; name: string }[]; month: string; asOf: string; synthetic: boolean; rulesEnabled: boolean; page: number;
   targets: TargetRow[];
@@ -19,10 +20,12 @@ type Performance = {
   }[] };
 };
 
-export function TargetsTable({ targets }: { targets: TargetRow[] }) {
-  if (!targets.length) return <p>No targets set for these branches this month.</p>;
-  return <ReportTable title="Branch and cashier sales targets" headings={["Branch", "Cashier", "Target", "Actual", "Progress"]}
-    rows={targets.map((row) => [row.branch, row.cashier ?? "All cashiers", pesos(row.target), pesos(row.actual), row.progress + "%"])} />;
+// One bar for each target. The bar is full when the target is reached.
+export function TargetList({ targets, branches }: { targets: TargetRow[]; branches: { id: string }[] }) {
+  return <ul className="targets">{targets.map((row) => <li key={row.branch + (row.cashier ?? "")}>
+    <span className="target-name"><b>{row.branch}{row.cashier && <small>{row.cashier}</small>}</b><b>{row.progress}%</b></span>
+    <Track value={row.actual} max={row.target} color={row.branchId ? branchColor(branches, row.branchId) : undefined} />
+    <small>{pesos(row.actual)} of {pesos(row.target)}{row.actual >= row.target && ". Target reached"}</small></li>)}</ul>;
 }
 
 export function ReportPerformance({ params, ...props }: ViewProps & { params: URLSearchParams }) {
@@ -37,6 +40,10 @@ export function ReportPerformance({ params, ...props }: ViewProps & { params: UR
   const result = useData<Performance>(base + "?" + url, props.token, props.revision);
   const report = result?.data;
   const reconciliation = report?.reconciliation;
+  const monthName = report && new Date(report.month + "-01T00:00:00Z").toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+  useEffect(() => {
+    if (report) props.setSubtitle(`${props.branchId ? report.branches[0]?.name ?? "" : `${report.branches.length} branches`}, ${monthName}.`);
+  }, [report, monthName]);
   function local(key: string, value: string) {
     const next = new URLSearchParams(params);
     next.set(key, value);
@@ -46,11 +53,16 @@ export function ReportPerformance({ params, ...props }: ViewProps & { params: UR
   return <>
     <RequestMessage error={result?.error || save.error} loading={!result} />
     {report && <>
-      <p className="report-context">{report.branches.map((item) => item.name).join(", ")} · Read {manilaTime(report.asOf)} Manila time</p>
-      <label>Business month<input type="month" value={report.month} onChange={(event) => {
+      <label className="month-choice">Business month<input type="month" value={report.month} onChange={(event) => {
         if (event.target.value) props.navigate(local("month", event.target.value));
       }} /></label>
-      <section className="panel"><TargetsTable targets={report.targets} /></section>
+      <section className="panel"><h2>Sales against target</h2>
+        {report.targets.length === 0 ? <p>No targets set for {report.branches.length === 1 ? "this branch" : "these branches"} in {monthName}.</p> : <>
+          <TargetList targets={report.targets} branches={props.session.branches} />
+          <details><summary>View targets as a table</summary>
+            <ReportTable title="Branch and cashier sales targets" headings={["Branch", "Cashier", "Target", "Actual", "Progress"]}
+              rows={report.targets.map((row) => [row.branch, row.cashier ?? "All cashiers", pesos(row.target), pesos(row.actual), row.progress + "%"])} /></details></>}
+      </section>
       {props.session.actor.owner && <section className="panel">
         <h2>Set a monthly target</h2>
         <form className="report-form-grid" onSubmit={(event) => {
@@ -72,7 +84,8 @@ export function ReportPerformance({ params, ...props }: ViewProps & { params: UR
       </section>}
       {reconciliation && <section className="panel">
         <h2>Commissions</h2>
-        <p>{pesos(reconciliation.total)} for {report.month} · {reconciliation.unruledEvents} sales and corrections with no commission rule on that date</p>
+        <p><b>{pesos(reconciliation.total)}</b> for {monthName}. {reconciliation.unruledEvents === 0 ? "Every sale and correction had a rule on its date."
+          : `${reconciliation.unruledEvents} sales and corrections had no commission rule on their date.`}</p>
         <p>Rules apply from the original sale date. Payments and refunds linked to each sale are listed beside it for checking.</p>
         <ReportTable title="Commission rules" headings={["Branch", "Rule", "Rate", "Starts on"]}
           rows={report.rules.map((rule) => [rule.branch, rule.name, rule.basisPoints / 100 + "%", shortDate(rule.effectiveOn)])} />
@@ -93,8 +106,8 @@ export function ReportPerformance({ params, ...props }: ViewProps & { params: UR
           "Rule", "Commission", "Linked payments", "Linked refunds"]}
           rows={reconciliation.entries.map((row) => [
             <ReportLink to={`/sales?branch=${row.branchId}&sale=${row.saleId}`} navigate={props.navigate}>{row.saleId.slice(0, 8)}</ReportLink>,
-            row.branch, row.cashier, row.day, row.kind === "original" ? "Original sale" : row.kind + " correction", pesos(row.amount),
-            row.rule ? `${row.rule} (${row.effectiveOn})` : "No rule",
+            row.branch, row.cashier, shortDate(row.day), row.kind === "original" ? "Original sale" : row.kind + " correction", pesos(row.amount),
+            row.rule ? `${row.rule}, from ${shortDate(row.effectiveOn!)}` : "No rule",
             row.commission === null ? "—" : pesos(row.commission), pesos(row.linkedPayments), pesos(row.linkedRefunds),
           ])} />
         <Pager page={report.page} total={reconciliation.count} href={(next) => local("page", String(next))} navigate={props.navigate} />
