@@ -52,6 +52,13 @@ Seed the owner-editable diagnosis list with **myopia, hyperopia, astigmatism, pr
 
 **Acceptance.** Record each section for a sample visit and save once. Go back to the visit and confirm that all sections, attachment references and eye tags appear together. Record different diagnoses per eye and an OU diagnosis. Leave optional eye health findings blank on a second visit. Amend a finalized visit and inspect the attributed history.
 
+The app does this as follows.
+
+- **Visual acuity** accepts fractions (20/40, 6/12, with +1 or -2), decimals, J and N near notation, CF and HM with an optional distance, LP, NLP, and F&F, CSM or Not testable for patients who cannot read a chart. Spelling is tidied and notation is never converted.
+- **Autosave.** Typing is kept on the server a moment after each pause, visible only to the person who typed it, for 30 days. It is not part of the record. Reopening the exam brings it back, and saving clears it. If the exam changed meanwhile, the app asks before using the older entry.
+- **Amendments** list which entries changed, with the person, time and reason.
+- **Diagnosis.** The app has no suggested diagnoses. Every entry is chosen or typed by the optometrist.
+
 ## CL-07 · Comparison, prescription and sale
 
 - Show a side-by-side table with current, previous and older checkups. Show changes per field. For example, OD sphere from −2.50 to −2.75 has a signed change of −0.25 D.
@@ -60,6 +67,13 @@ Seed the owner-editable diagnosis list with **myopia, hyperopia, astigmatism, pr
 - Compare the lens and not its notation. When one visit uses plus cylinder and the other minus, compare both in minus form and say so. Measure axis changes around the half circle, so 175 to 5 is 10 degrees. These rules need confirmation from a licensed optometrist before live use.
 - Plot sphere and cylinder for each eye over all visits. Show units, dates and gaps for unrecorded values. Provide the values in a readable table for comparison and children's myopia follow-up.
 - Keep **Copy previous values**. Copy to the current draft and validate copied or newly entered values the same way. Keep the prior visit intact.
+- Let staff pick any two or three signed exams to compare. The latest three are shown first.
 - Print a prescription slip with the issuing optometrist's name and license number. Provide a one-click link from the saved exam to a new sale using the same patient and the authorized prescription handoff. Preserve existing staff permissions when opening checkout.
 
 **Acceptance.** Compare three visits, verify −0.25 D displays without the default highlight and exactly 0.50 D highlights, then modify the threshold and recheck. Show series for both sphere and cylinder on both eyes across all visits. Verify copied values are editable and validated. Print the slip and follow the sale link without losing the patient or prescription reference.
+
+## CL-04 and V1-09 · Reminders and online booking
+
+- **Exam reminders** lists patients of the branch whose next exam is due within 30 days or whose prescription has expired. An optometrist queues one patient or a page. Only patients who agreed to reminders and chose text or email can be queued, once per due date.
+- **Appointments.** Staff open one time or fill a day, close a time, and cancel a booking with a reason. A cancelled place opens again and the booking stays in the calendar.
+- **Public booking** shows only branch names and open times. The link can point at one branch. One phone number can hold three upcoming appointments. The app does not limit requests by address, so the host needs a rate limit before the page is public.
