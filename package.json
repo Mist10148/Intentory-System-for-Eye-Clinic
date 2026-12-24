@@ -19,6 +19,9 @@
     "db:local:stop": "node --env-file-if-exists=.env scripts/local-db.ts stop",
     "db:local:status": "node --env-file-if-exists=.env scripts/local-db.ts status",
     "db:local:reset": "node --env-file-if-exists=.env scripts/local-db.ts reset",
+    "db:backup": "node --env-file-if-exists=.env scripts/backup.ts save",
+    "db:backup:check": "node --env-file-if-exists=.env scripts/backup.ts check",
+    "db:restore": "node --env-file-if-exists=.env scripts/backup.ts restore",
     "db:migrate": "node --env-file-if-exists=.env src/api/db/migrate.ts",
     "db:encrypt": "node --env-file-if-exists=.env src/api/db/encrypt-records.ts",
     "db:seed": "node --env-file-if-exists=.env src/api/db/seed.ts",
@@ -32,7 +35,7 @@
     "check:phase4": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4",
     "check:phase5": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5",
     "check:phase6": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5 --offline-browser",
-    "check:phase7": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5 --offline-browser --phase7",
+    "check:phase7": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5 --offline-browser --phase7 --activity",
     "check:api": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5 --phase7 --activity",
     "check:offline-browser": "node --env-file-if-exists=.env scripts/check-phase0.ts --offline-browser",
     "check:screens": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5 --screens"
@@ -57,6 +60,7 @@
     "playwright": "1.66.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "read-excel-file": "9.3.24",
     "typescript": "5.9.3",
     "vite": "8.4.5"
   }

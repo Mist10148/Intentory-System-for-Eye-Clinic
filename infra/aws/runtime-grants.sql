@@ -66,3 +66,7 @@ GRANT SELECT, INSERT ON ops.alert_email_attempts TO optical_runtime;
 GRANT DELETE ON ops.report_snapshots TO optical_runtime;
 GRANT SELECT, INSERT ON ops.audit_log TO optical_runtime;
 GRANT SELECT, INSERT ON ops.request_keys TO optical_runtime;
+GRANT SELECT, INSERT ON ops.import_batches, ops.import_rows TO optical_runtime;
+GRANT UPDATE (undone_at, undone_by) ON ops.import_batches TO optical_runtime;
+GRANT UPDATE (undone_at) ON ops.import_rows TO optical_runtime;
+GRANT EXECUTE ON FUNCTION ops.undo_import_row(uuid,integer) TO optical_runtime;

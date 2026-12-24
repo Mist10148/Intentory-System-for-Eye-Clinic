@@ -106,6 +106,8 @@ Use business-day bounds in Asia/Manila and explicit branch scopes. Compare the p
 
 Instrument posting errors and retries, payment reconciliation, reminder delivery, inventory projection drift and backup age. Log correlation and record IDs rather than clinical values. Use encrypted transport and storage, scoped access, environment-specific secret management and tested backups. A restore rehearsal checks patient access, posted sale totals, branch balances and in-transit transfers.
 
+Spreadsheet imports (`src/api/ops/imports.ts`) add products, opening stock and patients. The browser reads the file and sends rows, the server checks them, and the same check runs again inside the saving transaction. `ops.import_rows` links each new record to its batch. Undo removes only unused products and patients through `ops.undo_import_row`, so the app's own database login still cannot delete either, and takes back opening stock with a linked movement. See [moving in](PILOT.md).
+
 For a live transition, stage the clinic's agreed catalog, branch opening balances and pending work in a restricted import environment. Map source IDs, SKUs, units and branch names before importing. Preserve opening balance references and reconcile on-hand, reservations, open purchase and transfer quantities, and outstanding customer balances. Import any clinical history only under a clinic-approved migration and retention plan. Test cutover and rollback with synthetic records first.
 
 Confirm deployment and identity provider, counter hardware, online and outage payment procedures, lab exchange, reminder and alert channels, scheduling capacity and pilot volume before making integration commitments. Validate the required offline sales flow on actual counter devices before launch.

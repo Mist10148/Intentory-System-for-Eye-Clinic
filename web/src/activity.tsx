@@ -14,7 +14,7 @@ const records: Record<string, string> = {
   counter_policies: "Discount settings", tax_rates: "Sales tax", billing_accounts: "Billing account", sales_targets: "Sales target",
   commission_rules: "Commission rule", clinical_settings: "Exam settings", diagnoses: "Diagnosis list", staff: "Staff account",
   memberships: "Branch access", staff_records: "Staff record", staff_identifiers: "Government number",
-  alert_settings: "Alert settings", offline_leases: "Offline device", staff_schedules: "Work schedule", staff_attendance: "Attendance", staff_contributions: "Contribution", staff_leave_balances: "Leave allowance", staff_documents: "Staff document",
+  alert_settings: "Alert settings", offline_leases: "Offline device", import_batches: "Spreadsheet import", staff_schedules: "Work schedule", staff_attendance: "Attendance", staff_contributions: "Contribution", staff_leave_balances: "Leave allowance", staff_documents: "Staff document",
   clinical_issuers: "Optometrist license", patients: "Patient", patient_grants: "Patient branch access", patient_relationships: "Family link",
 };
 const names: Record<string, string> = { sku: "SKU", role: "Role", unit_price: "Price", reorder_point: "Reorder point",

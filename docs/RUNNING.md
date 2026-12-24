@@ -61,6 +61,19 @@ Open <http://localhost:5173> and choose one of the three demo accounts: owner, c
 
 To finish, press Ctrl+C in both terminals and run `npm run db:local:stop`. Your data stays in `.local/`.
 
+## Back up the database
+
+```powershell
+npm run db:backup
+npm run db:backup:check
+```
+
+The first command saves an encrypted copy in `.local/backups` and keeps the newest 14. The second restores the newest copy into a temporary database, compares every table, and removes that database. See [backups](PILOT.md#backups) for real data.
+
+## Send real email
+
+Set `SMTP_URL` and `MAIL_FROM` in the server's settings to send [owner alerts](PHASE-5.md#owner-summaries-and-alerts) by email. The demo sends nothing, even when they are set.
+
 ## Check your changes
 
 ```powershell
@@ -72,7 +85,7 @@ npm run check:phase7
 
 The checks use a separate `optical_test` database, so your demo data is safe. They copy it, test the copy, then remove the copy. Set `PG_BIN` in `.env` to the PostgreSQL `bin` folder if `pg_dump` is not on your PATH, for example `PG_BIN="C:/Program Files/PostgreSQL/16/bin"`.
 
-`check:phase7` runs everything in one pass. `npm run check:api`, `npm run check:offline-browser` and `npm run check:screens` cover the same checks in three parts that can run at the same time in separate terminals.
+`check:phase7` runs everything in one pass, including imports and a backup restore. `npm run check:api`, `npm run check:offline-browser` and `npm run check:screens` cover the same checks in three parts that can run at the same time in separate terminals.
 
 ## If something goes wrong
 

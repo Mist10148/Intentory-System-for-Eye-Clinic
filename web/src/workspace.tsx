@@ -22,6 +22,7 @@ import { ReportRecords } from "./reporting";
 import { StaffRecords } from "./staff-records";
 import { ReportAnalytics } from "./report-analytics";
 import { ReportPerformance } from "./report-performance";
+import { Imports } from "./imports";
 import { OwnerAlerts } from "./owner-alerts";
 
 export type ViewProps = {
@@ -196,7 +197,7 @@ export function Workspace({ token, seedSession, signOut }: {
   const headings: Record<string, string> = {
     "/dashboard": "Dashboard", "/report-records": "Report records",
     "/staff-records": "Staff records", "/my-attendance": "My attendance", "/access":"Access management",
-    "/analytics": "Analytics", "/performance": "Targets and commissions", "/owner-alerts": "Owner alerts", "/activity": "Activity log",
+    "/analytics": "Analytics", "/performance": "Targets and commissions", "/owner-alerts": "Owner alerts", "/activity": "Activity log", "/imports": "Import records",
     "/branches": "Branches", "/inventory": "Inventory", "/ledger": "Stock ledger",
     "/purchasing": "Purchasing", "/transfers": "Stock transfers",
     "/patients": "Patient records", "/handoffs": "Prescription handoffs", "/appointments": "Appointments", "/reminders": "Exam reminders", "/clinical-admin": "Clinical settings",
@@ -209,7 +210,7 @@ export function Workspace({ token, seedSession, signOut }: {
   const secondary = [
     [owner,"/dashboard","Dashboard"],
     [owner,"/staff-records","Staff records"], [manageAccess,"/access","Access management"],
-    [owner,"/analytics","Analytics"], [owner,"/performance","Targets and commissions"], [owner,"/owner-alerts","Owner alerts"], [owner,"/activity","Activity log"],
+    [owner,"/analytics","Analytics"], [owner,"/performance","Targets and commissions"], [owner,"/owner-alerts","Owner alerts"], [owner,"/activity","Activity log"], [owner || canFindPatients,"/imports","Import records"],
     [true,"/branches","Branches"], [canReadStock,"/inventory","Inventory"], [canReadStock,"/purchasing","Purchasing"],
     [canReadStock,"/transfers","Transfers"], [canReadStock,"/ledger","Stock ledger"], [canFindPatients,"/patients","Patients"],
     [owner || hasRole(["optometrist"]),"/eye-exams","Eye exams"], [canHandOff,"/handoffs","Prescription handoffs"], [canSchedule,"/appointments","Appointments"],
@@ -260,7 +261,7 @@ export function Workspace({ token, seedSession, signOut }: {
       </div>
           <span className="role-tag">{owner ? "Owner" : labels.join(", ") || "Staff"}</span>
           <select aria-label="Active branch" value={selected?.id || ""} onChange={(event) => {
-          const reporting = ["/dashboard", "/analytics", "/report-records", "/performance", "/owner-alerts"].includes(section);
+          const reporting = ["/dashboard", "/analytics", "/report-records", "/performance", "/owner-alerts", "/imports"].includes(section);
           const filters = new URLSearchParams(reporting ? route.search : "");
           for (const key of ["branch", "compare", "page", "record", "positionBranch"]) filters.delete(key);
           if (event.target.value) filters.set("branch", event.target.value);
@@ -295,6 +296,7 @@ export function Workspace({ token, seedSession, signOut }: {
           : section === "/ledger" && canReadStock ? <Ledger key={route.href} {...props} params={route.searchParams} />
           : section === "/patients" && canFindPatients ? <Patients {...props} params={route.searchParams} />
           : section === "/handoffs" && canHandOff ? <Handoffs key={route.href} {...props} params={route.searchParams} />
+          : section === "/imports" && (owner || canFindPatients) ? <Imports key={section + effectiveBranch + route.searchParams.get("kind")} {...props} params={route.searchParams} />
           : section === "/my-attendance" ? <MyAttendance key={route.href} {...props} />
           : section === "/reminders" && hasRole(["optometrist"]) ? <Recalls key={route.href} {...props} />
           : section === "/appointments" && canSchedule ? <Appointments key={route.href} {...props} />
