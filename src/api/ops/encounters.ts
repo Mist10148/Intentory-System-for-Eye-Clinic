@@ -6,6 +6,7 @@ import { auditPatient, branchParams, branchRole, clinicalParams, clinicalRoles, 
 import { examSections, newCorrection, type ExamData } from "./exam-fields.ts";
 import { createOnce } from "./create-once.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
+import { compareRefraction, parseDiopter } from "./prescription-values.ts";
 import { requiredText } from "./procurement.ts";
 import { body, idParams, object, text, uuid } from "./validation.ts";
 
@@ -25,6 +26,7 @@ const visitFields = { visitDate: dateField, data: object({
   }) },
 }) };
 
+const cylinder = /Cylinder$/;
 const byKey = new Map(fields.map((field) => [field.key, field]));
 export const latestVisit = `e.id,e.patient_id AS "patientId",e.branch_id AS "branchId",
   e.clinician_id AS "clinicianId",e.visit_date::text AS "visitDate",e.status,e.version`;
@@ -44,10 +46,10 @@ async function prepareData(db: Db, data: ExamData, previous?: ExamData) {
       throw new OperationError(400, "Review the checkup fields.");
     }
     if (typeof input !== "string") continue;
-    const value = input.trim();
+    const value = field.kind === "diopter" ? input.trim().replace("\u2212", "-") : input.trim();
     data.values[key] = value;
     if (!value) continue;
-    const valid = field.kind === "diopter" ? /^[+-]?\d{1,3}(\.\d{1,2})?$/.test(value)
+    const valid = field.kind === "diopter" ? parseDiopter(value, cylinder.test(key) ? "cylinder" : "sphere") !== null
       : field.kind === "axis" ? /^\d{1,3}$/.test(value) && Number(value) >= 1 && Number(value) <= 180
       : field.kind === "number" ? /^\d{1,3}(\.\d{1,2})?$/.test(value) && Number(value) > 0
       : field.kind === "select" ? field.choices?.includes(value) : true;
@@ -56,7 +58,7 @@ async function prepareData(db: Db, data: ExamData, previous?: ExamData) {
   for (const prefix of ["old", "objective", "subjective", "new"]) {
     for (const eye of ["OD", "OS"]) {
       const cyl = data.values[prefix + eye + "Cylinder"];
-      if (typeof cyl === "string" && cyl && Number(cyl) !== 0 && !data.values[prefix + eye + "Axis"]) {
+      if (typeof cyl === "string" && parseDiopter(cyl, "cylinder") && !data.values[prefix + eye + "Axis"]) {
         throw new OperationError(400, `Enter the ${eye} axis for the ${prefix} correction.`);
       }
     }
@@ -86,14 +88,23 @@ async function prepareData(db: Db, data: ExamData, previous?: ExamData) {
 function compare(data: { data: ExamData }[], threshold: number) {
   return data.slice(0, 3).map((row, index) => {
     const previous = data[index + 1];
+    const entry = (visit: { data: ExamData }, eye: string) => ["Sphere", "Cylinder", "Axis"].map((part) =>
+      String(visit.data.values[eye + part] ?? "")) as [string, string, string];
+    const refractions = new Map(["old", "objective", "subjective", "new"].flatMap((prefix) => ["OD", "OS"].map((eye) =>
+      [prefix + eye, previous && compareRefraction(entry(row, prefix + eye), entry(previous, prefix + eye))] as const)));
     return fields.flatMap((field) => {
       const current = row.data.values[field.key];
       const before = previous?.data.values[field.key];
       if (current === undefined && before === undefined) return [];
-      const numeric = field.kind === "diopter" || field.kind === "axis" || field.kind === "number";
-      const delta = numeric && current !== undefined && current !== "" && before !== undefined && before !== ""
-        ? Math.round((Number(current) - Number(before)) * 100) / 100 : null;
+      const [, eye, part] = /^(.*(?:OD|OS))(Sphere|Cylinder|Axis)$/.exec(field.key) ?? [];
+      const refraction = eye ? refractions.get(eye) : undefined;
+      const value = (input?: string | boolean) => typeof input !== "string" || !input ? null
+        : field.kind === "diopter" ? parseDiopter(input) : field.kind === "number" ? Number(input) : null;
+      const [now, then] = [value(current), value(before)];
+      const delta = part ? refraction?.[part.toLowerCase() as "sphere" | "cylinder" | "axis"] ?? null
+        : now === null || then === null ? null : Math.round((now - then) * 100) / 100;
       return [{ key: field.key, label: field.label, current: current ?? null, before: before ?? null, delta,
+        converted: refraction?.converted ?? false,
         highlight: field.kind === "diopter" && delta !== null && Math.abs(delta) >= threshold }];
     });
   });
@@ -292,8 +303,14 @@ export function registerEncounters(app: FastifyInstance, pool: Pool, currentActo
           return { id: previous.rows[0].id };
         }
         const values = current.data.values;
-        if (!["newODSphere", "newOSSphere", "newODCylinder", "newOSCylinder", "followUp"].every((key) => Boolean(values[key]))) {
-          throw new OperationError(400, "Enter both eyes' sphere and cylinder and select a follow-up interval.");
+        if (!["newODSphere", "newOSSphere", "followUp"].every((key) => Boolean(values[key]))) {
+          throw new OperationError(400, "Enter both eyes' sphere and select a follow-up interval. Use PL for plano.");
+        }
+        for (const eye of ["OD", "OS"]) {
+          // An axis on its own usually means the cylinder was missed.
+          if (values["new" + eye + "Axis"] && !parseDiopter(String(values["new" + eye + "Cylinder"] ?? ""), "cylinder")) {
+            throw new OperationError(400, `Enter the ${eye} cylinder or clear its axis.`);
+          }
         }
         const issuer = await db.query<{ name: string; license: string }>(
           "SELECT s.name,i.license FROM ops.staff s JOIN ops.clinical_issuers i ON i.staff_id=s.id WHERE s.id=$1", [actor.id],

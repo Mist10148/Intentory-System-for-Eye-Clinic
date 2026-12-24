@@ -5,6 +5,7 @@ import { counterPath, counterRoute, JobFields, jobFrom, PatientPicker, paymentFr
 import type { Shift } from "./offline-store";
 import { money, timestamp } from "./procurement";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
+import { cylinderText } from "../../src/api/ops/prescription-values";
 
 const labels: Record<string, string> = {
   reserved: "Ordered / Reserved", at_lab: "At lab", ready: "Ready", collected: "Collected", cancelled: "Cancelled",
@@ -100,7 +101,7 @@ function JobDetail({ props, id, canWork, canReview, canCounter }: { props: ViewP
       <div className="table-region" tabIndex={0} role="region" aria-label="Production prescription">
         <table><thead><tr><th>Eye</th><th>Sphere</th><th>Cylinder</th><th>Axis</th><th>Add</th><th>Prism</th><th>PD</th><th>Segment</th></tr></thead>
           <tbody>{["OD", "OS"].map((eye) => <tr key={eye}><th scope="row">{eye}</th>
-            {["Sphere", "Cylinder", "Axis", "Add", "Prism", "Pd", "Segment"].map((field) => <td key={field}>{job.rx?.["new" + eye + field] ?? "—"}</td>)}
+            {["Sphere", "Cylinder", "Axis", "Add", "Prism", "Pd", "Segment"].map((field) => <td key={field}>{(field === "Cylinder" ? cylinderText(job.rx ?? {}, eye) : job.rx?.["new" + eye + field]) || "—"}</td>)}
           </tr>)}</tbody></table>
       </div>{job.rx.newTotalPd && <p>Total PD · {job.rx.newTotalPd} mm</p>}
       {job.rx.newLens && <p>Lens · {job.rx.newLens}</p>}{job.instructions && <p>{job.instructions}</p>}
