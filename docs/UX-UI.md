@@ -82,3 +82,10 @@ The transfer preview shows available units at both ends. Save a draft, dispatch 
 Show the selected patient above other directory results. Use separate patient and eye-exam destinations, retaining the active patient when entering Eye exams. Put right and left eye readings first. Show the previous finalized values beneath each input. Expand Complete visit record for encounter history, diagnoses and other measurements. The current prescription has a lens diagram, detailed values, printable slip and sales handoff.
 
 Walk-in cash remains available offline on prepared devices. A card or e-wallet choice starts the online payment review. Offer a half deposit for made-to-order components after the quote. Keep the drawer count blind until close and list sales, noncash receipts and refund counts alongside it.
+
+## Shared pieces
+
+- Colours, status pairs and type live in `web/src/tokens.css`. Screen styles use those names and add no colours of their own.
+- `confirmAction` in `web/src/dialog.tsx` asks before typed work is lost or an action cannot be taken back. The safe choice comes first, Escape means the safe choice, and focus returns to the control that opened it. Do not use the browser's own `alert` or `confirm`.
+- `Pager` shows which rows are on screen and how many exist, so a long list is never cut off without saying so.
+- `RequestMessage` covers loading and errors. When the server cannot be reached it says so and tells the person what to do.
