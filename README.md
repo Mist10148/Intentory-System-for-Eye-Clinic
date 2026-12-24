@@ -12,6 +12,8 @@ Use the [Phase 7 rollout guide](docs/PHASE-7.md) for the synthetic release suite
 
 Use the [Phase 5 walkthrough](docs/PHASE-5.md) for dashboard drilldowns, staff operations, targets, owner alerts, analytics and actual report exports.
 
+For a fresh Supabase project, follow the [database bootstrap guide](docs/SUPABASE.md) and paste [db/supabase-bootstrap.sql](db/supabase-bootstrap.sql) into the SQL Editor.
+
 | Document | Use it to |
 | --- | --- |
 | [Product requirements](docs/PRD.md) | Understand release scope, roles, feature IDs and acceptance criteria. |
