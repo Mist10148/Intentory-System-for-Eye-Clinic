@@ -65,6 +65,7 @@ label.check { display: inline-flex; align-items: center; gap: 10px; min-height: 
 /* Panels, tables and small pieces */
 .panel, .table-region, .counter-metric { min-width: 0; border: var(--card-line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow); }
 .panel { padding: var(--pad); }
+#content > .panel + .panel { margin-top: var(--gap); }
 .panel p { margin-block: 6px; }
 .editor, .item-detail { margin-bottom: var(--gap); }
 .editor h2 { margin-bottom: 14px; }
@@ -163,13 +164,20 @@ nav a:where(:not(.pager a)):hover, #workspace-nav summary:hover { color: var(--i
 nav a[aria-current], nav a[aria-current]:hover { font-weight: 600; color: var(--on); background: var(--primary); }
 #workspace-nav summary::before { order: 1; margin-left: auto; }
 #workspace-nav :focus-visible { outline-offset: -3px; }
+.theme-choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; margin: 8px 4px; padding: 3px; border-radius: var(--rc); background: var(--track); }
+.theme-choice button { min-height: 44px; padding: 0 6px; font: 500 var(--t2)/1.2 var(--body); color: var(--ink); background: none; border-radius: 8px; }
+.theme-choice button:last-child { grid-column: 1 / -1; }
+.theme-choice button:not(:disabled):hover { background: var(--hover); }
+.theme-choice button[aria-pressed=true], .theme-choice button[aria-pressed=true]:hover { font-weight: 600; color: var(--soft-ink); background: var(--surface); box-shadow: 0 1px 3px #2b1b2633; }
+.phone-who { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 4px 4px; border-top: 1px solid var(--border); }
+.phone-who small { display: block; }
 .who { margin-top: auto; padding: 0 10px; font-size: var(--t2); color: var(--muted); }
 .workspace-body { min-width: 0; }
 .shell-header { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 8px 32px; background: var(--surface); border-bottom: 1px solid var(--border); }
 .mobile-mark { display: none; }
 .header-actions { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; }
 .header-actions select { width: auto; max-width: 100%; font-weight: 600; background-color: var(--surface); order: -1; }
-.header-actions .bell { margin-left: auto; }
+.header-actions .role-tag { margin-right: auto; }
 .demo-tag { font-weight: 400; color: var(--muted); background: none; border: 1px dashed var(--control); }
 .role-tag { color: var(--info); background: var(--info-soft); }
 .sync-indicator[data-online=false] { color: var(--late); background: var(--late-soft); }
@@ -212,14 +220,14 @@ main > label { margin-bottom: 16px; }
 .kpis small { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .kpis > a { position: relative; }
 .kpis .spark { position: absolute; top: calc(var(--pad) - 4px); right: var(--pad); }
-.overview { display: grid; gap: var(--gap); grid-template: "branches attention" auto "trend attention" auto "targets progress" auto / minmax(0, 1.75fr) minmax(0, 1fr); align-items: start; }
+.overview { display: grid; gap: var(--gap); grid-template: "branches attention" auto "trend attention" 1fr "targets progress" auto / minmax(0, 1.75fr) minmax(0, 1fr); align-items: start; }
 .branches-today { grid-area: branches; }
 .attention { grid-area: attention; }
 .sales-trend { grid-area: trend; }
 .progress { grid-area: progress; }
 .dashboard-targets { grid-area: targets; }
 .count { display: inline-block; min-width: 24px; margin-left: 10px; padding: 0 7px; border-radius: 99px; font: 600 var(--t1)/24px var(--body); text-align: center; color: var(--soft-ink); background: var(--soft); vertical-align: 2px; }
-.meter { display: grid; grid-template-columns: 68px minmax(0, 1fr); align-items: center; gap: 12px; }
+.meter { display: grid; gap: 6px; }
 .meter b { font-weight: 600; }
 .wide-cell { width: 34%; }
 .fold-table tbody th { white-space: nowrap; }
@@ -592,11 +600,24 @@ button.sort:hover { color: var(--ink); text-decoration: underline; }
   .phone-tabs a[aria-current], .phone-tabs a[aria-current]:hover { font-weight: 600; color: var(--soft-ink); background: var(--soft); }
   .phone-more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; max-height: 60dvh; overflow: auto; padding-bottom: 8px; }
   .phone-more[hidden] { display: none; }
+  .phone-more .theme-choice { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 6px 0; }
+  .phone-more .theme-choice button:last-child { grid-column: auto; }
   .phone-cart { position: fixed; inset: auto 0 calc(65px + env(safe-area-inset-bottom)); z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px; font-weight: 600; background: var(--surface); border-top: 1px solid var(--border); box-shadow: 0 -6px 18px #0000001a; }
   .checkout-layout { padding-bottom: 60px; }
   .stock-cards { display: grid; gap: 12px; }
   .branch-stock-table { display: none; }
   .stock-editors { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 621px) { .phone-who button { display: none; } }
+/* On phones the header is one row. Signing out moves to More, and the Sales tab opens a new sale. */
+@media (max-width: 620px) {
+  .shell-header, .header-actions { flex-wrap: nowrap; gap: 10px; }
+  .shell-header:has([data-online=false]), [data-online=false] > *, .header-actions:has([data-online=false]) { flex-wrap: wrap; }
+  .mobile-mark { display: block; }
+  .mobile-mark .mark { padding: 0; font-size: 0; }
+  .header-actions > :is(.role-tag, .staff, button:not(.bell)) { display: none; }
+  .header-actions select { flex: 1 1 120px; min-width: 0; }
+  .header-actions .demo-tag { position: absolute; left: 50%; bottom: -11px; padding: 0 9px; border-style: solid; border-color: var(--border); background: var(--surface); transform: translateX(-50%); }
 }
 @media (max-width: 760px) { .phone-only { display: inline-flex; } }
 @media (max-width: 600px) {

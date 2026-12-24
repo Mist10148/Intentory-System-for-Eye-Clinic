@@ -39,6 +39,8 @@ This file records what has been decided for the redesign and why. Read it before
 | D-25 | 2026-12-24 | Use Hanken Grotesk for text and numbers, and Ysabeau Office for headings. | Both use the Open Font License. The old code font is gone, because Hanken Grotesk lines up numbers well. | Claude | Active |
 | D-26 | 2026-12-24 | Rewrite `app.css` as one ordered file, with eight text sizes and all colors in `tokens.css`. | The old file had layers that overrode each other and 26 font sizes. | Claude | Active |
 | D-27 | 2026-12-24 | Use the dark theme on screens only. | Printouts stay light without extra rules. | Claude | Active |
+| D-28 | 2026-12-24 | Dashboard and Analytics were built before the menu | The chart pieces could only be tested inside real screens | Claude | Active |
+| D-29 | 2026-12-24 | On phones, Sign out and New sale leave the header | Sign out is in More, and the Sales tab opens a new sale. The branch, connection, demo label and alerts stay in one row | Claude | Active |
 
 The current [DESIGN.md](../../DESIGN.md) records the look before the redesign. It is a reference, not a rule. Replace it once a direction is chosen.
 

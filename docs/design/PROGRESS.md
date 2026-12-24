@@ -5,7 +5,7 @@ Read this first when a session starts or restarts. Update it after every branch.
 ## Now
 
 - **Stage:** 3, build
-- **Current branch:** `design/charts`
+- **Current branch:** `design/sales`
 - **Next step:** build in the order of the [branch plan](BRANCH-PLAN.md)
 - **Waiting for the owner:** nothing
 
@@ -27,6 +27,9 @@ Read this first when a session starts or restarts. Update it after every branch.
 | Branch | What it changes | Checks | Merged into `design_prototype` |
 | --- | --- | --- | --- |
 | `design/foundation` | Fonts, color and size tokens, one ordered stylesheet, theme set before first paint | Build, screens, offline browser | Yes |
+| `design/charts` | Shared chart pieces, display choice | With the next row | Yes |
+| `design/dashboard-analytics` | Dashboard, Dates and more figures, Analytics, targets, the two new comparisons | Build, screens (all report checks and dashboard widths) | Yes |
+| `design/navigation` | Theme choice, one-row phone header, Sign out under More on phones | Build, screens, offline browser | Yes |
 
 ## Problems and things not verified
 

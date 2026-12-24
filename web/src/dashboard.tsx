@@ -3,7 +3,7 @@ import { api, ApiError, query } from "./api";
 import { Bars, branchColor, Delta, LineChart, Spark, Stack, Track } from "./charts";
 import { TargetList, type TargetRow } from "./report-performance";
 import { pesos, quantity, reportFilters, ReportLink, ReportTable, wholePesos, type ReportContext } from "./reporting";
-import { useDisplay } from "./theme";
+import type { useDisplay } from "./theme";
 import { shortDate } from "./clinical-patients";
 import type { ViewProps } from "./workspace";
 
@@ -181,12 +181,11 @@ function MoreFigures({ report, records, recordScope, custom, preset, display, pa
   </div>;
 }
 
-export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchParams }) {
+export function Dashboard({ params, display, ...props }: ViewProps & { params: URLSearchParams; display: ReturnType<typeof useDisplay> }) {
   const [revision, setRevision] = useState(0);
   const filters = reportFilters(props.branchId, params, "14d");
   const { data: report, loading, error, stale, minutes } = useDashboardReport(
     "/reports/dashboard?" + filters, props.token, props.revision + revision);
-  const display = useDisplay();
   const [more, setMore] = useState(() => {
     try { return sessionStorage.getItem(moreKey) === "true"; } catch { return false; }
   });
