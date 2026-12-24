@@ -518,22 +518,13 @@ tbody th {color:var(--ink)}
 .forecast div {flex:1 1 180px;padding:16px;background:var(--bg);border-radius:12px;text-align:center;color:var(--muted)}
 .forecast strong {display:block;color:var(--navy);font-size:36px;line-height:1.25}
 .patient-list {display:grid;gap:8px}
-.patient-list article {display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:14px;padding:12px 16px}
-.patient-list article p {grid-column:2;color:var(--muted);margin:0}
-.patient-list article button {grid-column:3;grid-row:1/3}
 .avatar {width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-size:15px;background:var(--info-soft);color:var(--navy);font-weight:700;grid-row:1/3}
-.lenses {display:flex;justify-content:center;text-align:center;gap:26px;margin:16px 0;flex-wrap:wrap}
-.lens {position:relative;display:grid;align-content:center;background:var(--lens);border:3px solid var(--navy);border-radius:50%;width:170px;height:170px;font-size:13px;margin-top:8px}
-.lens strong {font-size:40px;line-height:1.2;letter-spacing:-.03em}
-.lenses>div:first-child .lens:after {content:"";position:absolute;top:50%;left:100%;height:4px;width:30px;background:var(--navy)}
 [data-view="/shifts"] .editor {max-width:680px}
 [data-view="/shifts"] .editor input[type=number] {font:600 26px var(--mono)}
 [data-view="/patients"] .toolbar[role=group] button {border-radius:999px}
 [data-view="/patients"] .clinical-group legend {font-size:15px;font-weight:700;color:var(--navy)}
 @media(max-width:600px) {
  .lenses>div:first-child .lens:after {display:none}
- .patient-list article {grid-template-columns:auto 1fr}
- .patient-list article button {grid-column:2;grid-row:auto;justify-self:start}
  .header-actions {width:100%}
  .header-actions select {flex-basis:100%;order:1}
  .header-actions .staff {margin-left:auto}
@@ -584,18 +575,11 @@ tbody th {color:var(--ink)}
 .stepper input::-webkit-inner-spin-button {appearance:none}
 .transfer-quick section:last-child>button,.shift-review form button,.inventory-search,.inventory-search input {width:100%}
 .inventory-tools {margin:16px 0}
-.patient-record {grid-template-columns:minmax(255px,31%) minmax(0,1fr)}
-.patient-record aside {display:contents}
-.patient-record aside>:not(.patient-list) {grid-column:1/-1;margin:0}
-.patient-search label {flex:1 1 200px}
-.patient-list {max-height:70vh;overflow:auto}
 .patient-choice,.patient-heading {display:flex;align-items:center;gap:12px;text-align:left}
 .patient-choice {background:var(--surface);color:var(--navy);border:1px solid var(--border);padding:14px;border-radius:14px;white-space:normal}
 .patient-choice small,.cart-line small {display:block;font-size:13px;font-weight:400;margin-top:4px}
-.patient-choice[aria-pressed=true],.patient-choice:hover {color:white;background:var(--navy)}
 .patient-heading {flex-wrap:wrap}
 .patient-heading p,.patient-heading h2 {margin:0}
-.patient-heading .badge {margin-left:auto}
 .patient-tabs button,.cats button {border-radius:28px;font-size:14px;padding:8px 14px}
 .patient-tabs {gap:6px}
 .chart-content,.eye-row>* {min-width:0}
@@ -629,11 +613,9 @@ tbody th {color:var(--ink)}
 @media(min-width:1000px){.checkout-layout {grid-template-columns:minmax(0,1.22fr) minmax(350px,1fr)}}
 @media(max-width:980px){
  .patient-record,.shift-review,.transfer-quick,.checkout-layout {grid-template-columns:minmax(0,1fr)}
- .patient-record .patient-list {max-height:370px}
 }
 
 .patient-choice {justify-content:flex-start}
-.patient-choice[aria-pressed=true] {order:-1}
 .patient-heading,.exam-editor .panel,.rx-card,.transfer-history {margin-bottom:16px}
 .patient-tabs button.secondary {border-color:var(--border)}
 .exam-record:has(.exam-editor) :is(.patient-tabs,.back-search) {display:none}
@@ -687,3 +669,70 @@ tbody th {color:var(--ink)}
 .confirm .actions {justify-content:flex-end;margin-top:20px}
 .pager {display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:12px 0 0;border:0;background:none;color:var(--muted);font-size:13.5px}
 .pager span {margin-right:auto}
+
+/* Patients */
+.page-heading:has(.heading-tools:not(:empty)) {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);align-items:end;column-gap:20px}
+.page-heading:has(.heading-tools:not(:empty)) :is(h1,.eyebrow) {grid-column:1}
+.page-heading:has(.heading-tools:not(:empty)) .eyebrow {grid-row:1}
+.heading-tools:empty {display:none}
+.heading-tools {grid-column:2;grid-row:1/3}
+.page-search {width:100%;min-height:44px}
+.patient-record {grid-template-columns:minmax(0,318px) minmax(0,1fr);gap:22px}
+.patient-directory {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+.patient-list {gap:10px}
+.patient-choice {min-height:64px;padding:12px 14px;gap:14px;border-radius:12px;font-size:15px}
+.patient-choice:hover {background:var(--surface);color:var(--navy);border-color:var(--navy)}
+.patient-choice[aria-pressed=true] {color:var(--surface);background:var(--navy);border-color:var(--navy)}
+.patient-choice[aria-pressed=true] small {color:inherit}
+.patient-choice[aria-pressed=true] .avatar {background:var(--surface)}
+.patient-choice small {font-size:13.5px;font-weight:500;margin-top:2px}
+.avatar {flex:none}
+.avatar.large {width:64px;height:64px;font-size:22px}
+.chart-content {display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.chart-content>:is(.toolbar,.panel,.patient-heading) {margin-bottom:0}
+.patient-card .patient-heading {gap:16px;margin:0}
+.patient-card .patient-heading h2 {font-size:24px}
+.patient-card .actions {margin:16px 0 0}
+.patient-facts {display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin:18px 0 0}
+.patient-facts dt,.patient-notes>span {font-size:13.5px;color:var(--muted);font-weight:400}
+.patient-facts dd {margin:0;overflow-wrap:anywhere}
+.patient-notes {margin-top:16px}
+.patient-notes p {margin:0}
+.rx-status {display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.card-pair {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;align-items:start}
+.mono,.visit-line time {font-family:var(--mono)}
+.lenses {display:flex;justify-content:center;text-align:center;gap:26px;margin:16px 0}
+.lenses b {font-size:14px;color:var(--muted)}
+.lens {position:relative;display:grid;align-content:center;gap:2px;background:var(--lens);border:5px solid var(--navy);border-radius:50%;width:170px;height:170px;font:500 16px var(--mono);margin-top:10px}
+.lens strong {font:500 40px/1 Figtree,system-ui,sans-serif;letter-spacing:-.04em}
+.lenses>div:first-child .lens:after {content:"";position:absolute;top:calc(50% - 2px);left:calc(100% + 4px);height:5px;width:28px;background:var(--navy)}
+.lens-caption {text-align:center;font-size:13px;color:var(--muted)}
+.visit-line {list-style:none;margin:8px 0 0;padding:0}
+.visit-line li {display:grid;grid-template-columns:104px 1fr;gap:38px;min-height:44px;position:relative;align-items:center}
+.visit-line li:before {content:"";position:absolute;left:112px;top:calc(50% - 6px);width:12px;height:12px;border-radius:50%;background:var(--navy);outline:4px solid var(--info-soft)}
+.visit-line time {font-size:13px;color:var(--muted)}
+.card-pair .panel p {line-height:1.5}
+.card-pair .link {min-height:44px}
+.order-track {display:flex;gap:6px;margin-top:14px}
+.order-track span {flex:1;padding-top:16px;font-size:13px;color:var(--muted);background:linear-gradient(var(--border),var(--border)) 0 0/100% 8px no-repeat}
+.order-track span[data-done=true] {background-image:linear-gradient(var(--navy),var(--navy))}
+.order-track span:nth-child(2) {text-align:center}
+.order-track span:last-child {text-align:right}
+.form-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px;margin-top:18px}
+.field {display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label,.field-label {display:block;font-weight:600;font-size:14px;color:var(--ink)}
+.field .segmented {margin:0;border-radius:10px;padding:3px}
+.field .segmented button {min-height:40px;font-size:14px;font-weight:600}
+.field [aria-invalid=true] {border-color:var(--late)}
+.field.notes {margin-top:16px}
+.required {font-weight:500;color:var(--muted);font-size:12px;margin-left:8px}
+.field-error {color:var(--late);font-size:13.5px;font-weight:600;margin:0}
+.more-fields {margin-top:16px}
+.more-fields summary {cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+@media(max-width:980px){ .patient-record {grid-template-columns:minmax(0,1fr)} .patient-list {max-height:330px;overflow:auto} }
+@media(max-width:600px){
+ .page-heading:has(.heading-tools:not(:empty)) {display:flex;align-items:stretch;gap:8px}
+ .page-heading:has(.heading-tools:not(:empty)) .heading-tools {order:-1}
+ .lenses {gap:12px} .lens {width:clamp(118px,38vw,170px);height:clamp(118px,38vw,170px);font-size:13px} .lens strong {font-size:30px}
+ .lenses>div:first-child .lens:after {display:block;width:14px}
+}

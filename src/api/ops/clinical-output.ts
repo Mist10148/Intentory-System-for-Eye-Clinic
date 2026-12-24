@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { inTransaction } from "./access.ts";
-import { auditPatient, branchParams, branchRole, clinicalParams, clinicalRoles, patientFor, type ClinicalParams, type Db } from "./clinical-access.ts";
+import { auditPatient, branchParams, branchRole, clinicalParams, clinicalRoles, patientFor, viewRole, type ClinicalParams, type Db } from "./clinical-access.ts";
 import { visitFor } from "./encounters.ts";
 import { createOnce } from "./create-once.ts";
 import { fileLink } from "./file-links.ts";
@@ -52,7 +52,7 @@ export function registerClinicalOutput(app: FastifyInstance, pool: Pool, current
     const { branchId, id } = request.params;
     const actor = await currentActor(request);
     return inTransaction(pool, async (db) => {
-      await branchRole(db, actor, branchId, clinicalRoles);
+      await viewRole(db, actor, branchId, clinicalRoles);
       const patient = await patientFor(db, id, branchId, true);
       const { rows } = await db.query<Rx>(
         `SELECT ${rxColumns} FROM ops.prescriptions r WHERE r.patient_id IN (SELECT ops.patient_identity_ids($1))
@@ -66,7 +66,7 @@ export function registerClinicalOutput(app: FastifyInstance, pool: Pool, current
     const { branchId, id } = request.params;
     const actor = await currentActor(request);
     return inTransaction(pool, async (db) => {
-      await branchRole(db, actor, branchId, clinicalRoles);
+      await viewRole(db, actor, branchId, clinicalRoles);
       const rx = await prescription(db, id);
       const patient = await patientFor(db, rx.patientId, branchId, true, "Prescription not found in this branch.");
       const { rows } = await db.query(

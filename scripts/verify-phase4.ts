@@ -43,7 +43,7 @@ export async function verifyPhase4(connectionString: string) {
     const operations = "/operations/" + city;
     await check(send("GET", path + "/jobs", remote), 403);
     await check(send("GET", path + "/sales", remote), 403);
-    await check(send("POST", clinical + "/patients/search", owner, { search: "Phase" }), 403);
+    await check(send("POST", clinical + "/patients/search", owner, { search: "Phase" }));
     const makePatient = (firstName: string, birthDate = "1990-05-16", profile = {}) =>
       check(send("POST", clinical + "/patients", clinician, { firstName, lastName: "Phase Four", middleName: "", birthDate, profile }));
     const patient = await makePatient("Primary", "1990-05-15", {

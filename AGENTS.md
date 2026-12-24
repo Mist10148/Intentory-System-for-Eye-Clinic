@@ -12,7 +12,7 @@ This repository defines a multi-branch optical mini-ERP for Iloilo, Philippines.
 ## Domain invariants
 
 - Use three staff roles only: owner, counter staff and optometrist. Counter staff do stock, lab and pickup work; the owner holds approvals, reports and staff records.
-- Attach branch scope to every operational record and verify it on the server for reads and writes. Owner reporting access does not grant optometry access.
+- Attach branch scope to every operational record and verify it on the server for reads and writes. The owner may view any branch's patients and exams, and each view is logged. Writing or signing an exam still needs an optometrist assignment.
 - Treat stock ledger and financial events as auditable history. Dispatch removes source stock, receipt adds destination stock, and transactions guard against duplicate posting and negative availability.
 - Reserve the frame and applicable components for a made-to-order job, then issue at pickup. Retail stock issues at checkout. Reconcile or reverse through linked events.
 - Preserve original prescription versions and restrict clinical context, lab handoff, patient search and exports to appropriate roles. Use synthetic examples in the repo.

@@ -89,7 +89,30 @@ export async function verifyRolloutBrowser(browser: Browser, origin: string, db:
       await page.getByRole("button", { name: "Stock matrix" }).click();
       await page.getByRole("button", {name:"Low stock only"}).click();
       await reflows(page);
-      console.log("Connected booking, exam draft and purchase receipt passed at " + width + " CSS px.");
+
+      // Patients: the same search and form for every role, with errors beside the fields.
+      await page.goto(origin + "/patients" + scope);
+      await page.getByRole("button", { name: "+ New patient" }).click();
+      await page.getByRole("button", { name: "Save patient" }).click();
+      assert.equal(await page.locator(".field-error").count(), 4, "First name, last name, phone and birth date are required");
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("name")), "firstName", "Focus goes to the first problem");
+      await reflows(page);
+      const phone = "0917 555 " + String(width).padStart(4, "0");
+      const form = page.locator(".patient-form");
+      await form.getByLabel(/First name/).fill("Browser");
+      await form.getByLabel(/Last name/).fill("Check" + width);
+      await form.getByLabel(/^Phone/).fill(phone);
+      await form.getByLabel(/Date of birth/).fill("1990-05-0" + (1 + [320, 768, 1024, 1280].indexOf(width)));
+      await page.getByRole("button", { name: "Save patient" }).click();
+      await page.getByRole("heading", { name: "Browser Check" + width }).waitFor();
+      await page.getByText("No prescription on file yet", { exact: false }).waitFor();
+      await reflows(page);
+      await page.getByLabel("Search patients").fill("+63" + phone.slice(1));
+      // A phone number finds one patient however it is typed.
+      await page.waitForFunction(() => document.querySelectorAll(".patient-choice").length === 1);
+      await page.getByRole("button", { name: "Start a sale" }).click();
+      await page.waitForURL(/checkout.*patient=/);
+      console.log("Connected booking, patient form, exam draft and purchase receipt passed at " + width + " CSS px.");
     } finally { await context.close(); }
   }
 }

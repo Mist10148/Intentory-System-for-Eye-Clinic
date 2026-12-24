@@ -26,6 +26,8 @@ export type ViewProps = {
   refresh: (message: string) => void; setDirty: (dirty: boolean) => void; navigate: (url: string) => void;
   // Runs the action now, or after the person agrees to lose what they typed.
   discard: (action: () => void) => void;
+  // Lets a screen replace the line above its title and place controls beside the title.
+  setSubtitle: (text: string) => void; headingTools: HTMLElement | null;
 };
 
 export function useSave(props: ViewProps) {
@@ -88,6 +90,8 @@ export function Workspace({ token, seedSession, signOut }: {
   const [message, setMessage] = useState("");
 
   const [more, setMore] = useState(false);
+  const [subtitle, setSubtitle] = useState({ section: "", text: "" });
+  const [headingTools, setHeadingTools] = useState<HTMLElement | null>(null);
   const dirty = useRef(false);
   const current = useRef(location);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -110,7 +114,8 @@ export function Workspace({ token, seedSession, signOut }: {
     : session.branches.some((item) => item.roles.some((role) => stockRoles.includes(role))));
   const hasRole = (roles: string[]) => (selected ? [selected] : session.branches)
     .some((branch) => branch.roles.some((role) => roles.includes(role)));
-  const canFindPatients = hasRole(["optometrist", "counter"]);
+  const canFindPatients = owner || hasRole(["optometrist", "counter"]);
+  const canHandOff = hasRole(["optometrist", "counter"]);
   const canSchedule = hasRole(["optometrist", "counter"]);
   const canCheckout = hasRole(["counter"]);
   const canUseJobs = owner || hasRole(["counter", "optometrist"]);
@@ -176,7 +181,8 @@ export function Workspace({ token, seedSession, signOut }: {
   }, [more]);
 
   const props: ViewProps = {
-    token, session, branchId: effectiveBranch, revision, navigate, discard,
+    token, session, branchId: effectiveBranch, revision, navigate, discard, headingTools,
+    setSubtitle(text) { setSubtitle({ section, text }); },
     setDirty(value) { dirty.current = value; },
     refresh(notice) { setMessage(notice); setRevision((value) => value + 1); },
   };
@@ -199,7 +205,7 @@ export function Workspace({ token, seedSession, signOut }: {
     [owner,"/analytics","Analytics"], [owner,"/performance","Targets and commissions"], [owner,"/owner-alerts","Owner alerts"], [owner,"/activity","Activity log"],
     [true,"/branches","Branches"], [canReadStock,"/inventory","Inventory"], [canReadStock,"/purchasing","Purchasing"],
     [canReadStock,"/transfers","Transfers"], [canReadStock,"/ledger","Stock ledger"], [canFindPatients,"/patients","Patients"],
-    [hasRole(["optometrist"]),"/eye-exams","Eye exams"], [canFindPatients,"/handoffs","Prescription handoffs"], [canSchedule,"/appointments","Appointments"],
+    [owner || hasRole(["optometrist"]),"/eye-exams","Eye exams"], [canHandOff,"/handoffs","Prescription handoffs"], [canSchedule,"/appointments","Appointments"],
     [owner,"/clinical-admin","Clinical settings"], [canCheckout,"/checkout","Sales"],
     [canUseJobs,"/jobs","Job orders"], [canReviewSales,"/sales","Sales and balances"],
     [canReviewSales,"/shifts","Close shift"], [owner,"/counter-settings","Counter setup"],
@@ -208,7 +214,7 @@ export function Workspace({ token, seedSession, signOut }: {
   const order = ["/dashboard","/analytics","/inventory","/transfers","/patients","/eye-exams","/jobs","/checkout","/shifts"];
   const primary = order.flatMap((key) => secondary.filter(([visible,path]) => visible && path === key));
   const extra = secondary.filter(([visible,path]) => visible && !order.includes(path));
-  const priority = [canCheckout ? "/checkout" : canFindPatients ? "/patients" : "/dashboard",
+  const priority = [canCheckout ? "/checkout" : canHandOff ? "/patients" : "/dashboard",
     canCheckout ? "/jobs" : owner ? "/shifts" : "/appointments", "/sync"];
   const phonePrimary = priority.flatMap((path) => secondary.filter((entry) => entry[0] && entry[1] === path));
   function nav(path: string, label: string) {
@@ -259,7 +265,7 @@ export function Workspace({ token, seedSession, signOut }: {
         </div>
       </header>
       <main id="content" data-view={section}>
-        <div className="page-heading"><h1 ref={heading} tabIndex={-1}>{exam ? route.searchParams.get("create")==="1" ? "New eye exam" : "Eye exams" : headings[section] ?? "View unavailable"}</h1><p className="eyebrow">{subtitles[section] ?? context + " · " + day}</p></div>
+        <div className="page-heading"><h1 ref={heading} tabIndex={-1}>{exam ? route.searchParams.get("create")==="1" ? "New eye exam" : "Eye exams" : headings[section] ?? "View unavailable"}</h1><p className="eyebrow">{(!exam && subtitle.section === section && subtitle.text) || (subtitles[section] ?? context + " · " + day)}</p><div className="heading-tools" ref={setHeadingTools} /></div>
         {message && <p className="notice success" role="status">{message}</p>}
         {refreshed?.error && !localRoute ? <p role="alert" className="notice error">{refreshed.error}</p>
           : notInScope ? <p className="notice error" role="alert">This branch is outside your access.</p>
@@ -276,11 +282,12 @@ export function Workspace({ token, seedSession, signOut }: {
           : section === "/purchasing" && canReadStock ? <Purchasing key={route.href} {...props} params={route.searchParams} />
           : section === "/transfers" && canReadStock ? <Transfers key={route.href} {...props} params={route.searchParams} />
           : section === "/ledger" && canReadStock ? <Ledger key={route.href} {...props} params={route.searchParams} />
-          : section === "/patients" && canFindPatients ? <Patients key={route.href} {...props} params={route.searchParams} />
-          : section === "/handoffs" && canFindPatients ? <Handoffs key={route.href} {...props} params={route.searchParams} />
+          : section === "/patients" && canFindPatients ? <Patients {...props} params={route.searchParams} />
+          : section === "/handoffs" && canHandOff ? <Handoffs key={route.href} {...props} params={route.searchParams} />
           : section === "/appointments" && canSchedule ? <Appointments key={route.href} {...props} />
           : section === "/clinical-admin" && owner ? <ClinicalAdmin key={route.href} {...props} />
-          : section === "/checkout" && canCheckout ? <Checkout key={route.href} {...props} sync={sync} handoffId={route.searchParams.get("handoff") ?? undefined} />
+          : section === "/checkout" && canCheckout ? <Checkout key={route.href} {...props} sync={sync} handoffId={route.searchParams.get("handoff") ?? undefined}
+            patientId={route.searchParams.get("patient") ?? undefined} />
           : section === "/jobs" && canUseJobs ? <OpticalJobs key={effectiveBranch} {...props} params={route.searchParams} />
           : section === "/sales" && canReviewSales ? <CounterSales key={effectiveBranch} {...props} params={route.searchParams} />
           : section === "/shifts" && canReviewSales ? <CounterShifts key={route.href} {...props} sync={sync}

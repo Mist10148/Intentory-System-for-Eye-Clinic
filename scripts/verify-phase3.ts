@@ -44,8 +44,7 @@ export async function verifyPhase3(connectionString: string) {
         currentCorrection: "Glasses", diabetes: false, hypertension: false, allergies: "Synthetic notes", medicines: "None",
         eyeSurgery: "None", familyEyeHistory: "None", notes: "Clinical example" } };
     const searchPath = "/patients/search";
-    const search = (prefix: string, token: string, value: string) => expect(call("POST", prefix + searchPath, token, { search: value }));
-    await expect(call("POST", base + searchPath, owner, { search: "" }), 403);
+    const search = async (prefix: string, token: string, value: string) => (await expect(call("POST", prefix + searchPath, token, { search: value }))).rows;
     await expect(call("POST", base + searchPath, stock, { search: "" }));
     await expect(call("POST", base + "/patients", cashier, profile), 403);
     const { id } = await expect(call("POST", base + "/patients", clinician, profile));
@@ -53,13 +52,29 @@ export async function verifyPhase3(connectionString: string) {
     const card = await expect(call("GET", base + patientPath, clinician));
     assert.deepEqual(card.profile, profile.profile);
     assert(card.age > 18);
-    for (const key of ["Synthetic Patient", card.patientNumber, profile.birthDate]) {
+    for (const key of ["Synthetic Patient", card.patientNumber, profile.birthDate, "0917 000 0000", "+63 917-000-0000"]) {
       assert.equal((await search(base, clinician, key))[0].id, id);
     }
     const minimal = await expect(call("GET", base + patientPath, cashier));
     assert.equal(minimal.discountEligibility, "pwd");
     assert(!("notes" in minimal.profile) && !("discountId" in minimal.profile));
     await expect(call("GET", base + patientPath + "/export", cashier), 403);
+    // The owner reads any branch's patients and may fix contact details, but cannot write clinical facts.
+    const counted = await expect(call("POST", base + searchPath, owner, { search: "" }));
+    assert(counted.registered >= counted.total && counted.total >= 1 && counted.pageSize === 25);
+    const ownerCard = await expect(call("GET", base + patientPath, owner));
+    assert(ownerCard.clinical && !ownerCard.signs && ownerCard.profile.notes === "Clinical example" && !("discountId" in ownerCard.profile));
+    const { rowCount: ownerViews } = await pool.query(
+      "SELECT 1 FROM ops.patient_audit a JOIN ops.staff s ON s.id=a.actor_id WHERE a.patient_id=$1 AND s.owner AND a.action='chart_view'", [id]);
+    assert.equal(ownerViews, 1, "Every owner view is logged");
+    await expect(call("PUT", base + patientPath, owner, { ...profile, acknowledgeDuplicate: true }), 403);
+    await expect(call("PUT", base + patientPath, owner, { ...profile, acknowledgeDuplicate: true, profile: { deskNotes: "Prefers light frames" } }));
+    assert.equal((await expect(call("GET", base + patientPath, cashier))).profile.deskNotes, "Prefers light frames");
+    await expect(call("PUT", base + patientPath, clinician, { ...profile, acknowledgeDuplicate: true, profile: { mobile: "call me" } }), 400);
+    await expect(call("PUT", base + patientPath, clinician, { ...profile, acknowledgeDuplicate: true, profile: { email: "nobody" } }), 400);
+    await expect(call("GET", base + patientPath + "/encounters", owner));
+    await expect(call("POST", base + patientPath + "/encounters", owner, { visitDate: "2024-02-01", data: { values: {}, diagnoses: [] } }), 403);
+    await expect(call("GET", base + patientPath + "/encounters", cashier), 403);
     assert.equal((await search(remote, alternate, card.patientNumber)).length, 0);
     await expect(call("GET", remote + patientPath, alternate), 404);
     const grant = { receivingBranchId: pavia, active: true, reason: "Synthetic care request" };
@@ -132,6 +147,10 @@ export async function verifyPhase3(connectionString: string) {
     const firstRx = await expect(call("POST", visit + "/prescriptions", clinician, validity));
     assert.deepEqual(await expect(call("POST", visit + "/prescriptions", clinician, validity)), firstRx);
     const slipPath = `/prescriptions/${firstRx.id}/print`;
+    const counterCard = await expect(call("GET", base + patientPath, cashier));
+    assert.equal(counterCard.prescription.snapshot.newODSphere, "-3.00", "Counter staff see the current lens values");
+    assert(counterCard.visits.length > 0 && !/Synthetic finding|Myopia/.test(JSON.stringify([counterCard.visits, Object.keys(counterCard.prescription.snapshot).filter((key) => !key.startsWith("new"))])));
+    await expect(call("GET", base + slipPath, owner));
     await expect(call("GET", base + slipPath, cashier), 403);
     const slip = await expect(call("GET", base + slipPath, clinician));
     assert.equal(slip.issuerName, "Demo Optometrist");

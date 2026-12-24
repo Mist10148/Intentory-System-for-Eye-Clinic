@@ -28,6 +28,19 @@ export async function branchRole(db: Db, actor: Actor, branchId: string, permitt
   return rows.map((row) => row.role);
 }
 
+// The owner may look at any branch's patients and exams without a clinical role. Every caller logs the view,
+// and clinical writes keep using branchRole, so signing still needs an optometrist.
+export async function viewRole(db: Db, actor: Actor, branchId: string, permitted: string[], write = false) {
+  if (!actor.owner) return branchRole(db, actor, branchId, permitted, write);
+  const { rows } = await db.query<{ active: boolean; roles: string[] }>(
+    `SELECT b.active,ARRAY(SELECT m.role FROM ops.memberships m WHERE m.branch_id=b.id AND m.staff_id=$2) AS roles
+     FROM ops.branches b WHERE b.id=$1`, [branchId, actor.id],
+  );
+  if (!rows[0]) throw new OperationError(404, "Branch not found.");
+  if (write && !rows[0].active) throw new OperationError(409, "Archived branches are read-only.");
+  return [...rows[0].roles, "owner"];
+}
+
 export const patientScope = `(p.home_branch_id=$2 OR EXISTS (
   SELECT 1 FROM ops.patient_grants g WHERE g.patient_id=p.id AND g.branch_id=$2 AND g.active
 ))`;
