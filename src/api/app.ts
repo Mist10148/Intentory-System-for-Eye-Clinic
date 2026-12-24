@@ -19,6 +19,7 @@ import { registerOpticalJobs } from "./ops/optical-jobs.ts";
 import { registerCounterReconciliation } from "./ops/counter-reconciliation.ts";
 import { counterTrace } from "./ops/counter.ts";
 import { registerReporting } from "./ops/reporting.ts";
+import { registerStaffTime } from "./ops/staff-time.ts";
 import { registerStaffRegister } from "./ops/staff-register.ts";
 import { registerStaffDocuments } from "./ops/staff-documents.ts";
 import { registerStaffOperations } from "./ops/staff-operations.ts";
@@ -152,6 +153,7 @@ export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { 
   registerStaffRegister(app, pool, currentActor);
   registerStaffDocuments(app, pool, currentActor);
   registerStaffOperations(app, pool, currentActor);
+  registerStaffTime(app, pool, currentActor);
   registerPerformance(app, pool, currentActor, identity.mode === "demo");
   registerOwnerAlerts(app, pool, currentActor, identity.mode);
   registerAnalytics(app, pool, currentActor);

@@ -863,3 +863,24 @@ img.avatar {object-fit:cover}
 .reminder-table td button {white-space:nowrap}
 .slip-panel {scroll-margin-top:84px}
 .slip-signature {width:max-content;max-width:100%;margin:40px 0 0 auto;padding-top:6px;border-top:1px solid var(--ink);text-align:center}
+.staff-flags {display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:0}
+.staff-tools {align-items:end}
+.staff-tools>button {margin-left:auto}
+.staff-counts {margin:0 0 16px}
+.contribution-table td small {display:block;color:var(--muted)}
+.contribution-table td .link {text-decoration:none}
+.report-form-grid .full {grid-column:1/-1}
+.note-list {display:grid;gap:14px}
+.note-list p {margin:6px 0 0}
+.week-list {display:grid;gap:8px;margin:0}
+.week-list div {display:flex;gap:16px}
+.week-list dt {min-width:100px;font-weight:600}
+.week-list dd {margin:0}
+.clock-panel>button {min-width:180px}
+.clock-panel label {max-width:320px;margin-bottom:14px}
+.schedule-row {display:grid;grid-template-columns:150px 130px 130px minmax(0,1fr);gap:10px;align-items:center;min-height:52px}
+@media(max-width:600px){ .schedule-row {grid-template-columns:1fr 1fr;padding:8px 0;border-top:1px solid var(--border)} .schedule-row .check,.schedule-row select {grid-column:1/-1} .staff-tools>button {margin-left:0;width:100%} }
+/* Narrow tables scroll sideways instead of splitting words. */
+.report-table :is(th,td),.table-region :is(th,td) {overflow-wrap:break-word;word-break:normal}
+.report-table :is(td,th) .badge {white-space:nowrap}
+.contribution-table td small {white-space:nowrap}

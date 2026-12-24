@@ -17,6 +17,16 @@ The owner table shows red flags with readable labels for missing applicable gove
 
 The staff register, attachments, contribution statuses, notes and identifiers require owner authorization on list, detail, write, reveal and file access. Default lists and ordinary responses use masked identifiers. An explicit reveal requires authorization and records actor, employee, field, time and outcome without the value in the audit event. Reuse operational counts for commissions and targets without exposing staff files to other roles. The clinician name and license number on the authorized patient prescription slip come from the approved issuing clinician details.
 
+## Attendance
+
+- The owner sets a weekly schedule per person, with a branch and hours for each day.
+- Each person clocks in and out from **My attendance** with their own sign-in. The server sets the time. The first clock-in after the scheduled start is late. There is no grace period until the clinic sets one.
+- Every press is kept. A correction by the owner needs a reason, changes the day's record, and is logged with the old and new values.
+- Scheduled days that passed with nothing recorded are listed for the owner to mark absent or on leave. The app does not mark anyone absent by itself.
+- Leave left is the yearly allowance minus the days marked as leave in that calendar year. One day counts as 8 hours.
+
+Government numbers and staff files are encrypted. After setting `DATA_ENCRYPTION_KEYS` on a database that holds older plain values, take a backup and run `npm run db:encrypt`. It can be run again safely, and it checks each value reads back before replacing it.
+
 Salary and payroll are excluded from V1. **V1-10** documents payroll and attendance device import as a separate project that starts only if the owner confirms. V1 manual attendance and leave remain required.
 
 **Acceptance.** Enter one employee at each of two branches and find both in the owner table. Exercise all flags, the two PRC reminder lead times and contribution month boundaries. Unmask an identifier and inspect the event. Verify other roles cannot view staff details, reveal responses or files by URL. Verify performance totals match sales, checkups, orders and shifts.
