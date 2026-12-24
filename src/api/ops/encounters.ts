@@ -5,7 +5,7 @@ import { auditPatient, branchParams, branchRole, clinicalParams, clinicalRoles, 
   type ClinicalParams, type Db } from "./clinical-access.ts";
 import { examSections, newCorrection, type ExamData } from "./exam-fields.ts";
 import { createOnce } from "./create-once.ts";
-import { OperationError, type CurrentActor } from "./identity.ts";
+import { OperationError, type Actor, type CurrentActor } from "./identity.ts";
 import { compareRefraction, parseDiopter } from "./prescription-values.ts";
 import { requiredText } from "./procurement.ts";
 import { body, idParams, object, text, uuid } from "./validation.ts";
@@ -43,7 +43,7 @@ async function prepareData(db: Db, data: ExamData, previous?: ExamData) {
   for (const [key, input] of Object.entries(data.values)) {
     const field = byKey.get(key);
     if (!field || (field.kind === "check" ? typeof input !== "boolean" : typeof input !== "string")) {
-      throw new OperationError(400, "Review the checkup fields.");
+      throw new OperationError(400, "Review the exam fields.");
     }
     if (typeof input !== "string") continue;
     const value = field.kind === "diopter" ? input.trim().replace("\u2212", "-") : input.trim();
@@ -108,6 +108,43 @@ function compare(data: { data: ExamData }[], threshold: number) {
         highlight: field.kind === "diopter" && delta !== null && Math.abs(delta) >= threshold }];
     });
   });
+}
+
+async function issuePrescription(db: Db, actor: Actor, branchId: string, patientId: string,
+  current: Pick<Visit, "id" | "version" | "visitDate"> & { data: ExamData }, until: string) {
+  const validUntil = validDate(until);
+  if (validUntil < current.visitDate) throw new OperationError(400, "Validity cannot end before the visit date.");
+  const previous = await db.query<{ id: string; validUntil: string }>(
+    `SELECT id,valid_until::text AS "validUntil" FROM ops.prescriptions WHERE encounter_id=$1 AND encounter_version=$2`, [current.id, current.version],
+  );
+  if (previous.rows[0]) {
+    if (previous.rows[0].validUntil !== validUntil) throw new OperationError(409, "Amend the visit before superseding its prescription.");
+    return { id: previous.rows[0].id };
+  }
+  const values = current.data.values;
+  if (!["newODSphere", "newOSSphere", "followUp"].every((key) => Boolean(values[key]))) {
+    throw new OperationError(400, "Enter both eyes' sphere and select a follow-up interval. Use PL for plano.");
+  }
+  for (const eye of ["OD", "OS"]) {
+    // An axis on its own usually means the cylinder was missed.
+    if (values["new" + eye + "Axis"] && !parseDiopter(String(values["new" + eye + "Cylinder"] ?? ""), "cylinder")) {
+      throw new OperationError(400, `Enter the ${eye} cylinder or clear its axis.`);
+    }
+  }
+  const issuer = await db.query<{ name: string; license: string }>(
+    "SELECT s.name,i.license FROM ops.staff s JOIN ops.clinical_issuers i ON i.staff_id=s.id WHERE s.id=$1", [actor.id],
+  );
+  if (!issuer.rows[0]) throw new OperationError(409, "An issuer license must be configured before issuing.");
+  const snapshot = Object.fromEntries(newCorrection.map(({ key }) => [key, values[key]]).filter(([, value]) => value !== undefined));
+  const result = await db.query<{ id: string }>(
+    `INSERT INTO ops.prescriptions (encounter_id,encounter_version,patient_id,branch_id,clinician_id,version,
+       issuer_name,issuer_license,valid_until,follow_up_due,snapshot)
+     SELECT $1,$2,$3,$4,$5,COALESCE(max(version),0)+1,$6,$7,$8,($9::date+make_interval(months=>$10))::date,$11
+     FROM ops.prescriptions WHERE encounter_id=$1 RETURNING id`, [current.id, current.version, patientId, branchId, actor.id,
+      issuer.rows[0].name, issuer.rows[0].license, validUntil, current.visitDate, Number(values.followUp), JSON.stringify(snapshot)],
+  );
+  await auditPatient(db, patientId, branchId, actor, "prescription_issued", { encounterId: current.id, prescriptionId: result.rows[0]!.id });
+  return result.rows[0];
 }
 
 export function registerEncounters(app: FastifyInstance, pool: Pool, currentActor: CurrentActor) {
@@ -236,10 +273,10 @@ export function registerEncounters(app: FastifyInstance, pool: Pool, currentActo
       return inTransaction(pool, async (db) => {
         await branchRole(db, actor, branchId, clinicalRoles, true);
         const visit = await visitFor(db, id, branchId);
-        if (visit.branchId !== branchId.toLowerCase()) throw new OperationError(403, "Amend the checkup in its visit branch.");
+        if (visit.branchId !== branchId.toLowerCase()) throw new OperationError(403, "Amend the exam in its visit branch.");
         await patientFor(db, visit.patientId, branchId, true);
         const locked = (await db.query<Visit>(`SELECT ${latestVisit} FROM ops.encounters e WHERE e.id=$1 FOR UPDATE`, [id])).rows[0]!;
-        if (locked.version !== input.version) throw new OperationError(409, "The checkup changed. Review its latest version.");
+        if (locked.version !== input.version) throw new OperationError(409, "The exam changed. Review its latest version.");
         const previous = (await db.query<{ data: ExamData }>("SELECT data FROM ops.encounter_versions WHERE encounter_id=$1 AND version=$2",
           [id, input.version])).rows[0]!.data;
         const reason = locked.status === "finalized" ? requiredText(input.reason, "Amendment reason") : "Draft saved";
@@ -252,8 +289,8 @@ export function registerEncounters(app: FastifyInstance, pool: Pool, currentActo
         return { id, version: input.version + 1 };
       });
     });
-  app.post<{ Params: ClinicalParams; Body: Version }>("/api/clinical/:branchId/encounters/:id/finalize",
-    { schema: { ...clinicalParams, ...body({ version }) } }, async (request) => {
+  app.post<{ Params: ClinicalParams; Body: Version & { validUntil?: string } }>("/api/clinical/:branchId/encounters/:id/finalize",
+    { schema: { ...clinicalParams, ...body({ version, validUntil: dateField }, ["version"]) } }, async (request) => {
       const actor = await currentActor(request);
       const { branchId, id } = request.params;
       return inTransaction(pool, async (db) => {
@@ -261,18 +298,21 @@ export function registerEncounters(app: FastifyInstance, pool: Pool, currentActo
         const visit = await visitFor(db, id, branchId);
         if (visit.branchId !== branchId.toLowerCase()) throw new OperationError(403, "Finalize at the visit branch.");
         const patient = await patientFor(db, visit.patientId, branchId, true);
-        const { rows } = await db.query<{ status: string; version: number; data: ExamData }>(
-          `SELECT e.status,e.version,v.data FROM ops.encounters e JOIN ops.encounter_versions v ON v.encounter_id=e.id AND v.version=e.version
+        const { rows } = await db.query<Visit & { data: ExamData }>(
+          `SELECT ${latestVisit},v.data FROM ops.encounters e JOIN ops.encounter_versions v ON v.encounter_id=e.id AND v.version=e.version
            WHERE e.id=$1 FOR UPDATE OF e`, [id],
         );
         const current = rows[0]!;
-        if (current.version !== request.body.version) throw new OperationError(409, "The checkup changed. Review its latest version.");
+        if (current.version !== request.body.version) throw new OperationError(409, "The exam changed. Review its latest version.");
         if (!current.data.values.visitType) throw new OperationError(400, "Choose the visit type before finalizing.");
         if (current.status !== "finalized") {
           await db.query("UPDATE ops.encounters SET status='finalized' WHERE id=$1", [id]);
           await auditPatient(db, patient.id, branchId, actor, "visit_finalized", { encounterId: id, version: current.version });
         }
-        return { id, version: current.version };
+        // Signing and issuing together either both happen or neither does.
+        const prescription = request.body.validUntil
+          ? await issuePrescription(db, actor, branchId, patient.id, current, request.body.validUntil) : null;
+        return { id, version: current.version, prescriptionId: prescription?.id ?? null };
       });
     });
 
@@ -293,39 +333,7 @@ export function registerEncounters(app: FastifyInstance, pool: Pool, currentActo
         if (current.status !== "finalized" || current.version !== request.body.version) {
           throw new OperationError(409, "Issue from the current finalized version.");
         }
-        const validUntil = validDate(request.body.validUntil);
-        if (validUntil < current.visitDate) throw new OperationError(400, "Validity cannot end before the visit date.");
-        const previous = await db.query<{ id: string; validUntil: string }>(
-          `SELECT id,valid_until::text AS "validUntil" FROM ops.prescriptions WHERE encounter_id=$1 AND encounter_version=$2`, [id, current.version],
-        );
-        if (previous.rows[0]) {
-          if (previous.rows[0].validUntil !== validUntil) throw new OperationError(409, "Amend the visit before superseding its prescription.");
-          return { id: previous.rows[0].id };
-        }
-        const values = current.data.values;
-        if (!["newODSphere", "newOSSphere", "followUp"].every((key) => Boolean(values[key]))) {
-          throw new OperationError(400, "Enter both eyes' sphere and select a follow-up interval. Use PL for plano.");
-        }
-        for (const eye of ["OD", "OS"]) {
-          // An axis on its own usually means the cylinder was missed.
-          if (values["new" + eye + "Axis"] && !parseDiopter(String(values["new" + eye + "Cylinder"] ?? ""), "cylinder")) {
-            throw new OperationError(400, `Enter the ${eye} cylinder or clear its axis.`);
-          }
-        }
-        const issuer = await db.query<{ name: string; license: string }>(
-          "SELECT s.name,i.license FROM ops.staff s JOIN ops.clinical_issuers i ON i.staff_id=s.id WHERE s.id=$1", [actor.id],
-        );
-        if (!issuer.rows[0]) throw new OperationError(409, "An issuer license must be configured before issuing.");
-        const snapshot = Object.fromEntries(newCorrection.map(({ key }) => [key, values[key]]).filter(([, value]) => value !== undefined));
-        const result = await db.query<{ id: string }>(
-          `INSERT INTO ops.prescriptions (encounter_id,encounter_version,patient_id,branch_id,clinician_id,version,
-             issuer_name,issuer_license,valid_until,follow_up_due,snapshot)
-           SELECT $1,$2,$3,$4,$5,COALESCE(max(version),0)+1,$6,$7,$8,($9::date+make_interval(months=>$10))::date,$11
-           FROM ops.prescriptions WHERE encounter_id=$1 RETURNING id`, [id, current.version, patient.id, branchId, actor.id,
-            issuer.rows[0].name, issuer.rows[0].license, validUntil, current.visitDate, Number(values.followUp), JSON.stringify(snapshot)],
-        );
-        await auditPatient(db, patient.id, branchId, actor, "prescription_issued", { encounterId: id, prescriptionId: result.rows[0]!.id });
-        return result.rows[0];
+        return issuePrescription(db, actor, branchId, patient.id, current, request.body.validUntil);
       });
     });
 }

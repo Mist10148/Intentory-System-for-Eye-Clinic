@@ -21,6 +21,14 @@ export const findPatients = (base: string, token: string, search: string, page =
   api<PatientPage>(base + "/patients/search", token, { ...write("POST", { search, page, expired }), signal });
 const dates = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
 export const shortDate = (iso: string) => dates.format(new Date(iso + "T00:00:00Z")).replace("Sept", "Sep");
+export function RxStatus({ patient }: { patient: Patient }) {
+  const rx = patient.prescription;
+  if (!rx) return <span className="badge neutral">No prescription on file</span>;
+  const status = patient.prescriptionStatus;
+  return <span className={"badge" + (status === "expired" ? " down" : status === "recheck" ? " neutral" : "")}>
+    {status === "expired" ? "Expired " + shortDate(rx.validUntil)
+      : status === "recheck" ? "Recheck due " + shortDate(rx.followUpDue) : "Valid until " + shortDate(rx.validUntil)}</span>;
+}
 type Field = [key: string, label: string, type?: string, options?: string[]];
 const groups: [string, Field[], boolean?][] = [
   ["Identity and contact", [
@@ -413,9 +421,7 @@ export function PatientHome({ props, patient, editable, sells }: PatientProps & 
     <section className="panel"><div className="record-header"><h2>Spectacle prescription</h2>
       {rx && <span className="muted">{shortDate(rx.issuedOn)}{pd && <> · <abbr title="Pupillary distance">PD</abbr> <span className="mono">{pd} mm</span></>}</span>}</div>
       {rx ? <>
-        <p className="rx-status"><span className={"badge" + (patient.prescriptionStatus === "expired" ? " down" : patient.prescriptionStatus === "recheck" ? " neutral" : "")}>
-          {patient.prescriptionStatus === "expired" ? "Expired " + shortDate(rx.validUntil)
-            : patient.prescriptionStatus === "recheck" ? "Recheck due " + shortDate(rx.followUpDue) : "Valid until " + shortDate(rx.validUntil)}</span>
+        <p className="rx-status"><RxStatus patient={patient} />
           {patient.signs && editable && patient.prescriptionStatus !== "valid" && <button className="secondary" onClick={() => open({ tab: "recalls" })}>Send recall message</button>}</p>
         <LensPair snapshot={rx.snapshot} />
       </> : <><p className="muted">No prescription on file yet. Record the first eye exam to add one.</p>

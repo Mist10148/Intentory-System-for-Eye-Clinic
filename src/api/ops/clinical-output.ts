@@ -175,7 +175,7 @@ export function registerClinicalOutput(app: FastifyInstance, pool: Pool, current
           const visit = await visitFor(db, encounterId, branchId);
           const visitPatient = await patientFor(db, visit.patientId, branchId);
           if (visit.branchId !== branchId.toLowerCase() || visitPatient.id !== patient.id) {
-            throw new OperationError(400, "Attach to a checkup for this patient and branch.");
+            throw new OperationError(400, "Attach to an exam for this patient and branch.");
           }
         }
         const documentId = randomUUID();

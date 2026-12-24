@@ -37,7 +37,7 @@ function Documents({ args, visit }: { args: PatientProps; visit?: string }) {
   return <>
     {visit && <div className="toolbar"><button className="secondary" onClick={() => props.navigate(patientRoute(props.branchId, {
       patient: patient.id, tab: "checkups", visit,
-    }))}>Back to checkup</button></div>}
+    }))}>Back to exam</button></div>}
     <section className="panel editor">
       <h2>{visit ? "Visit attachments" : "Patient documents"}</h2>
       <form onChange={() => props.setDirty(true)} onSubmit={async (event) => {
@@ -160,7 +160,7 @@ export function Patients(props: RouteProps) {
   if (!props.branchId) return fallback ? null : <p className="notice">Your account has no active branch. Ask the owner to assign one.</p>;
   const clinical = signs || owner;
   const tabs: [string, string][] = [["home", "Summary"], ["overview", "Full details"],
-    ...(clinical ? [["checkups", "Checkups"], ["prescriptions", "Prescriptions"]] as [string, string][] : []),
+    ...(clinical ? [["checkups", "Eye exams"], ["prescriptions", "Prescriptions"]] as [string, string][] : []),
     ["orders", "Orders and payments"], ...(signs ? [["documents", "Documents"], ["recalls", "Recalls"]] as [string, string][] : [])];
   const open = (params: Record<string, string>) => props.navigate(patientRoute(props.branchId, params));
   const writing = tab === "checkups" && (props.params.get("create") === "1" || visit);
@@ -175,7 +175,7 @@ export function Patients(props: RouteProps) {
       {patient && (props.params.get("edit") === "1" && editable
         ? <ProfileForm props={props} base={base} patient={patient} clinical={patient.signs} close={() => open({ patient: patient.id })} />
         : <>
-          {tab !== "home" && <section className="panel patient-heading">
+          {tab !== "home" && props.params.get("create") !== "1" && <section className="panel patient-heading">
             <span className="avatar" aria-hidden="true">{patient.firstName[0]}{patient.lastName[0]}</span>
             <div><h2>{patientName(patient)}</h2><p className="muted">{patient.patientNumber} · Age {patient.age}</p></div></section>}
           {tab === "home" && <PatientHome props={props} patient={patient} base={base} editable={editable} sells={sells} />}
@@ -194,7 +194,7 @@ export function Patients(props: RouteProps) {
   return <div className={writing ? "exam-record" : "patient-record"}>
     {!writing && directory}
     <div className="chart-content" key={props.params.toString()}>
-      {writing && <button className="link back-search" onClick={() => open({ patient: id, tab: "checkups" })}>Back to checkups</button>}
+      {writing && <button className="link back-search" onClick={() => open({ patient: id, tab: "checkups" })}>Back to exams</button>}
       {chart}
     </div>
   </div>;

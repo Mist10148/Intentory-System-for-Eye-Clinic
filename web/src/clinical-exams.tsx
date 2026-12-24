@@ -3,7 +3,7 @@ import { examSections, newCorrection, type ExamData, type ExamDiagnosis, type Ex
 import { cylinderText, parseDiopter } from "../../src/api/ops/prescription-values";
 import { useData, query } from "./api";
 import { manilaTime } from "./clinical-appointments";
-import { LensPair, patientRoute, type PatientProps } from "./clinical-patients";
+import { LensPair, patientName, patientRoute, RxStatus, shortDate, type PatientProps } from "./clinical-patients";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 
 type Visit = { id: string; patientId: string; branchId: string; clinician: string; visitDate: string; version: number;
@@ -18,6 +18,33 @@ export type Rx = { id: string; patientId: string; encounterId: string; version: 
   issuerLicense: string; snapshot: ExamValues; validUntil: string; followUpDue: string; issuedAt: string; valid: boolean };
 const emptyExam: ExamData = { values: {}, diagnoses: [] };
 const dateToday = () => new Intl.DateTimeFormat("en-CA", { dateStyle: "short", timeZone: "Asia/Manila" }).format(new Date());
+// A prescription is good for two years unless the optometrist sets another date.
+const twoYearsAfter = (day: string) => {
+  const date = new Date(day + "T00:00:00Z");
+  date.setUTCFullYear(date.getUTCFullYear() + 2);
+  return date.toISOString().slice(0, 10);
+};
+const refractionColumns = ["Sphere", "Cylinder", "Axis", "Add", "Visual acuity"];
+const refractionKeys = (eye: string) => ["Sphere", "Cylinder", "Axis", "Add"].map((key) => "new" + eye + key).concat("vaDistanceBestcorrected" + eye);
+function refractionProblems(values: ExamValues) {
+  return ["OD", "OS"].flatMap((eye) => {
+    const [sphere, cylinder, axis, add] = refractionKeys(eye);
+    const entry = (key: string) => String(values[key] ?? "").trim();
+    const turned = entry(cylinder!) !== "" && parseDiopter(entry(cylinder!), "cylinder") !== 0;
+    return [
+      entry(sphere!) && parseDiopter(entry(sphere!)) === null && sphere!,
+      entry(cylinder!) && parseDiopter(entry(cylinder!), "cylinder") === null && cylinder!,
+      (entry(axis!) || turned) && !(/^\d{1,3}$/.test(entry(axis!)) && Number(entry(axis!)) >= 1 && Number(entry(axis!)) <= 180) && axis!,
+      entry(add!) && parseDiopter(entry(add!)) === null && add!,
+    ].filter((key): key is string => Boolean(key));
+  });
+}
+function startSale({ props, base }: PatientProps, mutation: ReturnType<typeof useSave>, prescription: string) {
+  void mutation.save<{ id: string }>(base + `/prescriptions/${prescription}/handoff`, "POST", undefined, "Handoff ready.", ({ id }) => {
+    const assigned = props.session.branches.find((branch) => branch.id === props.branchId);
+    props.navigate((assigned?.roles.includes("counter") ? "/checkout" : "/handoffs") + "?" + query({ branch: props.branchId, handoff: id }));
+  });
+}
 const visitUrl = (props: ViewProps, id: string, visit: string) => patientRoute(props.branchId, { patient: id, tab: "checkups", visit });
 
 function ExamInput({ field, value, update }: { field: ExamField; value?: string | boolean; update: (value: string | boolean) => void }) {
@@ -38,7 +65,8 @@ function ExamInput({ field, value, update }: { field: ExamField; value?: string 
 function VisitForm({ args, visit, previous, close }: { args: PatientProps; visit?: VisitDetail; previous?: ExamData; close: () => void }) {
   const { props, patient, base } = args;
   const current = visit?.history[0]?.data ?? emptyExam;
-  const [values, setValues] = useState<ExamValues>(current.values);
+  const [values, setValues] = useState<ExamValues>(visit ? current.values : { visitType: "New exam", followUp: "12" });
+  const [problems, setProblems] = useState<string[]>([]);
   const [diagnoses, setDiagnoses] = useState<ExamDiagnosis[]>(current.diagnoses);
   const [visitDate, setVisitDate] = useState(visit?.visitDate ?? dateToday());
   const [reason, setReason] = useState("");
@@ -46,46 +74,61 @@ function VisitForm({ args, visit, previous, close }: { args: PatientProps; visit
   const mutation = useSave(props);
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const found = refractionProblems(values);
+    setProblems(found);
+    if (found.length) { document.getElementById("exam-" + found[0])?.focus(); return; }
     const data = { values, diagnoses: diagnoses.map(({ diagnosisId, eye, notes }) => ({ diagnosisId, eye, notes })) };
     if (visit) {
       void mutation.save(base + `/encounters/${visit.id}`, "PUT", { version: visit.version, visitDate, reason, data },
-        visit.status === "finalized" ? "Amendment saved." : "Checkup saved.", close);
+        visit.status === "finalized" ? "Amendment saved." : "Exam saved.", close);
     } else {
       void mutation.save<{ id: string }>(base + `/patients/${patient.id}/encounters`, "POST", { visitDate, data },
-        "Checkup draft created.", ({ id }) => props.navigate(visitUrl(props, patient.id, id)));
+        "Exam draft created.", ({ id }) => props.navigate(visitUrl(props, patient.id, id)));
     }
   }
-  const fields = (eye:string) => ["Sphere","Cylinder","Axis","Add"].map(key => "new"+eye+key).concat("vaDistanceBestcorrected"+eye);
-  const grouped = new Set([...fields("OD"),...fields("OS"),"followUp"]);
+  const grouped = new Set([...refractionKeys("OD"), ...refractionKeys("OS"), "followUp"]);
+  const lenses = String(values.newLens ?? "").split(", ").filter(Boolean);
   const updateValue = (key:string,value:string) => {
-    setValues(state=>({...state,[key]:value})); props.setDirty(true);
+    setValues(state=>({...state,[key]:value})); setProblems(state=>state.filter(item=>item!==key)); props.setDirty(true);
   };
-  return <section className="exam-editor">{visit && <h2>{visit?.status === "finalized" ? "Amend checkup" : visit ? "Edit checkup draft" : "New checkup"}</h2>}
+  const copy = previous && visit?.status !== "finalized" && <button type="button" className="secondary" onClick={() => {
+    const earlier = Object.fromEntries(newCorrection.map((field) => [field.key, previous.values[field.key] ?? ""]));
+    setValues((state) => ({ ...state, ...earlier }));
+    setProblems([]);
+    props.setDirty(true);
+  }}>Copy previous values</button>;
+  return <section className="exam-editor">{visit && <h2>{visit?.status === "finalized" ? "Amend exam" : visit ? "Edit exam draft" : "New eye exam"}</h2>}
     <form onSubmit={save} onChange={() => props.setDirty(true)}>
-      {previous && visit?.status !== "finalized" && <div className="actions"><button type="button" className="secondary" onClick={() => {
-        const earlier = Object.fromEntries(newCorrection.map((field) => [field.key, previous.values[field.key] ?? ""]));
-        setValues((state) => ({ ...state, ...earlier }));
-        props.setDirty(true);
-      }}>Copy previous values</button></div>}
+      {!visit ? <section className="panel exam-patient">
+        <span className="avatar" aria-hidden="true">{patient.firstName[0]}{patient.lastName[0]}</span>
+        <div><h2>{patientName(patient)}</h2><p className="muted">{patient.patientNumber} · born {shortDate(patient.birthDate)}</p></div>
+        <div className="exam-patient-tools"><RxStatus patient={patient} />{copy}</div>
+      </section> : copy && <div className="actions">{copy}</div>}
       <section className="panel refraction">
-        <h2>Refraction</h2>
-        {["OD","OS"].map(eye=><div key={eye} className="eye-row">
-          <b>{eye === "OD" ? "Right" : "Left"} ({eye})</b>
-          {fields(eye).map((key,i)=><label key={key}>{["Sphere","Cylinder","Axis","Add","Visual acuity"][i]}
-            <input aria-label={eye+" "+["sphere (D)","cylinder (D)","axis (°)","add (D)","distance best corrected"][i]}
-              value={String(values[key] ?? "")} placeholder={i===2?"1–180":i===4?"20/20":"0.00"}
-              inputMode={i===2?"numeric":"text"} onChange={event=>updateValue(key,event.target.value)} />
-            <small>{previous?.values[key] || "—"}</small>
-          </label>)}
-          <small>Previous</small>
-        </div>)}
+        <span className="rx-mark" aria-hidden="true">℞</span>
+        <div className="table-region" role="region" aria-label="Refraction" tabIndex={0}>
+          <h2>Refraction</h2>
+          <div className="refraction-row" aria-hidden="true"><span />{refractionColumns.map((label) => <span className="refraction-head" key={label}>{label}</span>)}</div>
+          {["OD", "OS"].map((eye) => <div key={eye}>
+            <div className="refraction-row"><b>{eye === "OD" ? "Right" : "Left"} (<abbr title={eye === "OD" ? "Oculus dexter, right eye" : "Oculus sinister, left eye"}>{eye}</abbr>)</b>
+              {refractionKeys(eye).map((key, i) => <input key={key} id={"exam-" + key}
+                aria-label={eye + " " + ["sphere (D)", "cylinder (D)", "axis (°)", "add (D)", "distance best corrected"][i]}
+                aria-invalid={problems.includes(key) || undefined} aria-describedby={problems.includes(key) ? "refraction-error" : undefined}
+                value={String(values[key] ?? "")} placeholder={i === 2 ? "1–180" : i === 4 ? "20/20" : "0.00"} maxLength={40} autoComplete="off"
+                inputMode={i === 2 ? "numeric" : "text"} onChange={(event) => updateValue(key, event.target.value)} />)}</div>
+            <div className="refraction-row refraction-previous"><span>Previous</span>
+              {previous ? refractionKeys(eye).map((key, i) => <span key={key}>{(i === 1 ? cylinderText(previous.values, eye) : previous.values[key]) || "—"}</span>)
+                : <span className="none">None on file</span>}</div>
+          </div>)}
+        </div>
+        {problems.length > 0 && <p id="refraction-error" role="alert" className="notice error">Check the highlighted boxes. Sphere, cylinder and add are numbers like -2.25, or PL for plano. A cylinder needs an axis from 1 to 180.</p>}
       </section>
       <section className="panel recommendations"><h2>Recommendation</h2>
         <div className="cats">{["Progressive lenses","Single vision lenses","Contact lenses"].map(lens=>
-          <button type="button" key={lens} aria-pressed={values.newLens===lens} className={values.newLens===lens?"":"secondary"}
-            onClick={()=>updateValue("newLens",values.newLens===lens?"":lens)}>{lens}</button>)}</div>
-        <b>Next exam</b>
-        <div className="segmented">{["6","12","24"].map(month=>
+          <button type="button" key={lens} aria-pressed={lenses.includes(lens)} className={lenses.includes(lens)?"":"secondary"}
+            onClick={()=>updateValue("newLens",(lenses.includes(lens)?lenses.filter(item=>item!==lens):[...lenses,lens]).join(", "))}>{lens}</button>)}</div>
+        <p className="field-label" id="next-exam">Next exam in</p>
+        <div className="segmented" role="group" aria-labelledby="next-exam">{["6","12","24"].map(month=>
           <button type="button" key={month} aria-pressed={values.followUp===month}
             onClick={()=>updateValue("followUp",values.followUp===month?"":month)}>{month} months</button>)}</div>
       </section>
@@ -127,10 +170,10 @@ function VisitForm({ args, visit, previous, close }: { args: PatientProps; visit
           setDiagnoses((state) => [...state, { diagnosisId: null, eye: "OU", notes: "" }]); props.setDirty(true);
         }}>Add diagnosis</button>
       </fieldset>
-      <p className="muted">Upload visit attachments from the saved checkup or Documents tab.</p>
+      <p className="muted">Upload visit attachments from the saved exam or Documents tab.</p>
       </details>
       <RequestMessage error={mutation.error} />
-      <div className="actions"><button disabled={mutation.busy}>{visit?.status === "finalized" ? "Save amendment" : "Save checkup"}</button>
+      <div className="actions"><button className="exam-save" disabled={mutation.busy}>{visit?.status === "finalized" ? "Save amendment" : "Save exam"}</button>
         <button type="button" className="secondary" onClick={close}>Cancel</button></div>
     </form>
   </section>;
@@ -156,46 +199,47 @@ function VisitView({ args, id, prior }: { args: PatientProps; id: string; prior?
   const { props, patient, base } = args;
   const found = useData<VisitDetail>(base + `/encounters/${id}`, props.token, props.revision);
   const mutation = useSave(props);
+  const issued = useData<Rx[]>(base + `/patients/${patient.id}/prescriptions`, props.token, props.revision);
   const [editing, setEditing] = useState(false);
   const visit = found?.data;
+  const rx = issued?.data?.find((record) => record.encounterId === id && record.encounterVersion === visit?.version);
   const editable = visit?.branchId === props.branchId && props.session.branches.some((branch) => branch.id === props.branchId && branch.active);
   const close = () => { props.discard(() => { setEditing(false); }); };
   return <>
-    <div className="toolbar"><button className="secondary" onClick={() => props.navigate(patientRoute(props.branchId, {
-      patient: patient.id, tab: "checkups",
-    }))}>Back to checkups</button></div>
-    <RequestMessage loading={!found} error={found?.error || (visit && visit.patientId !== patient.id ? "Checkup not found for this patient." : "")} />
+    <RequestMessage loading={!found} error={found?.error || (visit && visit.patientId !== patient.id ? "Exam not found for this patient." : "")} />
     {visit?.patientId === patient.id && <>
+      {rx && !editing && <div className="notice success exam-saved"><p>Exam saved to {patientName(patient)}'s record. The prescription is valid until {shortDate(rx.validUntil)}.</p>
+        <div className="actions"><button disabled={mutation.busy} onClick={() => startSale(args, mutation, rx.id)}>Start a sale with this prescription</button>
+          <button className="secondary" onClick={() => props.navigate(patientRoute(props.branchId, { patient: patient.id }))}>View record</button></div></div>}
       <section className="panel item-detail">
-        <div className="record-header"><div><h2>Checkup · {visit.visitDate}</h2>
-          <p>{visit.status === "draft" ? "Draft" : "Finalized"} · Version {visit.version}</p></div>
-          {editable && !editing && <button className="secondary" onClick={() => setEditing(true)}>{visit.status === "finalized" ? "Amend checkup" : "Edit draft"}</button>}
+        <div className="record-header"><div><h2>Eye exam · {shortDate(visit.visitDate)}</h2>
+          <p>{visit.status === "draft" ? "Draft" : "Signed"} · Version {visit.version}</p></div>
+          {editable && !editing && <button className="secondary" onClick={() => setEditing(true)}>{visit.status === "finalized" ? "Amend exam" : "Edit draft"}</button>}
         </div>
         {!editing && <ExamReadout data={visit.history[0].data} />}
         <div className="actions"><button className="secondary" onClick={() => props.navigate(patientRoute(props.branchId, {
           patient: patient.id, tab: "documents", visit: visit.id,
         }))}>Visit attachments</button>
-          {editable && !editing && visit.status === "draft" && <button disabled={mutation.busy} onClick={() => void mutation.save(
-            base + `/encounters/${id}/finalize`, "POST", { version: visit.version }, "Checkup finalized.",
-          )}>Finalize checkup</button>}</div>
+</div>
         <RequestMessage error={mutation.error} />
       </section>
       {editing && <VisitForm key={visit.version} args={args} visit={visit} previous={prior} close={close} />}
-      {editable && !editing && visit.status === "finalized" && <section className="panel editor">
-        <h2>Issue prescription</h2><p className="muted">Issue from checkup version {visit.version}.</p>
+      {editable && !editing && issued && !rx && <section className="panel editor">
+        <h2>{visit.status === "draft" ? "Sign this exam" : "Issue prescription"}</h2>
+        <p className="muted">{visit.status === "draft" ? "This exam is a draft. Signing locks it, and later changes are kept as amendments." : `Issue from exam version ${visit.version}.`}</p>
         <form onSubmit={(event) => {
           event.preventDefault();
-          const fields = new FormData(event.currentTarget);
-          void mutation.save<{ id: string }>(base + `/encounters/${id}/prescriptions`, "POST",
-            { version: visit.version, validUntil: fields.get("valid") }, "Prescription issued.", () => props.navigate(
-              patientRoute(props.branchId, { patient: patient.id, tab: "prescriptions" }),
-            ));
+          const validUntil = String(new FormData(event.currentTarget).get("valid"));
+          void mutation.save(base + `/encounters/${id}/${visit.status === "draft" ? "finalize" : "prescriptions"}`, "POST",
+            { version: visit.version, validUntil }, visit.status === "draft" ? "Exam signed and prescription issued." : "Prescription issued.");
         }}>
-          <label>Valid through<input name="valid" type="date" min={visit.visitDate} required /></label>
-          <div className="actions"><button disabled={mutation.busy}>Issue prescription</button></div>
+          <label>Prescription valid until<input name="valid" type="date" min={visit.visitDate} defaultValue={twoYearsAfter(visit.visitDate)} required /></label>
+          <div className="actions"><button disabled={mutation.busy}>{visit.status === "draft" ? "Sign and issue prescription" : "Issue prescription"}</button>
+            {visit.status === "draft" && <button type="button" className="secondary" disabled={mutation.busy} onClick={() => void mutation.save(
+              base + `/encounters/${id}/finalize`, "POST", { version: visit.version }, "Exam signed.")}>Sign without a prescription</button>}</div>
         </form>
       </section>}
-      <section className="panel"><h2>Checkup history</h2>
+      <section className="panel"><h2>Exam history</h2>
         {visit.history.map((revision) => <details className="document-action" key={revision.version}>
           <summary>Version {revision.version} · {revision.actor} · {revision.reason}</summary>
           <p>{manilaTime.format(new Date(revision.createdAt))}</p><ExamReadout data={revision.data} />
@@ -243,7 +287,7 @@ function Trends({ visits }: { visits: Visit[] }) {
     </>}
     <div className="table-region" tabIndex={0} role="region" aria-label="Historical sphere and cylinder values">
       <table><thead><tr><th scope="col">Visit date</th>{trendFields.map((field) => <th scope="col" key={field.key}>{field.label}</th>)}</tr></thead>
-        <tbody>{chronological.map((visit) => <tr key={visit.id}><th scope="row">{visit.visitDate}</th>
+        <tbody>{chronological.map((visit) => <tr key={visit.id}><th scope="row">{shortDate(visit.visitDate)}</th>
           {trendFields.map((field) => <td className="number" key={field.key}>{valueText(visit.data.values[field.key] ?? null)}</td>)}
         </tr>)}</tbody></table>
     </div>
@@ -256,7 +300,7 @@ function ExamComparison({ props, base, data }: { props: ViewProps; base: string;
   const latest = completed.slice(0, 3);
   const rows = [...new Map(data.comparisons.flat().map((field) => [field.key, field.label]))];
   return <>
-    <section className="panel item-detail"><h2>Compare checkups</h2>
+    <section className="panel item-detail"><h2>Compare exams</h2>
       <form className="toolbar" onSubmit={(event) => {
         event.preventDefault();
         const fields = new FormData(event.currentTarget);
@@ -267,8 +311,8 @@ function ExamComparison({ props, base, data }: { props: ViewProps; base: string;
         <button className="secondary" disabled={mutation.busy}>Save threshold</button>
       </form>
       <RequestMessage error={mutation.error} />
-      <div className="table-region" tabIndex={0} role="region" aria-label="Checkup comparison">
-        <table><thead><tr><th scope="col">Field</th>{latest.map((visit) => <th key={visit.id} scope="col">{visit.visitDate}</th>)}</tr></thead>
+      <div className="table-region" tabIndex={0} role="region" aria-label="Exam comparison">
+        <table><thead><tr><th scope="col">Field</th>{latest.map((visit) => <th key={visit.id} scope="col">{shortDate(visit.visitDate)}</th>)}</tr></thead>
           <tbody>{rows.map(([key, label]) => <tr key={key}><th scope="row">{label}</th>
             {latest.map((visit, index) => {
               const cell = data.comparisons[index]?.find((item) => item.key === key);
@@ -298,17 +342,17 @@ export function Checkups({ args, visitId }: { args: PatientProps; visitId?: stri
   if (visitId) return <VisitView args={args} id={visitId} prior={prior} />;
   return <>
     <div className="toolbar">
-      <button onClick={() => setAdding(true)} disabled={adding}>New checkup</button>
+      <button onClick={() => setAdding(true)} disabled={adding}>New eye exam</button>
       {data?.data?.visits.some((visit) => visit.status === "finalized") && <button className="secondary" onClick={() => setComparison(!comparison)}>
-        {comparison ? "Hide comparison" : "Compare checkups"}</button>}
+        {comparison ? "Hide comparison" : "Compare exams"}</button>}
     </div>
     <RequestMessage error={data?.error} loading={!data} />
     {comparison && data?.data && <ExamComparison props={props} base={base} data={data.data} />}
-    {data?.data?.visits.length === 0 && <p className="notice">No checkups recorded.</p>}
+    {data?.data?.visits.length === 0 && <p className="notice">No exams recorded.</p>}
     <div className="cards">{data?.data?.visits.map((visit) => <article className="panel record-card" key={visit.id}>
-      <h2>{visit.visitDate} · {visit.data.values.visitType || "Checkup"}</h2>
-      <p>{visit.clinician} · {visit.status === "draft" ? "Draft" : "Finalized"} · v{visit.version}</p>
-      <button className="link" onClick={() => props.navigate(visitUrl(props, patient.id, visit.id))}>View checkup</button>
+      <h2>{shortDate(visit.visitDate)} · {visit.data.values.visitType || "Exam"}</h2>
+      <p>{visit.clinician} · {visit.status === "draft" ? "Draft" : "Signed"} · v{visit.version}</p>
+      <button className="link" onClick={() => props.navigate(visitUrl(props, patient.id, visit.id))}>View exam</button>
     </article>)}</div>
   </>;
 }
@@ -325,26 +369,18 @@ export function PrescriptionList(args: PatientProps) {
     <div className="document-lines">{rx?.data?.map((record, index) => <article className="panel record-card rx-card" key={record.id}>
       <div className="record-header"><h2>Spectacle prescription · v{record.version}</h2>
         <span className={record.valid ? "badge" : "badge down"}>{record.valid ? "Valid" : "Expired"}</span></div>
-      <p>{record.issuerName} · {record.issuerLicense} · Valid through {record.validUntil}</p>
-      <p className="muted">Follow-up {record.followUpDue} · Checkup version {record.encounterVersion}</p>
+      <p>{record.issuerName} · {record.issuerLicense} · Valid until {shortDate(record.validUntil)}</p>
+      <p className="muted">Next exam due {shortDate(record.followUpDue)} · Exam version {record.encounterVersion}</p>
       <RxValues snapshot={record.snapshot} compact />
       <div className="actions">
         <button className="secondary" onClick={() => setPrinting(record.id)}>Open printable slip</button>
-        {index === 0 && record.valid && <button disabled={mutation.busy} onClick={() =>
-          void mutation.save<{ id: string }>(base + `/prescriptions/${record.id}/handoff`, "POST", undefined, "Handoff ready.",
-            ({ id }) => {
-              const assigned = props.session.branches.find((branch) => branch.id === props.branchId);
-              const route = assigned?.roles.includes("counter") ? "/checkout" : "/handoffs";
-              props.navigate(route + "?" + query({ branch: props.branchId, handoff: id }));
-            })}>
-          Start sale handoff
-        </button>}
+        {index === 0 && record.valid && <button disabled={mutation.busy} onClick={() => startSale(args, mutation, record.id)}>Start a sale</button>}
       </div>
     </article>)}</div>
     <section className="panel visit-log"><h2>Visit history</h2>
       <RequestMessage error={history?.error} loading={!history}/>
-      {history?.data?.visits.map(visit=><p key={visit.id}>{visit.visitDate} · <button className="link"
-        onClick={()=>props.navigate(visitUrl(props,patient.id,visit.id))}>{visit.data.values.visitType || "Eye exam"} · {visit.status}</button></p>)}
+      {history?.data?.visits.map(visit=><p key={visit.id}>{shortDate(visit.visitDate)} · <button className="link"
+        onClick={()=>props.navigate(visitUrl(props,patient.id,visit.id))}>{visit.data.values.visitType || "Eye exam"} · {visit.status === "draft" ? "Draft" : "Signed"}</button></p>)}
       {history?.data?.visits.length===0 && <p>No visits recorded.</p>}
     </section>
     {printing && <PrintSlip key={printing} args={args} id={printing} close={() => setPrinting("")} />}
@@ -369,7 +405,7 @@ function PrintSlip({ args, id, close }: { args: PatientProps; id: string; close:
     <RequestMessage error={result?.error} loading={!result} />
     {slip && <article className="prescription-slip">
       <h2>Optical prescription</h2><p>{slip.branchName}</p><p>{slip.patientName} · {slip.patientNumber}</p>
-      <p>Issued {manilaTime.format(new Date(slip.issuedAt))} · Valid through {slip.validUntil}</p>
+      <p>Issued {manilaTime.format(new Date(slip.issuedAt))} · Valid until {shortDate(slip.validUntil)}</p>
       <p>Prescription version {slip.version}</p><RxValues snapshot={slip.snapshot} />
       <p>Optometrist {slip.issuerName} · License {slip.issuerLicense}</p>
     </article>}
