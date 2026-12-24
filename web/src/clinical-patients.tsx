@@ -198,6 +198,8 @@ export function PatientDirectory({ props, base, canEdit, selected, exam, startEx
   props: ViewProps; base: string; canEdit: boolean; selected: string; exam: boolean; startExpired: boolean; startTerm: string;
 }) {
   const [term, setTerm] = useState(startTerm);
+  // On phones an open record hides the list until someone searches again.
+  const [searching, setSearching] = useState(false);
   const [page, setPage] = useState(1);
   const [expired, setExpired] = useState(startExpired);
   const [found, setFound] = useState<PatientPage>();
@@ -216,8 +218,8 @@ export function PatientDirectory({ props, base, canEdit, selected, exam, startEx
     return () => { window.clearTimeout(wait); controller.abort(); };
   }, [base, props.token, props.revision, term, page, expired]);
   const search = <input className="page-search" type="search" aria-label="Search patients" placeholder="Name, phone, ID or birth date" value={term}
-    maxLength={120} onChange={(event) => { setTerm(event.target.value); setPage(1); }} />;
-  return <aside className="patient-directory">
+    maxLength={120} onChange={(event) => { setTerm(event.target.value); setPage(1); setSearching(Boolean(event.target.value.trim())); }} />;
+  return <aside className="patient-directory" data-searching={searching || undefined}>
     {props.headingTools && createPortal(search, props.headingTools)}
     {canEdit && <button type="button" onClick={() => props.navigate(patientRoute(props.branchId, { new: "1" }))}>New patient</button>}
     {(expired || Boolean(found?.expired)) && <button type="button" className={expired ? "" : "secondary"} aria-pressed={expired}
@@ -225,7 +227,7 @@ export function PatientDirectory({ props, base, canEdit, selected, exam, startEx
     <RequestMessage error={error} loading={!found && !error} />
     {found?.rows.length === 0 && <p className="empty" role="status">{term || expired ? "No patients match. Try another name, phone, ID or birth date." : "No patients yet. Add the first one."}</p>}
     <div className="patient-list">{found?.rows.map((row) => <button key={row.id} type="button" className="patient-choice"
-      aria-pressed={selected === row.id} onClick={() => props.navigate(patientRoute(props.branchId, { patient: row.id, ...(exam ? { tab: "checkups" } : {}) }))}>
+      aria-pressed={selected === row.id} onClick={() => { setSearching(false); props.navigate(patientRoute(props.branchId, { patient: row.id, ...(exam ? { tab: "checkups" } : {}) })); }}>
       <span className="avatar" aria-hidden="true">{row.firstName[0]}{row.lastName[0]}</span>
       <span><strong>{patientName(row)}</strong><small>{row.patientNumber}, {row.mobile || "born " + shortDate(row.birthDate)}</small></span>
     </button>)}</div>

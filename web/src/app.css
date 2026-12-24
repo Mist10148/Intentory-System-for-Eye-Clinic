@@ -635,7 +635,7 @@ button.sort:hover { color: var(--ink); text-decoration: underline; }
   .checkout-layout, .transfer-quick, .shift-review, .patient-record, .breakdowns { grid-template-columns: minmax(0, 1fr); }
   .cart-pane { position: static; }
   /* An open record takes the whole screen, with a way back to the list. */
-  .patient-record[data-open] > .patient-directory, #content:has(.patient-record[data-open]) .heading-tools { display: none; }
+  .patient-record[data-open] > .patient-directory:not([data-searching]) { display: none; }
   .back-list { display: inline-flex; justify-self: start; }
 }
 @media (min-width: 981px) {
