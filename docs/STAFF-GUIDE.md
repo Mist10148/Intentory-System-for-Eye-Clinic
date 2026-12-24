@@ -6,7 +6,8 @@ What each role does in a normal day. Practice with the demo accounts before usin
 
 - Choose your branch at the top of the page first. Most work belongs to one branch.
 - Clock in and out under **More > My attendance**. Ask the owner to correct a mistake.
-- Sign out when you leave a shared device. Never share a password.
+- Sign out when you leave a shared device. On a phone, **Sign out** is under **More**. Never share a password.
+- To change how the screen looks, open **More** and choose **Light**, **Dark** or **Match device**. Each device remembers its own choice.
 - If a page says it could not confirm the result, press the same button again. It will not save twice.
 
 ## Counter staff
@@ -39,7 +40,7 @@ The app shows differences between visits. It does not suggest a diagnosis.
 
 | When | Do this |
 | --- | --- |
-| Each morning | Read **Owner alerts** and the dashboard's **Needs attention** list. |
+| Each morning | Read **Owner alerts** and the dashboard's **Needs attention** list. Open **Dates and more figures** at the bottom for other dates, stock health and the reorder queue. |
 | During the day | Approve refunds, and review shifts that closed over or short. |
 | Each week | Compare branches under **Analytics**. Check **Settings > Activity log** for changes you do not recognize. |
 | Each month | Check license dates and files under **Staff records**. |

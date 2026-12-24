@@ -1,8 +1,8 @@
 # UX and UI specification
 
-The interface follows the final white sidebar and navy controls in optical-system-demo.html. Additional clinic workflows use the same forms, status indicators and cards. See the [prototype coverage matrix](TRACEABILITY.md) and [product requirements](PRD.md).
+The screens and workflow follow optical-system-demo.html. The look comes from the redesign and is recorded in [DESIGN.md](../DESIGN.md). See the [prototype coverage matrix](TRACEABILITY.md) and [product requirements](PRD.md).
 
-A redesign is planned. This file describes the app as it is today unless a line says planned. See the [redesign decisions](design/DECISIONS.md) for the agreed direction. The mockup keeps deciding which screens exist and how work flows, while the redesign may change the look.
+The mockup decides which screens exist and how work flows. The [redesign decisions](design/DECISIONS.md) decide the look.
 
 See the [mobile and tablet plan](MOBILE-TABLET.md) for the current layout gaps, device-specific views, accessibility and performance checks.
 
@@ -15,16 +15,16 @@ See the [mobile and tablet plan](MOBILE-TABLET.md) for the current layout gaps, 
 
 ## Visual language
 
-| Element | Proposed treatment |
+| Element | Treatment |
 | --- | --- |
-| Surfaces | Cool gray page (#F4F6FA), white cards, #E3E8F0 outlines and dark navy text (#18233F). Highlight the current link with #E3EDFF. |
-| Typography | Figtree or system sans for body and titles. IBM Plex Mono or monospace/tabular figures for quantities, identifiers and prescription data. Use readable labels on dense rows. |
-| Actions | Filled navy (`#101C3D`) for primary action, outlined button for secondary, text link for low-risk navigation. Disabled controls explain the restriction nearby. Destructive confirms identify the affected record. |
+| Surfaces | Warm gray page, near-white cards with a very soft shadow, and dark plum text. The current link is filled plum. Dark theme cards use a thin border instead of a shadow. |
+| Typography | Ysabeau Office for titles and Hanken Grotesk for everything else, with equal-width digits for quantities, identifiers and prescription data. Use readable labels on dense rows. |
+| Actions | Filled plum for primary action, outlined button for secondary, text link for low-risk navigation. Disabled controls explain the restriction nearby. Destructive confirms identify the affected record. |
 | Status | Green for complete/available, amber for low/attention, coral for overdue/failed, blue for progress. Pair colors with text or icons. |
-| Layout | Cards and panels group related information. Use an 8 px spacing scale, 12–16 px panel radii, and approximately 44 px touch targets as defaults. Use labels and whitespace to make form groups clear. |
+| Layout | Cards and panels group related information. Buttons and fields are 46 px tall, and the main action on a screen is 56 px. Every touch target is at least 44 px. Use labels and whitespace to make form groups clear. |
 | Charts | Show plotted series with branch names, labeled axes and equivalent tabular values. Give each series a visible key and avoid encoding meaning only in color. |
 
-Planned (UX-02): light and dark themes with a Light, Dark or Match device choice. Light is the default. Printouts and exports stay light.
+Light and dark themes (UX-02) are chosen under More as Light, Dark or Match device, and saved on the device. Light is the default. Printouts and exports stay light.
 
 Validate text and focus contrast in actual states. Use the operating system's reduced-motion preference and avoid animations that delay work.
 
@@ -76,9 +76,9 @@ Use the [PDF coverage index](ADDITIONAL-FEATURES.md) for field-level requirement
 
 ## Demo alignment and accounts
 
-The final styles of [optical-system-demo](../inventory_context/optical-system-demo.html) govern shared screens. Use its white rail, blue selection, navy actions and sticky branch bar. At 860 px use bottom tabs and More for additional destinations. Preserve branch identity and connection status. The signed-in account replaces the simulated role switch.
+The [mockup](../inventory_context/optical-system-demo.html) decides the shared screens, and [DESIGN.md](../DESIGN.md) decides their look. Keep the side menu and the sticky branch bar. At 860 px use bottom tabs and More for additional destinations. Preserve branch identity and connection status. The signed-in account replaces the simulated role switch.
 
-Use a centered card with labeled fields for sign-in, registration and recovery. Each password starts hidden and has an independent Show or Hide action. A pending applicant sees the next step without clinic data. Owners review applicants and invite by email in Access management. Offer both a reset link and a code. Explain expired credentials and return to sign-in after success.
+Use one card with labeled fields for sign-in, registration and recovery. Each password starts hidden and has an independent Show or Hide action. A pending applicant sees the next step without clinic data. Owners review applicants and invite by email in Access management. Offer both a reset link and a code. Explain expired credentials and return to sign-in after success.
 
 ## Screen comparison
 
@@ -107,7 +107,7 @@ Walk-in cash remains available offline on prepared devices. A card or e-wallet c
 ### Dashboard
 
 - First view: sales today, open job orders, low-stock items and expired prescriptions, then branches today, needs attention, the sales line, orders in progress and monthly targets.
-- Planned: date choices, snapshot and period cards, stock health, the reorder queue, transfer status, item movement and the Display choice return under **Dates and more figures**. It starts closed below the first view, and the page remembers whether it is open for that browser session. See the [definitions](DASHBOARD.md#dates-and-more-figures).
+- Date choices, snapshot and period cards, stock health, the reorder queue, transfer status, item movement and the Display choice are under **Dates and more figures**. It starts closed below the first view, and the page remembers whether it is open for that browser session. See the [definitions](DASHBOARD.md#dates-and-more-figures).
 - Each notice opens the place to act on it. A low item opens a transfer with the item and destination filled in, a late job opens that job, and the recall notice opens the expired-prescription list.
 - An owner with a counter assignment also gets **New sale** and **Sales**. The demo owner has one at every branch.
 

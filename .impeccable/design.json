@@ -1,409 +1,146 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-24T10:19:05+00:00",
+  "generatedAt": "2026-12-24T15:46:12+00:00",
   "title": "Design System: Optical Operations",
   "extensions": {
     "colorMeta": {
-      "navy": {
+      "plum": {
         "role": "primary",
-        "displayName": "Deep Navy",
-        "canonical": "#101c3d",
-        "tonalRamp": [
-          "oklch(15% 0.029 266)",
-          "oklch(26% 0.040 266)",
-          "oklch(38% 0.050 266)",
-          "oklch(49% 0.060 266)",
-          "oklch(61% 0.060 266)",
-          "oklch(72% 0.050 266)",
-          "oklch(84% 0.040 266)",
-          "oklch(95% 0.029 266)"
-        ]
+        "displayName": "Plum",
+        "canonical": "#4b2340"
       },
-      "navy-hover": {
+      "plum-soft": {
         "role": "primary",
-        "displayName": "Deep Navy, hover",
-        "canonical": "#1a2a5c",
-        "tonalRamp": [
-          "oklch(15% 0.041 267)",
-          "oklch(26% 0.056 267)",
-          "oklch(38% 0.070 267)",
-          "oklch(49% 0.085 267)",
-          "oklch(61% 0.085 267)",
-          "oklch(72% 0.070 267)",
-          "oklch(84% 0.056 267)",
-          "oklch(95% 0.041 267)"
-        ]
-      },
-      "accent": {
-        "role": "primary",
-        "displayName": "Clear Blue",
-        "canonical": "#1d3f9e",
-        "tonalRamp": [
-          "oklch(15% 0.072 265)",
-          "oklch(26% 0.097 265)",
-          "oklch(38% 0.122 265)",
-          "oklch(49% 0.147 265)",
-          "oklch(61% 0.147 265)",
-          "oklch(72% 0.122 265)",
-          "oklch(84% 0.097 265)",
-          "oklch(95% 0.072 265)"
-        ]
-      },
-      "accent-soft": {
-        "role": "primary",
-        "displayName": "Pale Blue",
-        "canonical": "#e3edff",
-        "tonalRamp": [
-          "oklch(15% 0.012 262)",
-          "oklch(26% 0.016 262)",
-          "oklch(38% 0.020 262)",
-          "oklch(49% 0.025 262)",
-          "oklch(61% 0.025 262)",
-          "oklch(72% 0.020 262)",
-          "oklch(84% 0.016 262)",
-          "oklch(95% 0.012 262)"
-        ]
-      },
-      "accent-line": {
-        "role": "primary",
-        "displayName": "Selected Line",
-        "canonical": "#9db8f0",
-        "tonalRamp": [
-          "oklch(15% 0.039 265)",
-          "oklch(26% 0.052 265)",
-          "oklch(38% 0.066 265)",
-          "oklch(49% 0.079 265)",
-          "oklch(61% 0.079 265)",
-          "oklch(72% 0.066 265)",
-          "oklch(84% 0.052 265)",
-          "oklch(95% 0.039 265)"
-        ]
+        "displayName": "Plum soft",
+        "canonical": "#f0e2e9"
       },
       "focus": {
         "role": "primary",
-        "displayName": "Focus Blue",
-        "canonical": "#3461bf",
-        "tonalRamp": [
-          "oklch(15% 0.070 263)",
-          "oklch(26% 0.095 263)",
-          "oklch(38% 0.119 263)",
-          "oklch(49% 0.144 263)",
-          "oklch(61% 0.144 263)",
-          "oklch(72% 0.119 263)",
-          "oklch(84% 0.095 263)",
-          "oklch(95% 0.070 263)"
-        ]
+        "displayName": "Focus",
+        "canonical": "#a2648a"
       },
       "bg": {
         "role": "neutral",
-        "displayName": "Cool Mist",
-        "canonical": "#f4f6fa",
-        "tonalRamp": [
-          "oklch(15% 0.003 265)",
-          "oklch(26% 0.003 265)",
-          "oklch(38% 0.004 265)",
-          "oklch(49% 0.005 265)",
-          "oklch(61% 0.005 265)",
-          "oklch(72% 0.004 265)",
-          "oklch(84% 0.003 265)",
-          "oklch(95% 0.003 265)"
-        ]
+        "displayName": "Bg",
+        "canonical": "#eae6e6"
       },
       "surface": {
         "role": "neutral",
-        "displayName": "White",
-        "canonical": "#ffffff",
-        "tonalRamp": [
-          "oklch(15% 0.000 147)",
-          "oklch(26% 0.000 147)",
-          "oklch(38% 0.000 147)",
-          "oklch(49% 0.000 147)",
-          "oklch(61% 0.000 147)",
-          "oklch(72% 0.000 147)",
-          "oklch(84% 0.000 147)",
-          "oklch(95% 0.000 147)"
-        ]
+        "displayName": "Surface",
+        "canonical": "#fdfcfc"
       },
-      "board": {
+      "field": {
         "role": "neutral",
-        "displayName": "Board Gray",
-        "canonical": "#eaeef5",
-        "tonalRamp": [
-          "oklch(15% 0.005 262)",
-          "oklch(26% 0.006 262)",
-          "oklch(38% 0.008 262)",
-          "oklch(49% 0.010 262)",
-          "oklch(61% 0.010 262)",
-          "oklch(72% 0.008 262)",
-          "oklch(84% 0.006 262)",
-          "oklch(95% 0.005 262)"
-        ]
+        "displayName": "Field",
+        "canonical": "#ffffff"
+      },
+      "track": {
+        "role": "neutral",
+        "displayName": "Track",
+        "canonical": "#efe9eb"
       },
       "hover": {
         "role": "neutral",
-        "displayName": "Navigation Hover",
-        "canonical": "#f1f5fb",
-        "tonalRamp": [
-          "oklch(15% 0.004 258)",
-          "oklch(26% 0.006 258)",
-          "oklch(38% 0.007 258)",
-          "oklch(49% 0.008 258)",
-          "oklch(61% 0.008 258)",
-          "oklch(72% 0.007 258)",
-          "oklch(84% 0.006 258)",
-          "oklch(95% 0.004 258)"
-        ]
-      },
-      "lens": {
-        "role": "neutral",
-        "displayName": "Lens Fill",
-        "canonical": "#eef2fb",
-        "tonalRamp": [
-          "oklch(15% 0.006 267)",
-          "oklch(26% 0.008 267)",
-          "oklch(38% 0.010 267)",
-          "oklch(49% 0.012 267)",
-          "oklch(61% 0.012 267)",
-          "oklch(72% 0.010 267)",
-          "oklch(84% 0.008 267)",
-          "oklch(95% 0.006 267)"
-        ]
+        "displayName": "Hover",
+        "canonical": "#f5f0f2"
       },
       "border": {
         "role": "neutral",
-        "displayName": "Hairline",
-        "canonical": "#e3e8f0",
-        "tonalRamp": [
-          "oklch(15% 0.005 260)",
-          "oklch(26% 0.007 260)",
-          "oklch(38% 0.009 260)",
-          "oklch(49% 0.011 260)",
-          "oklch(61% 0.011 260)",
-          "oklch(72% 0.009 260)",
-          "oklch(84% 0.007 260)",
-          "oklch(95% 0.005 260)"
-        ]
+        "displayName": "Border",
+        "canonical": "#e2dadd"
       },
-      "border-strong": {
+      "control": {
         "role": "neutral",
-        "displayName": "Field Line",
-        "canonical": "#d1d9e6",
-        "tonalRamp": [
-          "oklch(15% 0.009 260)",
-          "oklch(26% 0.012 260)",
-          "oklch(38% 0.015 260)",
-          "oklch(49% 0.018 260)",
-          "oklch(61% 0.018 260)",
-          "oklch(72% 0.015 260)",
-          "oklch(84% 0.012 260)",
-          "oklch(95% 0.009 260)"
-        ]
+        "displayName": "Control",
+        "canonical": "#8f7d87"
       },
       "ink": {
         "role": "neutral",
         "displayName": "Ink",
-        "canonical": "#18233f",
-        "tonalRamp": [
-          "oklch(15% 0.025 266)",
-          "oklch(26% 0.033 266)",
-          "oklch(38% 0.042 266)",
-          "oklch(49% 0.051 266)",
-          "oklch(61% 0.051 266)",
-          "oklch(72% 0.042 266)",
-          "oklch(84% 0.033 266)",
-          "oklch(95% 0.025 266)"
-        ]
+        "canonical": "#2b1b26"
       },
       "label": {
         "role": "neutral",
-        "displayName": "Slate",
-        "canonical": "#44506b",
-        "tonalRamp": [
-          "oklch(15% 0.021 266)",
-          "oklch(26% 0.029 266)",
-          "oklch(38% 0.036 266)",
-          "oklch(49% 0.044 266)",
-          "oklch(61% 0.044 266)",
-          "oklch(72% 0.036 266)",
-          "oklch(84% 0.029 266)",
-          "oklch(95% 0.021 266)"
-        ]
+        "displayName": "Label",
+        "canonical": "#4d3c46"
       },
       "muted": {
         "role": "neutral",
-        "displayName": "Muted Slate",
-        "canonical": "#64708a",
-        "tonalRamp": [
-          "oklch(15% 0.019 266)",
-          "oklch(26% 0.026 266)",
-          "oklch(38% 0.033 266)",
-          "oklch(49% 0.040 266)",
-          "oklch(61% 0.040 266)",
-          "oklch(72% 0.033 266)",
-          "oklch(84% 0.026 266)",
-          "oklch(95% 0.019 266)"
-        ]
+        "displayName": "Muted",
+        "canonical": "#66555f"
       },
       "good": {
-        "role": "tertiary",
+        "role": "status",
         "displayName": "Good",
-        "canonical": "#1d6b3a",
-        "tonalRamp": [
-          "oklch(15% 0.049 152)",
-          "oklch(26% 0.066 152)",
-          "oklch(38% 0.083 152)",
-          "oklch(49% 0.100 152)",
-          "oklch(61% 0.100 152)",
-          "oklch(72% 0.083 152)",
-          "oklch(84% 0.066 152)",
-          "oklch(95% 0.049 152)"
-        ]
+        "canonical": "#1c6440"
       },
       "good-soft": {
-        "role": "tertiary",
-        "displayName": "Good, soft",
-        "canonical": "#dff5e6",
-        "tonalRamp": [
-          "oklch(15% 0.014 156)",
-          "oklch(26% 0.019 156)",
-          "oklch(38% 0.023 156)",
-          "oklch(49% 0.028 156)",
-          "oklch(61% 0.028 156)",
-          "oklch(72% 0.023 156)",
-          "oklch(84% 0.019 156)",
-          "oklch(95% 0.014 156)"
-        ]
+        "role": "status",
+        "displayName": "Good soft",
+        "canonical": "#ddf0e4"
       },
       "low": {
-        "role": "tertiary",
+        "role": "status",
         "displayName": "Low",
-        "canonical": "#7a5200",
-        "tonalRamp": [
-          "oklch(15% 0.044 76)",
-          "oklch(26% 0.060 76)",
-          "oklch(38% 0.075 76)",
-          "oklch(49% 0.091 76)",
-          "oklch(61% 0.091 76)",
-          "oklch(72% 0.075 76)",
-          "oklch(84% 0.060 76)",
-          "oklch(95% 0.044 76)"
-        ]
+        "canonical": "#774900"
       },
       "low-soft": {
-        "role": "tertiary",
-        "displayName": "Low, soft",
-        "canonical": "#fff4d6",
-        "tonalRamp": [
-          "oklch(15% 0.018 90)",
-          "oklch(26% 0.025 90)",
-          "oklch(38% 0.031 90)",
-          "oklch(49% 0.038 90)",
-          "oklch(61% 0.038 90)",
-          "oklch(72% 0.031 90)",
-          "oklch(84% 0.025 90)",
-          "oklch(95% 0.018 90)"
-        ]
+        "role": "status",
+        "displayName": "Low soft",
+        "canonical": "#fbebcb"
       },
       "late": {
-        "role": "tertiary",
+        "role": "status",
         "displayName": "Late",
-        "canonical": "#a12626",
-        "tonalRamp": [
-          "oklch(15% 0.072 26)",
-          "oklch(26% 0.097 26)",
-          "oklch(38% 0.122 26)",
-          "oklch(49% 0.147 26)",
-          "oklch(61% 0.147 26)",
-          "oklch(72% 0.122 26)",
-          "oklch(84% 0.097 26)",
-          "oklch(95% 0.072 26)"
-        ]
+        "canonical": "#a3261f"
       },
       "late-soft": {
-        "role": "tertiary",
-        "displayName": "Late, soft",
-        "canonical": "#ffe5e5",
-        "tonalRamp": [
-          "oklch(15% 0.013 18)",
-          "oklch(26% 0.017 18)",
-          "oklch(38% 0.022 18)",
-          "oklch(49% 0.026 18)",
-          "oklch(61% 0.026 18)",
-          "oklch(72% 0.022 18)",
-          "oklch(84% 0.017 18)",
-          "oklch(95% 0.013 18)"
-        ]
+        "role": "status",
+        "displayName": "Late soft",
+        "canonical": "#fbe2de"
       },
       "info": {
-        "role": "tertiary",
+        "role": "status",
         "displayName": "Info",
-        "canonical": "#27407c",
-        "tonalRamp": [
-          "oklch(15% 0.048 265)",
-          "oklch(26% 0.065 265)",
-          "oklch(38% 0.081 265)",
-          "oklch(49% 0.098 265)",
-          "oklch(61% 0.098 265)",
-          "oklch(72% 0.081 265)",
-          "oklch(84% 0.065 265)",
-          "oklch(95% 0.048 265)"
-        ]
+        "canonical": "#3c4a86"
       },
       "info-soft": {
-        "role": "tertiary",
-        "displayName": "Info, soft",
-        "canonical": "#e8edf7",
-        "tonalRamp": [
-          "oklch(15% 0.007 264)",
-          "oklch(26% 0.009 264)",
-          "oklch(38% 0.011 264)",
-          "oklch(49% 0.013 264)",
-          "oklch(61% 0.013 264)",
-          "oklch(72% 0.011 264)",
-          "oklch(84% 0.009 264)",
-          "oklch(95% 0.007 264)"
-        ]
+        "role": "status",
+        "displayName": "Info soft",
+        "canonical": "#e6e8f5"
       },
       "chart": {
-        "role": "secondary",
-        "displayName": "Clinic Teal",
-        "canonical": "#0e6b66",
-        "tonalRamp": [
-          "oklch(15% 0.036 189)",
-          "oklch(26% 0.048 189)",
-          "oklch(38% 0.061 189)",
-          "oklch(49% 0.073 189)",
-          "oklch(61% 0.073 189)",
-          "oklch(72% 0.061 189)",
-          "oklch(84% 0.048 189)",
-          "oklch(95% 0.036 189)"
-        ]
+        "role": "accent",
+        "displayName": "Chart",
+        "canonical": "#8f2f4c"
+      },
+      "frame": {
+        "role": "accent",
+        "displayName": "Frame",
+        "canonical": "#6b3b26"
+      },
+      "glass": {
+        "role": "accent",
+        "displayName": "Glass",
+        "canonical": "#f7eff3"
       }
     },
     "typographyMeta": {
-      "figure": {
-        "displayName": "Figure",
-        "purpose": "Main number on a summary card."
-      },
       "headline": {
         "displayName": "Headline",
-        "purpose": "Page title, one per screen."
+        "purpose": "Page titles."
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Card and section headings."
+        "purpose": "Card headings."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "The main number on a card."
       },
       "body": {
         "displayName": "Body",
         "purpose": "Text and field values."
-      },
-      "table": {
-        "displayName": "Table",
-        "purpose": "Table cells and navigation links."
-      },
-      "action": {
-        "displayName": "Action",
-        "purpose": "Buttons and filters."
       },
       "label": {
         "displayName": "Label",
@@ -412,34 +149,25 @@
       "caption": {
         "displayName": "Caption",
         "purpose": "Badges and table headings."
-      },
-      "data": {
-        "displayName": "Data",
-        "purpose": "Stock counts, codes and lens values."
       }
     },
     "shadows": [
       {
         "name": "card",
-        "value": "0 1px 2px rgba(16,28,61,.04)",
-        "purpose": "Cards, panels and job tickets."
+        "value": "0 1px 2px #3a1f300f, 0 8px 24px #3a1f300d",
+        "purpose": "Cards in the light theme."
       },
       {
         "name": "raised",
-        "value": "0 2px 9px rgba(16,28,61,.14)",
-        "purpose": "Phone cart bar and confirmation dialogs."
-      },
-      {
-        "name": "menu",
-        "value": "0 8px 24px #101c3d29",
-        "purpose": "Drop-down menus."
+        "value": "0 4px 12px #3a1f301f, 0 16px 40px #3a1f3026",
+        "purpose": "Menus, dialogs and the phone cart bar."
       }
     ],
     "motion": [
       {
-        "name": "control-fade",
-        "value": "background .18s, border-color .18s",
-        "purpose": "Button hover. Nothing moves or scales."
+        "name": "answer",
+        "value": ".16s cubic-bezier(.2,.7,.2,1)",
+        "purpose": "Menus, dialogs and results. Off with reduced motion."
       }
     ],
     "breakpoints": [
@@ -450,6 +178,10 @@
       {
         "name": "phone",
         "value": "600px"
+      },
+      {
+        "name": "phone-header",
+        "value": "620px"
       },
       {
         "name": "bottom-tabs",
@@ -468,133 +200,57 @@
       "refersTo": "button-primary",
       "description": "The main next step in an area.",
       "html": "<button class=\"ds-btn\">Complete sale</button>",
-      "css": ".ds-btn{font-family:Figtree,'Segoe UI',system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;font-size:14px;font-weight:600;border-radius:10px;cursor:pointer;transition:background .18s,border-color .18s;color:#fff;background:var(--navy);border:1px solid transparent}.ds-btn:hover,.ds-btn:active{background:var(--navy-hover)}.ds-btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}"
+      "css": ".ds-btn{font-family:'Hanken Grotesk',system-ui,sans-serif;min-height:46px;padding:0 18px;border:0;border-radius:10px;font-size:15px;font-weight:600;color:#fff;background:#4b2340}"
     },
     {
       "name": "Secondary Button",
       "kind": "button",
       "refersTo": "button-secondary",
-      "description": "Supporting actions beside or below the main one.",
-      "html": "<button class=\"ds-btn2\">Send to lab</button>",
-      "css": ".ds-btn2{font-family:Figtree,'Segoe UI',system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;font-size:14px;font-weight:600;border-radius:10px;cursor:pointer;transition:background .18s,border-color .18s;color:var(--navy);background:var(--surface);border:1px solid var(--navy)}.ds-btn2:hover,.ds-btn2:active{background:var(--bg)}.ds-btn2:focus-visible{outline:3px solid var(--focus);outline-offset:2px}"
+      "description": "Other actions.",
+      "html": "<button class=\"ds-btn2\">Export PDF</button>",
+      "css": ".ds-btn2{font-family:'Hanken Grotesk',system-ui,sans-serif;min-height:46px;padding:0 18px;border:1px solid #8f7d87;border-radius:10px;font-size:15px;font-weight:600;color:#2b1b26;background:#fdfcfc}"
     },
     {
-      "name": "Text Field",
-      "kind": "input",
-      "refersTo": "input",
-      "description": "Label above a 44px field.",
-      "html": "<label class=\"ds-field\">Item or code<input class=\"ds-input\" value=\"AV-3025\"></label>",
-      "css": ".ds-field{font-family:Figtree,'Segoe UI',system-ui,sans-serif;display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--label)}.ds-input{font-family:Figtree,'Segoe UI',system-ui,sans-serif;min-height:44px;box-sizing:border-box;padding:9px 10.5px;font-size:15px;color:var(--ink);background:var(--surface);border:1px solid var(--border-strong);border-radius:10px}.ds-input:hover{border-color:var(--border-strong)}.ds-input:focus,.ds-input:active{border-color:var(--navy)}.ds-input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}"
-    },
-    {
-      "name": "Filter Chips",
-      "kind": "chip",
-      "refersTo": "filter-chip",
-      "description": "Branch and category filters.",
-      "html": "<div class=\"ds-chips\"><button class=\"ds-chip\" aria-pressed=\"true\">All branches</button><button class=\"ds-chip\" aria-pressed=\"false\">Jaro</button></div>",
-      "css": ".ds-chips{display:flex;gap:8px}.ds-chip{font-family:Figtree,'Segoe UI',system-ui,sans-serif;min-height:40px;padding:8px 14px;font-size:14px;font-weight:500;color:var(--navy);background:var(--surface);border:1px solid var(--border);border-radius:28px;cursor:pointer;transition:background .18s,border-color .18s}.ds-chip:hover,.ds-chip:active{background:var(--bg)}.ds-chip[aria-pressed=true]{color:#fff;background:var(--navy);border-color:transparent}.ds-chip[aria-pressed=true]:hover{background:var(--navy-hover)}.ds-chip:focus-visible{outline:3px solid var(--focus);outline-offset:2px}"
-    },
-    {
-      "name": "Status Badges",
-      "kind": "chip",
-      "refersTo": "badge-good",
-      "description": "The four status pairs, always with words.",
-      "html": "<div class=\"ds-badges\"><span class=\"ds-badge ds-good\">Online</span><span class=\"ds-badge ds-low\">Low stock</span><span class=\"ds-badge ds-late\">Late</span><span class=\"ds-badge ds-info\">Recall</span></div>",
-      "css": ".ds-badges{display:flex;gap:8px}.ds-badge{font-family:Figtree,'Segoe UI',system-ui,sans-serif;padding:3px 10px;font-size:12.5px;font-weight:600;border-radius:999px}.ds-good{color:var(--good);background:var(--good-soft)}.ds-low{color:var(--low);background:var(--low-soft)}.ds-late{color:var(--late);background:var(--late-soft)}.ds-info{color:var(--info);background:var(--info-soft)}"
-    },
-    {
-      "name": "Navigation Links",
-      "kind": "nav",
-      "refersTo": "nav-link",
-      "description": "Sidebar links; the current page is Clear Blue on pale blue.",
-      "html": "<nav class=\"ds-nav\"><a class=\"ds-link\" href=\"#\" aria-current=\"page\">Dashboard</a><a class=\"ds-link\" href=\"#\">Inventory</a></nav>",
-      "css": ".ds-nav{display:grid;gap:2px;width:200px}.ds-link{font-family:Figtree,'Segoe UI',system-ui,sans-serif;display:flex;align-items:center;min-height:42px;padding:0 12px;font-size:14.5px;font-weight:500;color:var(--label);text-decoration:none;border-radius:10px}.ds-link:hover,.ds-link:active{background:var(--hover);color:var(--ink)}.ds-link[aria-current]{background:var(--accent-soft);color:var(--accent);font-weight:700}.ds-link:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}"
-    },
-    {
-      "name": "Summary Card",
-      "kind": "card",
-      "refersTo": "card",
-      "description": "Label, large figure, then a badge or note.",
-      "html": "<a class=\"ds-card\" href=\"#\"><span>Open job orders</span><strong>7</strong><small>2 ready for pickup</small></a>",
-      "css": ".ds-card{font-family:Figtree,'Segoe UI',system-ui,sans-serif;display:grid;gap:6px;width:190px;padding:20px;color:var(--ink);font-size:15px;text-decoration:none;background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow)}.ds-card:hover,.ds-card:active{border-color:var(--navy)}.ds-card span,.ds-card small{color:var(--muted)}.ds-card strong{font-size:30px;line-height:1.1;letter-spacing:-.03em}.ds-card:focus-visible{outline:3px solid var(--focus);outline-offset:2px}"
-    },
-    {
-      "name": "Job Ticket",
-      "kind": "custom",
-      "description": "Job number on a tear-off stub, with details and the next action.",
-      "html": "<article class=\"ds-ticket\"><button class=\"ds-stub\">Job<strong>47</strong></button><div class=\"ds-ticket-body\"><strong>Irene Navarro</strong><span>Cat-eye frame, wine</span><small>Promised Tue 29 Dec</small></div></article>",
-      "css": ".ds-ticket{font-family:Figtree,'Segoe UI',system-ui,sans-serif;display:grid;grid-template-columns:74px minmax(0,1fr);width:300px;overflow:hidden;color:var(--ink);font-size:15px;background:var(--surface);border-radius:16px;box-shadow:var(--shadow)}.ds-stub{font-family:Figtree,'Segoe UI',system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--ink);background:var(--info-soft);border:0;border-right:2px dashed var(--surface);cursor:pointer}.ds-stub strong{font-size:21px;letter-spacing:0}.ds-stub:hover,.ds-stub:active{background:var(--stub)}.ds-stub:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}.ds-ticket-body{display:grid;gap:7px;padding:14px 16px}.ds-ticket-body small{font-size:13.5px;color:var(--muted)}"
-    },
-    {
-      "name": "Lens Card",
-      "kind": "custom",
-      "description": "Right and left lens values from a real prescription.",
-      "html": "<div class=\"ds-lenses\"><div class=\"ds-lens\"><strong>-1.25</strong><span>-0.50 x 90</span></div><div class=\"ds-lens\"><strong>-1.50</strong><span>-0.75 x 85</span></div></div>",
-      "css": ".ds-lenses{display:flex;gap:26px;color:var(--ink)}.ds-lens{position:relative;box-sizing:border-box;display:grid;align-content:center;gap:2px;width:170px;height:170px;text-align:center;font:500 16px var(--mono);background:var(--lens);border:5px solid var(--navy);border-radius:50%}.ds-lens strong{font:500 40px/1 Figtree,system-ui,sans-serif;letter-spacing:-.04em}.ds-lens:first-child:after{content:'';position:absolute;top:calc(50% - 2px);left:calc(100% + 4px);width:28px;height:5px;background:var(--navy)}"
+      "name": "Status Badge",
+      "kind": "badge",
+      "refersTo": "badge-low",
+      "description": "A short status in words.",
+      "html": "<span class=\"ds-badge\">4 low</span>",
+      "css": ".ds-badge{font-family:'Hanken Grotesk',system-ui,sans-serif;padding:3px 9px;border-radius:6px;font-size:13px;font-weight:600;color:#774900;background:#fbebcb}"
     }
   ],
   "narrative": {
-    "northStar": "The Clear Lens",
-    "overview": "The interface works like a clean lens: it brings the work into focus and stays out of the way. White cards sit on a cool gray page, text is dark navy, and most of each screen is quiet. When color appears, it means something needs a look.\n\nIt is calm but not cold. Readable text, plain words and gently rounded shapes keep it approachable. It is dense enough for real clinic work but never crowded, because spacing and type weight do the organizing.\n\nIt avoids four looks: the generic AI style (purple gradients, glow, glass cards, decorative icons), the crowded old ERP (tiny gray text, packed toolbars), cold hospital software (harsh and lifeless), and the playful consumer app (bouncy motion, cartoons, loud colors).",
+    "northStar": "The Optical Shop",
+    "overview": "The look is warm and precise, like a good optical shop: plum, tortoiseshell brown and soft lens tones on quiet surfaces. The lens drawing on a prescription is the most recognizable part of the app. Everything around it stays calm. It avoids four looks: generic AI styling (purple gradients, glow, glass cards, decorative icons), the crowded old ERP, cold hospital software and the playful consumer app.",
     "keyCharacteristics": [
-      "White cards on a cool gray page",
-      "Navy for text and main actions",
+      "Plum for actions and selection",
+      "Soft warm surfaces with near-white cards",
       "Color saved for status, selection and charts",
-      "Monospace figures for stock and prescription values",
-      "Thin borders with almost no shadow"
+      "Equal-width digits",
+      "Light and dark themes with the same contrast rules"
     ],
     "rules": [
       {
-        "name": "The Color Means Something Rule",
-        "body": "Color outside navy and neutral must show a status, a selection or a chart series. If it does none of these, remove it.",
+        "name": "One source",
+        "body": "Every color, size and corner comes from tokens.css.",
         "section": "colors"
       },
       {
-        "name": "The Pair Rule",
-        "body": "A status color always uses its matching text and soft background, and always comes with words.",
+        "name": "Words with color",
+        "body": "A status color always comes with words.",
         "section": "colors"
-      },
-      {
-        "name": "The One Source Rule",
-        "body": "Interface colors come from `tokens.css`. Never type a new color into a screen style.",
-        "section": "colors"
-      },
-      {
-        "name": "The Existing Size Rule",
-        "body": "Pick a size from this list. The styles already contain extra sizes such as 13.5px, 17px and 26px. Treat those as cleanup work, not as choices to copy.",
-        "section": "typography"
-      },
-      {
-        "name": "The Compare in Mono Rule",
-        "body": "Use IBM Plex Mono for stock counts, product codes and prescription values. Money uses Figtree with equal-width digits.",
-        "section": "typography"
-      },
-      {
-        "name": "The Float Rule",
-        "body": "Only something that covers other content gets a stronger shadow. Cards never lift on hover; their border turns navy instead.",
-        "section": "elevation"
       }
     ],
     "dos": [
-      "Do take interface colors from `tokens.css`, and use status colors as pairs with words.",
-      "Do keep one navy primary button as the clear next step in each area.",
-      "Do make frequent touch controls at least 44px tall.",
-      "Do use IBM Plex Mono for stock counts, codes and lens values.",
-      "Do turn a card's border navy on hover instead of lifting it.",
-      "Do check phone and tablet layouts at 860px and below with every change."
+      "Do take colors, sizes and corners from tokens.css.",
+      "Do keep touch controls at least 44 px.",
+      "Do check light and dark at 320, 390, 768, 1024 and 1280 px."
     ],
     "donts": [
-      "Don't use purple gradients, gradient text, glow, glass effects or decorative icons.",
-      "Don't shrink text or pack toolbars to fit more in. Move less-used details into a disclosure.",
-      "Don't add bouncy motion, cartoons or loud colors.",
-      "Don't make screens harsh or clinical. Keep the soft corners and plain words.",
-      "Don't add a font size, corner size or shadow that isn't listed here.",
-      "Don't use the lens card, job ticket stub or lens circles as decoration."
+      "Don't add gradients, glow, glass effects or decorative icons.",
+      "Don't join facts with middle dots, add small capitals labels above headings, or add arrows to link text.",
+      "Don't use the lens drawing as decoration.",
+      "Don't build around the clinic name or logo. Both are placeholders."
     ]
-  },
-  "designMdFingerprint": {
-    "algorithm": "sha256",
-    "normalization": "lf-v1",
-    "digest": "b95499a8cca25bbc2a157b6b83bd9cf8b7f082eb8523935b89a54755a868cc2c"
   }
 }

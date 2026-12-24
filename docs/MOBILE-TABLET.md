@@ -2,7 +2,7 @@
 
 ## Current app
 
-The workspace has role-aware phone navigation, bottom tabs through 860 px and a 232 px sidebar above that, phone inventory and ledger cards, and a phone checkout summary. Wide comparisons retain their labeled scroll regions. Phase 4 applies the same layout to the order review, job list/detail, posted sales, balances and shift close. Use the [Phase 4 walkthrough](PHASE-4.md#verification) for the synthetic viewport checks. Physical iOS and Android verification and performance budgets are release work. [Palette](../web/src/tokens.css) · [Layout foundations](../web/src/app.css) · [Phase 3 walkthrough](PHASE-3.md)
+The workspace has role-aware phone navigation, bottom tabs through 860 px and a 236 px sidebar above that, phone inventory and ledger cards, and a phone checkout summary. Wide comparisons retain their labeled scroll regions. Phase 4 applies the same layout to the order review, job list/detail, posted sales, balances and shift close. Use the [Phase 4 walkthrough](PHASE-4.md#verification) for the synthetic viewport checks. Physical iOS and Android verification and performance budgets are release work. [Palette](../web/src/tokens.css) · [Layout foundations](../web/src/app.css) · [Phase 3 walkthrough](PHASE-3.md)
 
 The dashboard has emulated Chromium coverage at 320, 360, 390, 768, 1024, 1280 and 1440 CSS px. It covers keyboard and touch activation, the tablet More menu, and the expanded daily values table. See the [dashboard browser evidence](DASHBOARD.md#implementation-evidence) and the [Phase 7 device checklist](PHASE-7.md#p71a-device-acceptance).
 
@@ -10,7 +10,7 @@ The dashboard has emulated Chromium coverage at 320, 360, 390, 768, 1024, 1280 a
 
 | Surface | Phone | Tablet |
 | --- | --- | --- |
-| Workspace | Keep the branch, active screen and sync indicator visible. Use role-aware bottom navigation and a More menu. Respect bottom safe-area insets and allow every destination by keyboard. | Use bottom tabs through 860 px. Wider tablets show the same white rail as desktop. |
+| Workspace | Keep the branch, active screen and sync indicator visible. Use role-aware bottom navigation and a More menu. Respect bottom safe-area insets and allow every destination by keyboard. | Use bottom tabs through 860 px. Wider tablets show the same side menu as desktop. |
 | Inventory, ledger, purchasing and transfers | Use labeled cards for lists at one branch. Keep SKU, stock quantities, status, transfer route and primary action visible. Confine comparison tables to labeled scroll regions and preserve filters on return. | Use compact tables and a detail panel where both fit. Provide a full-width detail route when a split panel makes fields too narrow. |
 | Patients, checkups and prescriptions | Keep patient identity and branch in the heading. Group exam fields by task and eye, identify the first invalid field, and preserve draft values during recovery. Keep prescription comparison in a labeled region with a readable trend summary. | Use a patient list and detail pane or a single pane in portrait. Pair OD and OS inputs when the available width supports comparison. Preserve focus and draft state on rotation. |
 | Checkout, jobs and sync | Put the cart summary above navigation with a single Review order action. Keep due-now amounts, job status and pending sale counts readable when the on-screen keyboard is open. Use cards or status tabs for jobs. | Use adjacent catalog and cart panes when the operator has room. Keep quantities, payment review, and reconnect status visible with a scanner or touch keyboard. |
