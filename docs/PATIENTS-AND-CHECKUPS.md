@@ -46,6 +46,8 @@ Seed the owner-editable diagnosis list with **myopia, hyperopia, astigmatism, pr
 
 - Show a side-by-side table with current, previous and older checkups. Show changes per field. For example, OD sphere from −2.50 to −2.75 has a signed change of −0.25 D.
 - Highlight applicable diopter changes with magnitude **at or above** the configured threshold. Default to **0.50 D**. Keep field differences visible when they are smaller. Use a text indicator with the visual highlight.
+- Accept plano as `PL`, `plano` or `0.00`, and treat a blank cylinder or `DS` as no cylinder. Keep the entry exactly as written. An axis without a cylinder stops the prescription, because the cylinder was probably missed.
+- Compare the lens and not its notation. When one visit uses plus cylinder and the other minus, compare both in minus form and say so. Measure axis changes around the half circle, so 175 to 5 is 10 degrees. These rules need confirmation from a licensed optometrist before live use.
 - Plot sphere and cylinder for each eye over all visits. Show units, dates and gaps for unrecorded values. Provide the values in a readable table for comparison and children's myopia follow-up.
 - Keep **Copy previous values**. Copy to the current draft and validate copied or newly entered values the same way. Keep the prior visit intact.
 - Print a prescription slip with the issuing optometrist's name and license number. Provide a one-click link from the saved exam to a new sale using the same patient and the authorized prescription handoff. Preserve existing staff permissions when opening checkout.
