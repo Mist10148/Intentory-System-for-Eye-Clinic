@@ -369,7 +369,7 @@ export function CounterSettingsView(props: ViewProps) {
       </form>
     </section>}
     <section className="panel editor"><h2>Company and HMO accounts</h2>
-      {data.accounts.length ? <ul>{data.accounts.map((account) => <li key={account.id}>{account.name} · {account.kind.toUpperCase()}</li>)}</ul> : <p>No billing accounts at this branch.</p>}
+      {data.accounts.length ? <ul>{data.accounts.map((account) => <li key={account.id}>{account.name} ({account.kind === "hmo" ? "HMO" : "company"})</li>)}</ul> : <p>No billing accounts at this branch.</p>}
       <form key={props.revision} className="toolbar" onChange={() => props.setDirty(true)} onSubmit={(event) => {
         event.preventDefault(); const form = new FormData(event.currentTarget);
         void mutation.post(path + "/accounts", { name: form.get("name"), kind: form.get("kind") }, "Billing account added.");

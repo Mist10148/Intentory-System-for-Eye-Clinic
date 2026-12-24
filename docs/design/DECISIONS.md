@@ -52,6 +52,9 @@ This file records what has been decided for the redesign and why. Read it before
 | D-38 | 2026-12-24 | Job cards put the number on a strip across the top | A side strip left too little room for names and buttons | Claude | Active |
 | D-39 | 2026-12-24 | Cash differences say short or over, with a small chart | Plus and minus signs were easy to misread | Claude | Active |
 | D-40 | 2026-12-24 | On phones the job board has buttons that jump to each stage | Four long lists were hard to scroll | Claude | Active |
+| D-41 | 2026-12-24 | Attendance has a month view above the daily table | Late and missing days are easier to spot than in a long list | Claude | Active |
+| D-42 | 2026-12-24 | Missing numbers and this month's unpaid contributions are amber | Red now means expired or overdue only | Claude | Active |
+| D-43 | 2026-12-24 | Staff and log tables turn into labelled lists on phones | They needed sideways scrolling before | Claude | Active |
 
 The current [DESIGN.md](../../DESIGN.md) records the look before the redesign. It is a reference, not a rule. Replace it once a direction is chosen.
 

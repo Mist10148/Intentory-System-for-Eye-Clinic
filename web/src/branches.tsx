@@ -31,7 +31,7 @@ function Memberships({ props, branch }: { props: ViewProps; branch: BranchSummar
   const list = useData<Membership[]>(`/branches/${branch.id}/memberships`, props.token, props.revision);
   const change = useSave(props);
   return <section className="panel editor">
-    <h2>Staff access · {branch.name}</h2>
+    <h2>Staff access at {branch.name}</h2>
     <RequestMessage error={list?.error || change.error} loading={!list} />
     {list?.data?.length === 0 && <p>No staff accounts are available for assignment.</p>}
     {list?.data && list.data.length > 0 && <>

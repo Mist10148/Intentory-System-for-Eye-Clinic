@@ -56,8 +56,8 @@ function CustomerCard({ props, base, patient, loading, error, locked, disabled, 
   return <section className="panel sale-customer" aria-label="Customer">
     <div className="sale-person"><span className="avatar" aria-hidden="true">{patient ? patient.firstName[0]! + patient.lastName[0]! : "–"}</span>
       <div><strong>{patient ? patientName(patient) : loading ? "Loading customer…" : "Walk-in customer"}</strong>
-        <small>{patient ? `${patient.patientNumber} · ` : ""}{!patient ? "No patient record on this sale"
-          : rx ? `Rx ${shortDate(rx.issuedOn)}: OD ${sphere(patient, "OD")} · OS ${sphere(patient, "OS")}` : "No prescription on file"}</small></div></div>
+        <small>{patient ? `${patient.patientNumber}, ` : ""}{!patient ? "No patient record on this sale"
+          : rx ? `Rx ${shortDate(rx.issuedOn)}: OD ${sphere(patient, "OD")}, OS ${sphere(patient, "OS")}` : "No prescription on file"}</small></div></div>
     {!locked && (searching ? <div className="sale-find">
       <input type="search" aria-label="Find a customer" placeholder={online ? "Find a customer" : "Connect to find a customer"} value={term}
         disabled={!online || disabled} onChange={(event) => setTerm(event.target.value)} />
@@ -69,7 +69,7 @@ function CustomerCard({ props, base, patient, loading, error, locked, disabled, 
       {problem && <p className="notice error">{problem}</p>}
       {found?.total === 0 && <p className="muted">No matching patients at this branch.</p>}
       {found?.rows.map((row) => <button key={row.id} type="button" className="secondary" onClick={() => { setOpen(false); setTerm(""); onChoose(row.id); }}>
-        <strong>{patientName(row)}</strong><small>{[row.patientNumber, row.mobile].filter(Boolean).join(" · ")}</small></button>)}
+        <strong>{patientName(row)}</strong><small>{[row.patientNumber, row.mobile].filter(Boolean).join(", ")}</small></button>)}
       {found && found.total > 6 && <p className="muted">{found.total - 6} more match. Add a first name, phone or ID to narrow it down.</p>}
     </div>}
     {error && <p className="notice error full" role="alert">{error}</p>}
@@ -85,7 +85,7 @@ function SentPrescriptions({ props, base, onChoose }: { props: OperationView; ba
   const { rows, total } = list.data;
   return <section className="panel sent-list" aria-label="Sent by the optometrist"><h2>Sent by the optometrist</h2>
     <ul>{rows.slice(0, all ? rows.length : 3).map((row) => <li key={row.id}>
-      <span><strong>{row.patientName}</strong><small>{row.patientNumber} · {timestamp(row.createdAt)}</small></span>
+      <span><strong>{row.patientName}</strong><small>{row.patientNumber}, {timestamp(row.createdAt)}</small></span>
       <button type="button" className="link" aria-label={"Job without a sale for " + row.patientName}
         onClick={() => props.navigate(counterRoute("/jobs", props.branchId, { new: "1", handoff: row.id }))}>Job without a sale</button>
       {onChoose && <button type="button" className="secondary" aria-label={"Start sale for " + row.patientName} onClick={() => onChoose(row.patientId)}>Start sale</button>}
@@ -324,7 +324,7 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
             const free = item.onHand - item.reserved;
             const inCart = cart[item.id]?.quantity ?? 0;
             return <li key={item.id} data-chosen={inCart > 0 || undefined}><span className="sale-icon"><ProductIcon category={item.category ?? ""} /></span>
-              <span className="sale-name">{item.name}<small>{item.sku} · {free > 0 ? free + " in stock"
+              <span className="sale-name">{item.name}<small>{item.sku}, {free > 0 ? free + " in stock"
                 : item.elsewhere ? `Out here, ${item.elsewhere.available} at ${item.elsewhere.branch}` : "Out of stock"}</small></span>
               <strong>{money(item.unitPrice ?? 0)}</strong>
               <span className="sale-add">{inCart > 0 && !done && <><button type="button" className="secondary" aria-label={"Remove one " + item.sku} disabled={frozen}
@@ -339,7 +339,7 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
         <h2 tabIndex={-1} ref={summary}>Order summary</h2>{units > 0 && <span className="count" aria-hidden="true">{units}</span>}
         {lines.length === 0 && <p className="muted">The order is empty. Add a product from the list.</p>}
         {lines.map(({ product, quantity, reserved }) => <div className="cart-line" key={product.id}>
-          <div>{product.name}<small>{money(product.unitPrice ?? 0)} each{repriced.some((line) => line.product.id === product.id) && " · price updated"}</small>
+          <div>{product.name}<small>{money(product.unitPrice ?? 0)} each{repriced.some((line) => line.product.id === product.id) && ", price updated"}</small>
             {extras && person && ["Lenses", "Frames"].includes(product.category ?? "") && !done && (product.category !== "Lenses" || handoffId) && <label className="check">
               <input type="checkbox" checked={Boolean(reserved)} disabled={frozen} onChange={(event) => { const next = event.target.checked;
                 setCart((before) => ({ ...before, [product.id]: { ...before[product.id]!, reserved: next } })); }} />Make to order</label>}</div>
@@ -378,7 +378,7 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
                 {statutory && <option value={eligible!}>{eligible === "pwd" ? "PWD" : "Senior"} discount</option>}{referral && <option value="referral">Referral discount</option>}</select>
                 {!statutory && !referral && <small>{person ? "No discount applies to this customer." : "Choose a customer to apply a discount."}</small>}</label>
               <label>Bill to<select value={accountId} disabled={!person} onChange={(event) => { setAccountId(event.target.value); setTerms("full"); }}><option value="">Customer</option>
-                {settings?.data?.accounts.map((row) => <option key={row.id} value={row.id}>{row.name} · {row.kind.toUpperCase()}</option>)}</select></label>
+                {settings?.data?.accounts.map((row) => <option key={row.id} value={row.id}>{row.name} ({row.kind === "hmo" ? "HMO" : "company"})</option>)}</select></label>
               {account && <label>Guarantee letter number<input name="guaranteeReference" required maxLength={80} /></label>}
               {isJob && <><label>Supplier<input name="supplier" maxLength={120} defaultValue={settings?.data?.lastJob?.supplier} /></label>
                 <label>Lab instructions<textarea name="instructions" rows={2} maxLength={500} /></label></>}

@@ -295,8 +295,8 @@ export function Workspace({ token, seedSession, signOut }: {
       </header>
       <main id="content" data-view={section}>
         <div className="page-heading"><h1 ref={heading} tabIndex={-1}>{exam ? route.searchParams.get("create")==="1" ? "New eye exam" : "Eye exams" : inSettings ? "Settings" : headings[section] ?? "View unavailable"}</h1><p className="eyebrow">{(!exam && subtitle.section === section && subtitle.text) || (subtitles[section] ?? context + ", " + day)}</p><div className="heading-tools" ref={setHeadingTools} /></div>
-        {inSettings && <div className="cats" role="group" aria-label="Settings sections">{settings.map(([, path, label]) =>
-          <button key={path} className={path === section ? "" : "secondary"} aria-pressed={path === section}
+        {inSettings && <div className="segmented patient-tabs settings-tabs" role="group" aria-label="Settings sections">{settings.map(([, path, label]) =>
+          <button key={path} aria-pressed={path === section}
             onClick={() => navigate(path + (scope ? "?" + scope : ""))}>{label}</button>)}</div>}
         {message && <p className="notice success" role="status">{message}</p>}
         {refreshed?.error && !localRoute ? <p role="alert" className="notice error">{refreshed.error}</p>

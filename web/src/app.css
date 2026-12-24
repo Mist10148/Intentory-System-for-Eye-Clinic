@@ -630,6 +630,20 @@ button.sort:hover { color: var(--ink); text-decoration: underline; }
 .slot-row { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
 .booking-list { display: grid; gap: 8px; margin-top: 8px; }
 .booking-list .actions { gap: 16px; margin: 0; }
+.back-search { margin: 0 0 12px; }
+.settings-tabs { width: fit-content; margin-bottom: 18px; }
+.document-line .check { margin-right: 18px; }
+.editor form:not(.toolbar) > label + label, .editor form > .document-line + label { margin-top: 14px; }
+.month { margin: 18px 0; }
+.month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 46px)); gap: 5px; font-variant-numeric: tabular-nums; text-align: center; }
+.month-grid b { font-size: var(--t1); font-weight: 500; color: var(--muted); }
+.month-grid span { padding: 8px 0; border-radius: var(--rs); font-size: var(--t2); color: var(--muted); background: var(--track); }
+.month [data-status=present] { font-weight: 600; color: var(--good); background: var(--good-soft); }
+.month [data-status=late] { font-weight: 600; color: var(--low); background: var(--low-soft); box-shadow: inset 0 -3px currentColor; }
+.month [data-status=absent] { font-weight: 600; color: var(--late); background: var(--late-soft); box-shadow: inset 0 0 0 2px currentColor; }
+.month [data-status=leave] { font-weight: 600; color: var(--info); background: var(--info-soft); text-decoration: underline; }
+.month-key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 0; padding: 0; list-style: none; font-size: var(--t2); }
+.month-key i { display: inline-block; width: 16px; height: 16px; margin-right: 7px; border-radius: 5px; vertical-align: -3px; }
 .staff-flags { display: flex; flex-wrap: wrap; gap: 6px; }
 .staff-tools { align-items: end; }
 .staff-tools > button { margin-left: auto; }
@@ -713,6 +727,7 @@ button.sort:hover { color: var(--ink); text-decoration: underline; }
   .refraction-row.refraction-previous { display: flex; flex-wrap: wrap; gap: 2px 12px; }
   .refraction-previous > [data-label]::before { content: attr(data-label) " "; }
   .patient-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .settings-tabs { width: auto; }
   .patient-tabs button { flex: 0 0 auto; }
 }
 @media (max-width: 600px) {
@@ -720,6 +735,15 @@ button.sort:hover { color: var(--ink); text-decoration: underline; }
   .job-jump button { justify-content: space-between; }
   .shift-rows .counter-row { grid-template-columns: minmax(0, 1fr) auto; }
   .shift-rows .over-under { grid-area: 2 / 1 / 3 / 3; }
+  .folds thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .folds :is(table, tbody, tr, caption, th) { display: block; }
+  .folds tr { padding: 12px 0; border-top: 1px solid var(--border); }
+  .folds tbody :is(th, td) { padding: 2px 0; border: 0; text-align: left; white-space: normal; }
+  .folds td { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 10px; align-items: baseline; }
+  .folds td:has(> div:empty) { display: none; }
+  .contribution-table :is(th, td) { padding-inline: 4px; white-space: normal; }
+  .contribution-table td small { white-space: normal; overflow-wrap: anywhere; }
+  .folds td::before { content: attr(data-label); font-size: var(--t2); color: var(--muted); }
   .phone-sort { display: grid; margin-bottom: 12px; }
   .stock-matrix thead { display: none; }
   .stock-matrix :is(table, tbody) { display: block; }
