@@ -27,7 +27,7 @@ A feature belongs in V1 only when one of these is true:
 | Patient data export | Answers a patient's request for their own data. |
 | Sync queue and offline devices, in Settings | Settle sales held on a device, and stop a lost device. |
 | Backups and restore | Protect the records. |
-| **Dates and more figures** on the Dashboard (planned) | The owner asked to bring back the date choices, snapshot and period cards, stock health, reorder queue, transfer status, item movement and Display choice. See the [dashboard specification](DASHBOARD.md#dates-and-more-figures-planned). |
+| **Dates and more figures** on the Dashboard (planned) | The owner asked to bring back the date choices, snapshot and period cards, stock health, reorder queue, transfer status, item movement and Display choice. See the [dashboard specification](DASHBOARD.md#dates-and-more-figures). |
 | Light and dark appearance (planned) | The owner asked for it as part of the [redesign](design/DECISIONS.md). |
 
 ### Removed from V1

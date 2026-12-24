@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { download, useData } from "./api";
 import { shortDate } from "./clinical-patients";
-import { change, gridFor, kindLabels, manilaTime, pesos, quantity, ReportContextLine, reportFilters, ReportTable, thousands, Trend, useNarrow, wholePesos,
-  type ReportContext } from "./reporting";
+import { Bars, BranchCharts, branchColor, Delta, LineChart, OverUnder, Spark, Stack, tenderColor, Track, type Moment } from "./charts";
+import { kindLabels, manilaTime, pesos, quantity, ReportContextLine, reportFilters, ReportTable, wholePesos, type ReportContext } from "./reporting";
 import { RequestMessage, type ViewProps } from "./workspace";
 
 type Table = { title: string; headings: string[]; money: number[]; rows: (string | number | null)[][] };
@@ -12,58 +12,26 @@ type BranchTotals = Totals & { id: string; name: string; previous: Totals };
 type Analytics = ReportContext & { period: string; branchSales: { id: string; day: string; net: number }[]; definitions: string[]; tables: Table[];
   comparison: { from: string; to: string; branches: BranchTotals[] }; snapshotId: string; expiresAt: string };
 const choices = [["7d", "7 days"], ["30d", "30 days"], ["12m", "12 months"]] as const;
-const branchColors = ["#0e6b66", "#d9482b", "#2a7ab8", "#b58900", "#7754be", "#8a4b2f", "#4f6b1f", "#a02f6b"];
-const tenderColors = ["#0a524e", "#2a8c84", "#9fd5c6", "#b58900", "#7754be"];
 
-function Change({ now, before }: { now: number; before: number }) {
-  if (before <= 0) return <span className="muted">No earlier figure</span>;
-  return <span className={now >= before ? "badge" : "badge down"}>{change(now, before)}</span>;
-}
-
-function dayLabel(day: string, period: string) {
+function moment(day: string, period: string): Moment {
   const date = new Date(day + "T00:00:00Z");
-  if (period === "7d") return date.toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
-  if (period === "12m") return date.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
-  return shortDate(day).slice(0, 6);
+  const text = (options: Intl.DateTimeFormatOptions) => date.toLocaleDateString("en-GB", { ...options, timeZone: "UTC" });
+  if (period === "12m") return { key: day, label: text({ month: "long", year: "numeric" }), short: text({ month: "short" }) };
+  return { key: day, label: `${text({ weekday: "short" })} ${shortDate(day)}`, short: period === "7d" ? text({ weekday: "short", day: "numeric" }) : shortDate(day).slice(0, 6) };
 }
 
-function BranchChart({ report, series, color }: { report: Analytics; series: Table; color: (id: string) => string }) {
-  const [hidden, setHidden] = useState<string[]>([]);
-  const narrow = useNarrow();
+function BranchTrends({ report, series, color }: { report: Analytics; series: Table; color: (id: string) => string }) {
   const sales = new Map(report.branchSales.map((row) => [row.id + row.day, row.net]));
   const days = series.rows.map((row) => String(row[0]));
-  const active = report.branches.filter((branch) => !hidden.includes(branch.id)).map((branch) => ({
-    ...branch, color: color(branch.id), values: days.map((day) => sales.get(branch.id + day) ?? 0),
-  }));
-  const grid = gridFor(active.flatMap((line) => line.values));
-  const [width, height, left] = narrow ? [360, 230, 42] : [940, 290, 44];
-  const right = width - 10, base = height - 40;
-  const x = (index: number) => days.length < 2 ? (left + right) / 2 : left + (right - left) * index / (days.length - 1);
-  const y = (value: number) => base - (value - grid[0]!) / (grid.at(-1)! - grid[0]!) * (base - 14);
-  const every = Math.ceil(days.length / (narrow ? 4 : 7));
-  const zero = grid[0]! <= 0 ? 0 : grid[0]!;
-  return <section className="panel branch-chart">
-    <div className="record-header"><h2>Revenue by branch over time</h2>
-      <div className="cats" role="group" aria-label="Branches on the chart">{report.branches.map((branch) => <button type="button" className="secondary" key={branch.id}
-        aria-pressed={!hidden.includes(branch.id)} disabled={active.length === 1 && active[0]!.id === branch.id}
-        onClick={() => setHidden(hidden.includes(branch.id) ? hidden.filter((id) => id !== branch.id) : [...hidden, branch.id])}>
-        <i style={{ background: color(branch.id) }} />{branch.name}</button>)}</div>
-    </div>
-    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Net sales by branch from ${shortDate(report.from)} to ${shortDate(report.to)}. ` +
-      active.map((line) => `${line.name} ${pesos(line.values.reduce((sum, value) => sum + value, 0))}`).join(", ")}>
-      {grid.map((value) => <g key={value}>
-        <line x1={left} x2={width} y1={y(value)} y2={y(value)} className={value === zero ? "trend-base" : "trend-grid"} />
-        <text x="0" y={y(value) + 4} className="trend-scale">{thousands(value)}</text></g>)}
-      {days.map((day, index) => (days.length - 1 - index) % every === 0 &&
-        <text key={day} className="trend-day" x={x(index)} y={height - 14} textAnchor={index === days.length - 1 ? "end" : "middle"}>{dayLabel(day, report.period)}</text>)}
-      {active.map((line) => <g key={line.id} stroke={line.color} strokeWidth="2.6" fill="none">
-        {line.values.length > 1 && <polyline points={line.values.map((value, index) => `${x(index).toFixed(1)},${y(value).toFixed(1)}`).join(" ")}
-          strokeLinejoin="round" strokeLinecap="round" />}
-        <circle cx={x(line.values.length - 1)} cy={y(line.values.at(-1)!)} r="4.5" fill="var(--surface)" />
-      </g>)}
-    </svg>
-    <details><summary>View branch values</summary><ReportTable title="Branch net sales" headings={["Date", ...active.map((line) => line.name)]}
-      rows={days.map((day, index) => [shortDate(day), ...active.map((line) => pesos(line.values[index]!))])} /></details>
+  const rows = report.branches.map((branch) => ({ ...branch, color: color(branch.id), values: days.map((day) => sales.get(branch.id + day) ?? 0) }))
+    .map((branch) => ({ ...branch, total: branch.values.reduce((sum, value) => sum + value, 0) }))
+    .sort((a, b) => b.total - a.total);
+  return <section className="panel branch-chart"><h2>Revenue by branch</h2>
+    {rows.length > 1 && <p className="muted">One chart for each branch, on the same scale. The gray lines are the other branches.</p>}
+    <BranchCharts title="Net sales" branches={rows} moments={days.map((day) => moment(day, report.period))}
+      whole={`${shortDate(report.from)} to ${shortDate(report.to)}, in total`} />
+    <details><summary>View branch values</summary><ReportTable title="Branch net sales" headings={["Date", ...rows.map((row) => row.name)]}
+      rows={days.map((day, index) => [moment(day, report.period).label, ...rows.map((row) => pesos(row.values[index]!))])} /></details>
   </section>;
 }
 
@@ -71,54 +39,55 @@ function BranchPerformance({ rows, total, color }: { rows: BranchTotals[]; total
   const sorted = [...rows].sort((a, b) => b.net - a.net);
   const top = Math.max(1, ...rows.map((row) => row.net));
   const cells = (row: BranchTotals) => <>
-    <td className="number">{quantity.format(row.sales)}</td>
-    <td className="number">{row.sales ? pesos(Math.round(row.net / row.sales)) : "—"}</td>
-    <td><Change now={row.net} before={row.previous.net} /></td>
+    <td className="number" data-label="Sales">{quantity.format(row.sales)}</td>
+    <td className="number" data-label="Average sale">{row.sales ? pesos(Math.round(row.net / row.sales)) : "—"}</td>
+    <td><Delta now={row.net} before={row.previous.net} /></td>
   </>;
   return <section className="panel"><h2>Branch performance</h2>
-    <div className="table-region" role="region" aria-label="Branch performance" tabIndex={0}><table>
-      <thead><tr>{["Branch", "Revenue", "Share", "Sales", "Average sale", "Vs previous"].map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
+    <table className="fold-table" aria-label="Branch performance">
+      <thead><tr><th scope="col">Branch</th><th scope="col">Revenue and share</th><th scope="col" className="number">Sales</th>
+        <th scope="col" className="number">Average sale</th><th scope="col">Against before</th></tr></thead>
       <tbody>{sorted.map((row) => <tr key={row.id}>
         <th scope="row"><i className="dot" style={{ background: color(row.id) }} />{row.name}</th>
-        <td><b>{wholePesos.format(row.net / 100)}</b></td>
-        <td className="share"><span aria-hidden="true"><i style={{ width: Math.max(0, 100 * row.net / top) + "%", background: color(row.id) }} /></span>
-          {total.net > 0 ? Math.round(100 * row.net / total.net) + "%" : "—"}</td>
+        <td className="wide-cell"><span className="share"><b>{wholePesos.format(row.net / 100)}</b>
+          <span>{total.net > 0 ? Math.round(100 * row.net / total.net) + "%" : "—"}</span><Track value={row.net} max={top} color={color(row.id)} /></span></td>
         {cells(row)}</tr>)}
-        {rows.length > 1 && <tr><th scope="row">All branches</th><td><b>{wholePesos.format(total.net / 100)}</b></td>
-          <td className="share">{total.net > 0 ? "100%" : "—"}</td>{cells(total)}</tr>}
-      </tbody></table></div>
+        {rows.length > 1 && <tr><th scope="row">All branches</th><td className="wide-cell"><span className="share"><b>{wholePesos.format(total.net / 100)}</b></span></td>{cells(total)}</tr>}
+      </tbody></table>
   </section>;
 }
 
 function breakdowns({ report }: { report: Analytics }) {
   const rows = (title: string) => report.tables.find((table) => table.title === title)?.rows ?? [];
-  const categories = rows("Category performance").map((row) => [String(row[0]), Number(row[2])] as const);
-  const top = Math.max(1, ...categories.map(([, net]) => net));
-  const products = rows("Product performance").slice(0, 5);
-  const tenders = rows("Payment mix").map((row) => [kindLabels[String(row[0])] ?? String(row[0]), Number(row[1])] as const).filter(([, net]) => net > 0);
-  const collected = tenders.reduce((sum, [, net]) => sum + net, 0);
-  const share = (net: number) => Math.round(100 * net / collected) + "%";
-  const empty = <p className="muted">No activity this period.</p>;
+  const units = (value: unknown) => `${quantity.format(Number(value))} ${Number(value) === 1 ? "unit" : "units"}`;
+  const quiet = "No activity this period.";
+  const jobs = new Map<string, { count: number; late: number }>();
+  for (const [, , age, count, late] of rows("Open job aging snapshot")) {
+    const group = jobs.get(String(age)) ?? { count: 0, late: 0 };
+    jobs.set(String(age), { count: group.count + Number(count), late: group.late + Number(late) });
+  }
+  const ages = ["Future date", "0–7", "8–14", "15–30", "31+"].filter((age) => jobs.has(age));
+  const shifts = rows("Shift variance by branch");
+  const widest = Math.max(1, ...shifts.map((row) => Math.abs(Number(row[4]))));
   return {
     categories: <section className="panel"><h2>Revenue by category</h2>
-      {!categories.length && empty}
-      {categories.map(([name, net]) => <div className="bar-row" key={name}><span>{name}</span><b>{wholePesos.format(net / 100)}</b>
-        <div><i style={{ width: Math.max(0, 100 * net / top) + "%" }} /></div></div>)}
-    </section>,
+      <Bars empty={quiet} rows={rows("Category performance").map(([name, count, net]) => ({ key: String(name), name: String(name), note: units(count),
+        value: Number(net), text: wholePesos.format(Number(net) / 100) }))} /></section>,
     products: <section className="panel"><h2>Top products</h2>
-      {!products.length && empty}
-      <ul className="top-products">{products.map(([sku, name, , units, net]) => <li key={String(sku) + name}>
-        <span><b>{name}</b><small>{quantity.format(Number(units))} sold{Number(units) > 0 && ` at ${pesos(Math.round(Number(net) / Number(units)))} on average`}</small></span>
-        <b>{wholePesos.format(Number(net) / 100)}</b></li>)}</ul>
-    </section>,
-    tenders: <section className="panel"><h2>How customers pay</h2>
-      {!tenders.length ? empty : <>
-        <div className="tender-stack" role="img" aria-label={tenders.map(([name, net]) => `${name} ${share(net)}`).join(", ")}>
-          {tenders.map(([name, net], index) => <i key={name} style={{ flex: net, background: tenderColors[index % tenderColors.length] }} />)}</div>
-        <ul className="tender-list">{tenders.map(([name, net], index) => <li key={name}>
-          <span><i className="dot" style={{ background: tenderColors[index % tenderColors.length] }} />{name}</span><span className="number">{share(net)}</span></li>)}</ul>
-      </>}
-    </section>,
+      <Bars empty={quiet} rows={rows("Product performance").slice(0, 5).map(([sku, name, , count, net]) => ({ key: String(sku) + name, name: String(name),
+        note: `${quantity.format(Number(count))} sold${Number(count) > 0 ? ` at ${pesos(Math.round(Number(net) / Number(count)))} on average` : ""}`,
+        value: Number(net), text: wholePesos.format(Number(net) / 100) }))} /></section>,
+    tenders: <section className="panel"><h2>How customers pay</h2><p className="muted">Payments after refunds</p>
+      <Stack empty={quiet} parts={rows("Payment mix").map(([kind, net]) => ({ key: String(kind), name: kindLabels[String(kind)] ?? String(kind),
+        value: Number(net), text: wholePesos.format(Number(net) / 100), color: tenderColor(String(kind)) }))} /></section>,
+    ages: <section className="panel"><h2>Age of open jobs</h2><p className="muted">Right now, by days since the order</p>
+      <Bars empty="No open jobs." rows={ages.map((age) => ({ key: age, name: age === "Future date" ? age : age.replace("–", " to ") + " days",
+        note: jobs.get(age)!.late ? jobs.get(age)!.late + " late" : "None late", value: jobs.get(age)!.count, text: quantity.format(jobs.get(age)!.count) }))} /></section>,
+    shifts: <section className="panel"><h2>Cash differences</h2><p className="muted">Closed shifts, counted against expected cash</p>
+      {shifts.some((row) => Number(row[1])) ? <ul className="bars">{shifts.map(([branch, closed, , review, net]) => <li key={String(branch)}>
+        <span>{branch}<small>{closed} closed{Number(review) > 0 && `, ${review} to review`}</small></span><OverUnder value={Number(net)} max={widest} />
+        <b>{Number(net) === 0 ? "Exact" : pesos(Math.abs(Number(net))) + (Number(net) < 0 ? " short" : " over")}</b></li>)}</ul>
+        : <p className="muted">No shifts closed this period.</p>}</section>,
   };
 }
 
@@ -132,13 +101,12 @@ export function ReportAnalytics({ params, ...props }: ViewProps & { params: URLS
   const custom = Boolean(params.get("from") || params.get("to"));
   const period = filters.get("period");
   const series = report?.tables.find((table) => table.title === "Sales and collections by period");
-  const color = (id: string) => branchColors[Math.max(0, props.session.branches.findIndex((branch) => branch.id === id)) % branchColors.length]!;
+  const color = (id: string) => branchColor(props.session.branches, id);
   useEffect(() => {
     if (!report) return;
-    const where = report.branches.length === 1 ? "at " + report.branches[0]!.name
-      : props.branchId || selected.length ? `across ${report.branches.length} branches` : "across all branches";
-    const when = custom ? `${shortDate(report.from)} to ${shortDate(report.to)}` : "Last " + choices.find(([key]) => key === period)?.[1];
-    props.setSubtitle(`Revenue and sales ${where} · ${when}`);
+    const where = report.branches.length === 1 ? report.branches[0]!.name
+      : props.branchId || selected.length ? `${report.branches.length} branches` : "All branches";
+    props.setSubtitle(`${where}, ${shortDate(report.from)} to ${shortDate(report.to)}. Compared with ${shortDate(report.comparison.from)} to ${shortDate(report.comparison.to)}.`);
   }, [report, period, custom]);
   function setPeriod(next: string) {
     const route = new URLSearchParams(params);
@@ -181,18 +149,18 @@ export function ReportAnalytics({ params, ...props }: ViewProps & { params: URLS
     <RequestMessage error={error || result?.error} loading={!result} />
     {report && parts && <>
       <div className="kpis">{([
-        ["Revenue", wholePesos.format(total.net / 100), total.net, total.previous.net],
-        ["Sales", quantity.format(total.sales), total.sales, total.previous.sales],
-        ["Average sale", total.sales ? pesos(average(total)) : "—", average(total), average(total.previous)],
-        ["Eye exams", quantity.format(total.exams), total.exams, total.previous.exams],
-      ] as const).map(([label, value, now, before]) => <div className="panel kpi" key={label}>
-        <span>{label}</span><strong>{value}</strong><small><Change now={now} before={before} /></small></div>)}
+        ["Revenue", wholePesos.format(total.net / 100), total.net, total.previous.net, wholePesos.format(total.previous.net / 100)],
+        ["Sales", quantity.format(total.sales), total.sales, total.previous.sales, quantity.format(total.previous.sales)],
+        ["Average sale", total.sales ? pesos(average(total)) : "—", average(total), average(total.previous), pesos(average(total.previous))],
+        ["Eye exams", quantity.format(total.exams), total.exams, total.previous.exams, quantity.format(total.previous.exams)],
+      ] as const).map(([label, value, now, before, earlier]) => <div className="panel kpi" key={label}>
+        <span>{label}</span><strong>{value}</strong><small><Delta now={now} before={before} />{before > 0 && ` from ${earlier}`}</small>
+        {label === "Revenue" && series && <Spark values={series.rows.map((row) => Number(row[1]))} />}</div>)}
       </div>
-      {series && <BranchChart report={report} series={series} color={color} />}
-      <div className="breakdowns wide">
-        <BranchPerformance rows={report.comparison.branches} total={total} color={color} />{parts.categories}</div>
-      <div className="breakdowns">{parts.products}{parts.tenders}</div>
-      <p className="muted">Compared with {shortDate(report.comparison.from)} to {shortDate(report.comparison.to)}.</p>
+      {series && <BranchTrends report={report} series={series} color={color} />}
+      <div className="breakdowns">
+        <BranchPerformance rows={report.comparison.branches} total={total} color={color} />{parts.tenders}</div>
+      <div className="card-pair two">{parts.categories}{parts.products}{parts.ages}{parts.shifts}</div>
       <details className="panel more-figures"><summary>Dates, branches and all figures</summary>
         <form className="report-filters" onSubmit={(event) => {
           event.preventDefault();
@@ -224,9 +192,12 @@ export function ReportAnalytics({ params, ...props }: ViewProps & { params: URLS
           onClick={() => props.refresh("Analytics refreshed.")}>Refresh figures</button></p>
         <details><summary>What each figure means</summary><ul>{report.definitions.map((definition) =>
           <li key={definition}>{definition}</li>)}</ul></details>
-        {series && <Trend title="Net collections by payment period"
-          summary={`${pesos(series.rows.reduce((sum, row) => sum + Number(row[2]), 0))} over this period`}
-          values={series.rows.map((row) => Number(row[2]))} />}
+        {series && <section><h2>Sales and collections</h2>
+          <p className="muted">{pesos(series.rows.reduce((sum, row) => sum + Number(row[2]), 0))} collected over this period</p>
+          <LineChart inspect="Inspect sales and collections" title={`Net sales and collections from ${shortDate(report.from)} to ${shortDate(report.to)}`}
+            moments={series.rows.map((row) => moment(String(row[0]), report.period))} unfinished={report.to === report.today ? "so far" : undefined}
+            lines={[{ name: "Net sales", values: series.rows.map((row) => Number(row[1])) },
+              { name: "Collections", tone: "second", values: series.rows.map((row) => Number(row[2])) }]} /></section>}
         {report.tables.map((table) => <ReportTable key={table.title} title={table.title} headings={table.headings} rows={table.rows.map((row) => row.map((value, column) =>
           value === null ? "—" : typeof value === "number" && table.money.includes(column) ? pesos(value)
             : table.title === "Payment mix" || column === 1 && table.title === "Open job aging snapshot" ? kindLabels[String(value)] ?? value : value))} />)}

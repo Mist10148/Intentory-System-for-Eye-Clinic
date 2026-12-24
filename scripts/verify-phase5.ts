@@ -45,12 +45,18 @@ export async function verifyPhase5(connectionString: string) {
     assert.deepEqual(dashboard.branches.map((branch: { id: string }) => branch.id), [city]);
     const lowStock = await check(send("GET", "/reports/records/stock?exception=true&branches=" + city, owner));
     assert.equal(dashboard.metrics.stock.low, lowStock.totalRows);
-    assert.equal(dashboard.reorder.length, Math.min(3, lowStock.totalRows));
+    const stock = await check(send("GET", "/reports/records/stock?branches=" + city, owner));
+    assert.equal(dashboard.metrics.stock.available, dashboard.metrics.stock.units - dashboard.metrics.stock.reserved);
+    assert.equal(dashboard.metrics.stock.low + dashboard.metrics.stock.healthy, stock.totalRows);
+    assert(dashboard.metrics.stock.out <= dashboard.metrics.stock.low, "Low stock includes out of stock");
+    assert.equal(dashboard.metrics.purchasing.open, (await check(send("GET", "/reports/records/purchasing?branches=" + city, owner))).totalRows);
+    assert.equal(dashboard.reorder.length, Math.min(6, lowStock.totalRows));
     for (const position of dashboard.reorder) {
       const match = lowStock.rows.find((row: { recordId: string }) => row.recordId === position.productId);
       assert.equal(position.branchId, city);
       assert.equal(position.units, match.available);
-      assert(position.units <= match.threshold);
+      assert.equal(position.threshold, match.threshold);
+      assert(position.units <= position.threshold);
     }
     assert.deepEqual(dashboard.reorder.map((position: { units: number }) => position.units),
       dashboard.reorder.map((position: { units: number }) => position.units).sort((a: number, b: number) => a - b));
@@ -161,7 +167,19 @@ export async function verifyPhase5(connectionString: string) {
     const todayReport = await check(send("GET", "/reports/dashboard?" + date, owner));
     assert.equal(todayReport.salesActivity, true);
     assert.equal(todayReport.metrics.sales.net, money.totals.net);
+    assert.equal(todayReport.metrics.sales.count, money.totals.count);
     const collected = money.collections.reduce((sum: number, item: { net: number }) => sum + item.net, 0);
+    assert.equal(todayReport.metrics.collections.net, collected);
+    // Each day carries the same day of the period just before.
+    const week = await check(send("GET", "/reports/dashboard?period=7d&branches=" + city, owner));
+    const fortnight = await check(send("GET", "/reports/dashboard?period=14d&branches=" + city, owner));
+    assert.deepEqual(week.trend.map((row: { beforeDay: string; before: number }) => [row.beforeDay, row.before]),
+      fortnight.trend.slice(0, 7).map((row: { day: string; net: number }) => [row.day, row.net]));
+    const { rows: [byNow] } = await pool.query(`SELECT coalesce(sum(amount),0)::float8 AS net FROM ops.report_sale_events
+      WHERE branch_id=$1 AND posted_at >= (($2::date-1)::timestamp AT TIME ZONE 'Asia/Manila') AND posted_at <= $3::timestamptz-interval '1 day'`,
+      [city, today, week.asOf]);
+    assert.equal(week.branchesToday[0].yesterdayByNow, byNow.net);
+    assert(week.branchesToday[0].yesterday >= byNow.net || byNow.net < 0);
     assert((await check(send("GET", "/reports/records/sales?record=" + sale.id + "&" + date, owner))).rows
       .every((row: { day: string }) => row.day === today));
     assert.equal((await check(send("GET", "/reports/records/sales?record=" + sale.id + "&branches=" + city + "&from=" + calendar.yesterday +

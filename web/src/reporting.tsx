@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
 import { stockRoles, useData } from "./api";
+import { shortDate } from "./clinical-patients";
 import { RequestMessage, type ViewProps } from "./workspace";
 
 export type ReportContext = {
@@ -18,7 +18,7 @@ export const manilaTime = (value: string) => new Intl.DateTimeFormat("en-PH", {
 }).format(new Date(value));
 export const kindLabels: Record<string, string> = {
   sales: "Sales", collections: "Collections", balances: "Balances", jobs: "Jobs",
-  stock: "Stock", transfers: "Transfers", shifts: "Closed shifts",
+  stock: "Stock", purchasing: "Purchase orders", transfers: "Transfers", shifts: "Closed shifts",
   original: "Original sale", sale: "Sale correction", job: "Job correction", reserved: "Reserved",
   at_lab: "At lab", ready: "Ready", collected: "Collected", cancelled: "Cancelled",
   in_transit: "In transit", draft: "Draft", cash: "Cash", card: "Card", ewallet: "E-wallet",
@@ -30,17 +30,6 @@ export const wholePesos = new Intl.NumberFormat("en-PH", { style: "currency", cu
 export const thousands = (centavos: number) => Math.abs(centavos) < 100_000 ? quantity.format(Math.round(centavos / 100))
   : quantity.format(Math.round(centavos / 10_000) / 10) + "k";
 export const change = (now: number, before: number) => `${now >= before ? "Up" : "Down"} ${Math.round(Math.abs(now / before - 1) * 100)}%`;
-
-export function useNarrow() {
-  const [narrow, setNarrow] = useState(() => window.matchMedia("(max-width: 700px)").matches);
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 700px)");
-    const update = () => setNarrow(media.matches);
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
-  return narrow;
-}
 
 // Round gridlines that cover every value, about three steps apart.
 export function gridFor(values: number[]) {
@@ -66,7 +55,7 @@ export function reportFilters(branchId: string, params: URLSearchParams, fallbac
 
 export function ReportContextLine({ report }: { report: ReportContext }) {
   return <p className="report-context">{report.branches.map((branch) => branch.name).join(", ") || "No branches"}
-    {" · "}{report.from} to {report.to} · Read {manilaTime(report.asOf)} Manila time</p>;
+    {". "}{shortDate(report.from)} to {shortDate(report.to)}. Read {manilaTime(report.asOf)}, Manila time.</p>;
 }
 
 export function ReportTable({ title, headings, rows }: {
@@ -106,25 +95,9 @@ export function Pager({ page, pageSize = 25, total, href, navigate }: {
   </nav>;
 }
 
-export function Trend({ title, values, summary }: { title: string; values: number[]; summary: string }) {
-  const min = Math.min(0, ...values);
-  const max = Math.max(1, ...values);
-  const y = (value: number) => 94 - 84 * (value - min) / (max - min);
-  const x = (index: number) => 8 + 304 * index / Math.max(1, values.length - 1);
-  return <figure className="report-trend">
-    <figcaption>{title}. {summary}</figcaption>
-    <svg viewBox="0 0 320 106" aria-hidden="true" focusable="false">
-      <line x1="8" x2="312" y1={y(0)} y2={y(0)} stroke="currentColor" opacity=".4" />
-      <polyline points={values.map((value, index) => `${x(index)},${y(value)}`).join(" ")}
-        stroke="currentColor" strokeWidth="2" fill="none" vectorEffect="non-scaling-stroke" />
-      {values.length === 1 && <circle cx={x(0)} cy={y(values[0]!)} r="3" fill="currentColor" />}
-    </svg>
-  </figure>;
-}
-
 export function ReportRecords({ params, ...props }: ViewProps & { params: URLSearchParams }) {
   const kind = params.get("kind") ?? "sales";
-  const filters = reportFilters(props.branchId, params, "14d");
+  const filters = reportFilters(params.get("positionBranch") || props.branchId, params, "14d");
   for (const key of ["page", "exception", "record", "status"]) {
     const value = params.get(key);
     if (value) filters.set(key, value);
@@ -136,7 +109,7 @@ export function ReportRecords({ params, ...props }: ViewProps & { params: URLSea
     back.delete("from");
     back.delete("to");
   }
-  for (const key of ["kind", "page", "exception", "record", "status", "dashboardPreset"]) back.delete(key);
+  for (const key of ["kind", "page", "exception", "record", "status", "dashboardPreset", "positionBranch"]) back.delete(key);
   function page(number: number) {
     const next = new URLSearchParams(params);
     next.set("page", String(number));
@@ -147,7 +120,7 @@ export function ReportRecords({ params, ...props }: ViewProps & { params: URLSea
     <RequestMessage error={result?.error} loading={!result} />
     {report && <section className="panel">
       <h2>{kindLabels[kind]}{params.get("exception") === "true" ? " needing attention" : ""}
-        {params.has("status") ? " · " + (kindLabels[params.get("status")!] ?? "Open") : ""}</h2>
+        {params.has("status") ? ": " + (kindLabels[params.get("status")!] ?? "Open") : ""}</h2>
       <ReportContextLine report={report} />
       <ReportTable title={kindLabels[kind] ?? "Records"} headings={["Reference", "Branch", "Status or item", "Date", "Value"]}
         rows={report.rows.map((row) => {
@@ -161,11 +134,11 @@ export function ReportRecords({ params, ...props }: ViewProps & { params: URLSea
           const procurement = props.session.actor.owner || roles.includes("counter");
           const destination = ["sales", "collections", "balances"].includes(kind) ? "/sales"
             : kind === "jobs" ? "/jobs" : kind === "shifts" ? "/shifts" : stock && kind === "stock" ? "/inventory"
-            : procurement && kind === "transfers" ? "/transfers" : "";
-          if (destination) scope.set(({ "/sales": "sale", "/jobs": "job", "/shifts": "shift", "/inventory": "item", "/transfers": "transfer" })[destination]!, row.recordId);
+            : procurement && kind === "purchasing" ? "/purchasing" : procurement && kind === "transfers" ? "/transfers" : "";
+          if (destination) scope.set(({ "/sales": "sale", "/jobs": "job", "/shifts": "shift", "/inventory": "item", "/purchasing": "order", "/transfers": "transfer" })[destination]!, row.recordId);
           return [destination ? <ReportLink to={destination + "?" + scope} navigate={props.navigate}>{reference}</ReportLink> : reference,
             report.branches.find((branch) => branch.id === row.branchId)?.name, String(row.name ?? kindLabels[String(row.kind)] ?? ""),
-            row.day, value];
+            typeof row.day === "string" ? shortDate(row.day) : "", value];
         })} />
       <Pager page={report.page} total={report.totalRows} href={page} navigate={props.navigate} />
     </section>}

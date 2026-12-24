@@ -22,7 +22,7 @@ Source: the dashboard report in `src/api/ops/reporting.ts`.
 
 ## Dates and more figures
 
-Approved to return (D-10). The earlier queries exist in the history. Two cards also need a check against [the definitions](../DASHBOARD.md#dates-and-more-figures-planned) while building.
+Approved to return (D-10). The earlier queries exist in the history. Two cards also need a check against [the definitions](../DASHBOARD.md#dates-and-more-figures) while building.
 
 | Figure | Question it answers | Before removal | Proposed |
 | --- | --- | --- | --- |

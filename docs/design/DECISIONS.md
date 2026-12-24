@@ -21,7 +21,7 @@ This file records what has been decided for the redesign and why. Read it before
 | D-07 | 2026-12-24 | New free fonts are allowed if the app serves them itself. | No outside font service. | Owner | Active |
 | D-08 | 2026-12-24 | Add richer motion and chart animation. | Turned off for people who prefer reduced motion. It must never delay work. | Owner | Active |
 | D-09 | 2026-12-24 | Add simple original illustrations for empty screens and sign-in. | No stock photos and no invented people or clinics. | Owner | Active |
-| D-10 | 2026-12-24 | Bring back the removed dashboard parts in a closed **Dates and more figures** section. | The first view stays short. See the [definitions](../DASHBOARD.md#dates-and-more-figures-planned). | Owner | Active |
+| D-10 | 2026-12-24 | Bring back the removed dashboard parts in a closed **Dates and more figures** section. | The first view stays short. See the [definitions](../DASHBOARD.md#dates-and-more-figures). | Owner | Active |
 | D-11 | 2026-12-24 | Bring back the Display choice: Automatic or Reduced. | Helps slow devices. | Owner | Active |
 | D-12 | 2026-12-24 | The API may change only to supply the recovered dashboard figures. The database does not change. | The earlier queries used tables that still exist. | Owner approved the recovery; Claude set the limit | Active |
 | D-13 | 2026-12-24 | The owner's needs come first when roles conflict. Counter staff mostly use tablets and phones. | From the [product summary](../../PRODUCT.md). | Owner | Active |

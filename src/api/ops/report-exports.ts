@@ -57,7 +57,7 @@ export async function pdfReport(report: Analytics): Promise<Buffer> {
       const top = doc.y;
       const height = Math.max(...values.map((value) => doc.heightOfString(value, { width: width - 10 })), 12) + 5;
       values.forEach((value, index) => doc.text(value, x + width * index + 3, top + 2, { width: width-10 }));
-      doc.moveTo(x, top+height).lineTo(x+width*values.length, top+height).strokeColor("#dbe6e3").stroke();
+      doc.moveTo(x, top+height).lineTo(x+width*values.length, top+height).strokeColor("#e2dadd").stroke();
       doc.x = x;
       doc.y = top+height;
     }
