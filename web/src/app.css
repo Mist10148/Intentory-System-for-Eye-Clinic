@@ -110,6 +110,7 @@ td .badge { white-space: nowrap; }
 .membership-list li, .alert-list li, .sent-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 0; border-top: 1px solid var(--border); }
 :is(.membership-list, .alert-list, .sent-list) li:first-child { border-top: 0; }
 .membership-list .actions { margin: 0; }
+.record-card > .track, .item-detail > .track { margin: 12px 0; }
 .document-lines { display: grid; gap: 12px; }
 .document-line { min-width: 0; margin: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--rc); overflow-wrap: anywhere; }
 .document-line h2 { font-size: var(--t4); }
