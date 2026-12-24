@@ -11,6 +11,7 @@
 }
 .dashboard-toolbar > label { min-width: min(100%, 11rem); }
 .dashboard-toolbar :is(input, select) { background: var(--dashboard-paper); }
+.dashboard-toolbar :is(input, select, button.secondary) { border-color: #637f73; }
 .dashboard[data-display="standard"] .dashboard-toolbar :is(input, select) {
   box-shadow: inset 2px 2px 4px #203c3022, inset -2px -2px 4px #fff;
 }
@@ -48,6 +49,7 @@
 .dashboard-metric h3 a, .dashboard-panel > a { display: inline-flex; align-items: center; min-height: 44px; }
 .dashboard-metric > strong { display: block; font-size: clamp(1.35rem, 3vw, 1.9rem); line-height: 1.2; }
 .dashboard-panel p, .dashboard-metric p { margin-block: .35rem; }
+.dashboard-panel h3 { margin: 0; font-size: 1.06rem; }
 .dashboard-breakdown { list-style: none; margin: .35rem 0 .6rem; padding: 0; }
 .dashboard-breakdown li { margin-bottom: .4rem; }
 .dashboard-breakdown li > div { display: flex; align-items: center; justify-content: space-between; gap: .65rem; min-height: 2rem; }
@@ -57,13 +59,17 @@
 .dashboard-track > span { display: block; height: 100%; background: #39705f; }
 .dashboard-trend { margin: .65rem 0; color: var(--dashboard-ink); }
 .dashboard-trend svg { display: block; height: clamp(6rem, 17cqi, 9rem); width: 100%; }
-.dashboard-scale, .dashboard-axis { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .15rem 1rem; font-size: .85rem; }
-.dashboard-scale { margin-top: .5rem; }
+.dashboard-plot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .25rem .5rem; margin-top: .5rem; }
+.dashboard-scale, .dashboard-axis { display: flex; justify-content: space-between; gap: .15rem 1rem; font-size: .85rem; }
+.dashboard-scale { flex-direction: column; align-items: end; }
+.dashboard-scale:has(> :only-child) { justify-content: center; }
+.dashboard-axis { grid-column: 2; flex-wrap: wrap; }
 .dashboard summary { cursor: pointer; min-height: 44px; padding-block: .65rem; text-decoration: underline; }
 .dashboard [aria-labelledby="dashboard-finances"] { margin-bottom: 1rem; }
 @container (max-width: 36rem) {
   .dashboard-toolbar .report-filters { width: 100%; }
   .dashboard-toolbar .report-filters label { flex: 1 1 8rem; }
+  .dashboard-toolbar input[type="date"] { padding-inline: .5rem; font-size: .9rem; }
 }
 @media (forced-colors: active) {
   .dashboard-track { border: 1px solid CanvasText; }

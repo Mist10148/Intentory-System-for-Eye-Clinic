@@ -11,6 +11,7 @@ type DashboardData = ReportContext & {
   salesActivity: boolean;
   trend: { day: string; net: number }[];
   pipeline: { kind: string; count: number }[];
+  movement: Record<"issued" | "noIssues", { productId: string; branchId: string; sku: string; name: string; units: number }[]>;
 };
 
 const displayKey = "optical-dashboard-reduced";
@@ -102,29 +103,31 @@ function SalesTrend({ report, reduced }: { report: DashboardData; reduced: boole
   const { trend } = report;
   const values = trend.map(({ net }) => net);
   const min = Math.min(0, ...values);
-  const max = Math.max(1, ...values);
-  const y = (value: number) => 104 - 96 * (value - min) / (max - min);
+  const max = Math.max(0, ...values);
+  const y = (value: number) => max === min ? 56 : 104 - 96 * (value - min) / (max - min);
   const x = (index: number) => trend.length === 1 ? 300 : 4 + 592 * index / (trend.length - 1);
   const points = values.map((value, index) => `${x(index)},${y(value)}`).join(" ");
   return <section className="dashboard-panel">
     <h2>Daily net sales</h2>
     {report.salesActivity ? <figure className="dashboard-trend">
       <figcaption>{pesos(report.metrics.sales?.net ?? 0)} total for the selected dates</figcaption>
-      <div className="dashboard-scale" aria-hidden="true">
-        <span>{shortMoney.format(max / 100)}</span>
-        {min < 0 && <span>{shortMoney.format(min / 100)}</span>}
+      <div className="dashboard-plot">
+        <div className="dashboard-scale" aria-hidden="true">
+          <span>{shortMoney.format(max / 100)}</span>
+          {min !== max && <span>{shortMoney.format(min / 100)}</span>}
+        </div>
+        <svg viewBox="0 0 600 112" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          {!reduced && <g className="dashboard-trend-detail">
+            <path d={`M4 ${y((max + min) / 2)} H596`} stroke="currentColor" opacity=".23" />
+            {trend.length > 1 && <polygon points={`${points} 596,${y(0)} 4,${y(0)}`} fill="currentColor" opacity=".12" />}
+          </g>}
+          <path d={`M4 ${y(0)} H596`} stroke="currentColor" opacity=".5" />
+          {trend.length === 1
+            ? <path d={`M292 ${y(values[0]!)} H308`} stroke="currentColor" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+            : <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
+        </svg>
+        <div className="dashboard-axis" aria-hidden="true"><span>{report.from}</span>{report.from !== report.to && <span>{report.to}</span>}</div>
       </div>
-      <svg viewBox="0 0 600 112" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-        {!reduced && <g className="dashboard-trend-detail">
-          <path d={`M4 ${y((max + min) / 2)} H596`} stroke="currentColor" opacity=".23" />
-          {trend.length > 1 && <polygon points={`${points} 596,${y(0)} 4,${y(0)}`} fill="currentColor" opacity=".12" />}
-        </g>}
-        <path d={`M4 ${y(0)} H596`} stroke="currentColor" opacity=".5" />
-        {trend.length === 1
-          ? <path d={`M292 ${y(values[0]!)} H308`} stroke="currentColor" strokeWidth="3" vectorEffect="non-scaling-stroke" />
-          : <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
-      </svg>
-      <div className="dashboard-axis" aria-hidden="true"><span>{report.from}</span>{report.from !== report.to && <span>{report.to}</span>}</div>
     </figure> : <p>No sales or corrections posted in these dates.</p>}
     <details><summary>View daily values</summary>
       <ReportTable title="Sales by posting date" headings={["Date", "Net sales"]}
@@ -155,7 +158,7 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
     { kind: "transfers", title: "Transfer discrepancies", value: metric("transfers", "discrepancies") },
     { kind: "balances", title: "Overdue balances", value: metric("balances", "overdue") },
     { kind: "shifts", title: "Unreviewed variances", value: metric("shifts", "exceptions") },
-  ];
+  ].filter(({ value }) => value !== 0);
   const cards = [
     { kind: "stock", label: "Stock available", value: quantity.format(metric("stock", "available")),
       note: `${quantity.format(metric("stock", "units"))} on hand · ${quantity.format(metric("stock", "reserved"))} reserved` },
@@ -188,7 +191,8 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
         <label>From<input type="date" name="from" defaultValue={params.get("from") ?? ""} /></label>
         <label>Through<input type="date" name="to" defaultValue={params.get("to") ?? ""} /></label>
         <button>Apply dates</button>
-        <button type="button" className="secondary" onClick={() => setRevision((value) => value + 1)}>Refresh dashboard</button>
+        <button type="button" className="secondary" aria-label="Refresh dashboard"
+          onClick={() => setRevision((value) => value + 1)}>Refresh</button>
       </form>
       <label>Display<select aria-label="Display" value={display.preferred ? "reduced" : "auto"}
         onChange={(event) => display.select(event.target.value === "reduced")}>
@@ -197,18 +201,17 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
       </select></label>
     </div>
     {loading && <p className="dashboard-state" role="status">{report ? "Refreshing dashboard…" : "Loading dashboard…"}</p>}
-    {error && <p className="notice error dashboard-state" role="alert">{error} Use Refresh dashboard to retry.</p>}
+    {error && <p className="notice error dashboard-state" role="alert">{error} Select Refresh to retry.</p>}
     {report && <>
       <ReportContextLine report={report} />
       {stale && <p className="dashboard-state" role="status">Stale snapshot. Showing values from the last successful read.</p>}
       {report.branches.length === 0 ? <p>No branches are configured for this report.</p> : <>
         <section className="dashboard-attention" aria-labelledby="dashboard-attention">
           <h2 id="dashboard-attention">Needs attention</h2>
-          {attention.every(({ value }) => value === 0) && <p>No exceptions in this report.</p>}
-          <ul>{attention.map(({ kind, title, value }) =>
+          {attention.length === 0 ? <p>No exceptions in this report.</p> : <ul>{attention.map(({ kind, title, value }) =>
             <li key={kind}><ReportLink to={records(kind, { exception: true })} navigate={props.navigate}>
               <strong>{kind === "balances" ? pesos(value) : quantity.format(value)}</strong><span>{title}</span>
-            </ReportLink></li>)}</ul>
+            </ReportLink></li>)}</ul>}
         </section>
         <section aria-labelledby="dashboard-operations">
           <h2 id="dashboard-operations">Current operations</h2>
@@ -237,6 +240,15 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
             </section>
           </div>
         </section>
+        <section aria-labelledby="dashboard-movement">
+          <h2 id="dashboard-movement">Item movement</h2>
+          <div className="dashboard-panels">
+            {movementPanel("issued", "Most issued", "Posted units from retail sales and collected jobs.", "No customer issues in these dates.")}
+            {movementPanel("noIssues", "Stock with zero issues",
+              "Available now, with no customer issues during these dates. Recent receipts can appear here.",
+              "No available positions with zero issues in these dates.")}
+          </div>
+        </section>
         <section aria-labelledby="dashboard-finances">
           <h2 id="dashboard-finances">Sales and payments</h2>
           <div className="dashboard-metrics">{cards.slice(4).map(card)}</div>
@@ -248,6 +260,26 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
       </>}
     </>}
   </div>;
+
+  function movementPanel(group: keyof DashboardData["movement"], title: string, description: string, empty: string) {
+    const rows = report?.movement[group] ?? [];
+    return <section className="dashboard-panel">
+      <h3>{title}</h3><p>{description}</p>
+      {rows.length === 0 ? <p>{empty}</p> : <Breakdown navigate={props.navigate} rows={rows.map((row) => {
+        const next = new URLSearchParams(period);
+        next.delete("compare");
+        next.set("branch", row.branchId);
+        next.set("kind", "stock");
+        next.set("record", row.productId);
+        const branch = report?.branches.find(({ id }) => id === row.branchId)?.name;
+        return {
+          label: `${row.name} · ${row.sku} · ${branch}`,
+          count: row.units,
+          to: "/report-records?" + next,
+        };
+      })} />}
+    </section>;
+  }
 
   function card({ kind, label, value, status, note }: typeof cards[number]) {
     return <section className="dashboard-metric" key={kind}>

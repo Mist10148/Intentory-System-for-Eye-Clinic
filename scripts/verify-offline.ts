@@ -138,6 +138,9 @@ export async function verifyOffline(connectionString: string) {
     assert.equal(posted.delta,-1);
     await check(call("POST",confirm,stock,{...recount,...op()}),409);
     assert.equal((await position(city)).onHand,2);
+    const movement = await check(call("GET", "/reports/dashboard?branches=" + city, owner));
+    assert.equal(movement.movement.issued.find((row: { productId: string }) => row.productId === productId)?.units, 2);
+    assert(movement.movement.issued.every((row: { branchId: string }) => row.branchId === city));
     await pool.query(`INSERT INTO ops.reservations(branch_id,product_id,reference,quantity)
       VALUES ($1,$2,'PHASE6-COUNT-RESERVED',2)`, [city,productId]);
     const [secondReview] = await check(call("GET",api(city)+"/counts?ids="+secondObservation.id,stock));

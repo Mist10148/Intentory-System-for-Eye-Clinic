@@ -56,12 +56,21 @@ export async function verifyDashboardBrowser(browser: Browser, origin: string, d
       assert.equal(drilldown.get("status"), "ready");
       await page.getByRole("link", { name: "Back to dashboard" }).click();
       await page.getByRole("heading", { name: "Stock health" }).waitFor();
+      const movement = page.getByRole("region", { name: "Item movement" });
+      const item = movement.getByRole("link").first();
+      await item.click();
+      await page.getByRole("heading", { name: "Stock", exact: true }).waitFor();
+      const stockPage = new URL(page.url()).searchParams;
+      assert.equal(stockPage.get("branch"), fixture.id);
+      assert(stockPage.has("record"));
+      await page.getByRole("link", { name: "Back to dashboard" }).click();
+      await page.getByRole("heading", { name: "Stock health" }).waitFor();
       if (width === 1440) {
         const request = "**/api/reports/dashboard?**";
         await page.route(request, (route) => route.fulfill({ status: 503 }));
         const refresh = page.getByRole("button", { name: "Refresh dashboard" });
         await refresh.click();
-        await page.getByRole("alert").filter({ hasText: "Use Refresh dashboard" }).waitFor();
+        await page.getByRole("alert").filter({ hasText: "Select Refresh to retry" }).waitFor();
         assert(await page.getByText(/Stale snapshot/).isVisible());
         assert(await page.getByRole("heading", { name: "Stock health" }).isVisible());
         await page.unroute(request);
@@ -69,7 +78,7 @@ export async function verifyDashboardBrowser(browser: Browser, origin: string, d
         await page.getByText(/Stale snapshot/).waitFor({ state: "hidden" });
         await page.route(request, (route) => route.fulfill({ status: 403 }));
         await refresh.click();
-        await page.getByRole("alert").filter({ hasText: "Use Refresh dashboard" }).waitFor();
+        await page.getByRole("alert").filter({ hasText: "Select Refresh to retry" }).waitFor();
         assert.equal(await page.getByRole("heading", { name: "Stock health" }).count(), 0);
       }
       console.log("Dashboard layout, scope and reduced display passed at " + width + " CSS px.");

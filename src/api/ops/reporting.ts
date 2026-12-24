@@ -102,9 +102,43 @@ const statuses = {
   transfers: ["draft", "in_transit"],
 } satisfies Partial<Record<Drilldown, string[]>>;
 
+type MovementRank = {
+  branchId: string; productId: string; sku: string; name: string; units: number;
+};
+
+async function customerMovement(db: PoolClient, args: Awaited<ReturnType<typeof reportContext>>["args"]) {
+  const { rows } = await db.query<MovementRank & { group: "issued" | "noIssues" }>(`
+    WITH issued AS (
+      SELECT m.branch_id,m.product_id,-sum(m.quantity_delta) AS units
+      FROM ops.movements m
+      WHERE m.branch_id=ANY($1::uuid[]) AND ${dates("m.created_at")} AND m.quantity_delta<0
+        AND (EXISTS (SELECT 1 FROM ops.counter_sale_lines l WHERE l.issue_id=m.id)
+          OR EXISTS (SELECT 1 FROM ops.retail_sale_lines l WHERE l.movement_id=m.id)
+          OR EXISTS (SELECT 1 FROM ops.optical_job_components c WHERE c.issue_id=m.id))
+      GROUP BY m.branch_id,m.product_id
+    ), stocked_without_issues AS (
+      SELECT v.branch_id,v.product_id,v.on_hand-v.reserved AS units
+      FROM ops.position_balances v
+      WHERE v.branch_id=ANY($1::uuid[]) AND v.on_hand>v.reserved
+        AND NOT EXISTS (SELECT 1 FROM issued i WHERE i.branch_id=v.branch_id AND i.product_id=v.product_id)
+    )
+    (SELECT 'issued' AS "group",i.branch_id AS "branchId",i.product_id AS "productId",p.sku,p.name,i.units::float8 AS units
+      FROM issued i JOIN ops.products p ON p.id=i.product_id
+      ORDER BY i.units DESC,p.sku,i.branch_id LIMIT 5)
+    UNION ALL
+    (SELECT 'noIssues',v.branch_id,v.product_id,p.sku,p.name,v.units::float8
+      FROM stocked_without_issues v JOIN ops.products p ON p.id=v.product_id
+      ORDER BY v.units DESC,p.sku,v.branch_id LIMIT 5)
+    ORDER BY "group",units DESC,sku,"branchId"`, [...args]);
+  return {
+    issued: rows.filter((row) => row.group === "issued"),
+    noIssues: rows.filter((row) => row.group === "noIssues"),
+  };
+}
+
 export async function dashboard(db: PoolClient, context: Awaited<ReturnType<typeof reportContext>>) {
   const totals = {
-    sales: "coalesce(sum(amount),0) AS net,count(*) FILTER (WHERE kind='original')::int AS count",
+    sales: "coalesce(sum(amount),0) AS net,count(*) FILTER (WHERE kind='original')::int AS count,count(*)::int AS events",
     collections: "coalesce(sum(amount),0) AS net",
     balances: 'coalesce(sum(amount) FILTER (WHERE amount>0),0) AS due,coalesce(sum(amount) FILTER (WHERE amount<0),0) AS credit,coalesce(sum(amount) FILTER (WHERE age>30 AND amount>0),0) AS overdue',
     jobs: "count(*) FILTER (WHERE kind IN ('reserved','at_lab','ready'))::int AS open,count(*) FILTER (WHERE late)::int AS late,count(*) FILTER (WHERE kind='ready')::int AS ready",
@@ -129,10 +163,8 @@ export async function dashboard(db: PoolClient, context: Awaited<ReturnType<type
     FROM generate_series($2::date,$3::date,interval '1 day') d
     LEFT JOIN (${drilldowns.sales}) s ON s.day=d::date::text GROUP BY d ORDER BY d`, [...context.args]);
   const { rows: pipeline } = await db.query(`SELECT kind,count(*)::int AS count FROM (${drilldowns.jobs}) jobs GROUP BY kind ORDER BY kind`, [context.args[0]]);
-  const { rows: [activity] } = await db.query<{ exists: boolean }>(
-    `SELECT EXISTS (SELECT 1 FROM ops.report_sale_events WHERE branch_id=ANY($1::uuid[]) AND ${dates("posted_at")})`,
-    [...context.args]);
-  return { metrics, priorSales: prior[0].net, trend, pipeline, salesActivity: activity!.exists };
+  const movement = await customerMovement(db, context.args);
+  return { metrics, priorSales: prior[0].net, trend, pipeline, salesActivity: metrics.sales!.events! > 0, movement };
 }
 
 export function registerReporting(app: FastifyInstance, pool: Pool, currentActor: CurrentActor) {

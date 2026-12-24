@@ -4,6 +4,8 @@ Start with the [local Phase 0 setup](PHASE-0.md#p04--verify-locally). Use the tw
 
 ## Manager and owner reporting
 
+Use the [dashboard guide](DASHBOARD.md) for operational sections, item movement definitions, display settings and verification evidence.
+
 1. Open Dashboard as a branch manager and confirm the assigned scope. Open Sales, Collections, Balances, Jobs, Stock, Purchasing, Transfers and Closed shifts. Follow a sale, job or closed shift reference. The report lists retain scope, dates and attention filters in the URL. Managers use report-specific read paths for stock, purchasing and transfers. Existing operational write permissions still apply.
 2. As owner, compare both branches in Analytics over 7 days, 30 days and 12 months. Select a subset and confirm each table and trend uses that selection. On the twelve-month view the series use Manila calendar months including the current month to date. Export XLSX and PDF. Compare the branch list, reporting dates, source-read time, definitions and all table values with the selected screen. Each snapshot expires after 15 minutes. Download authorization is checked again and successful requests record the actor, filter scope and format.
 3. Compare the numbers with [Phase 4 reconciliation](PHASE-4.md#how-to-reconcile-the-numbers). Period flows use their own event dates. Balances, stock, purchasing, transfers and job status show the current snapshot. Payment refunds reduce collections, while sale and job corrections change sales on their own posting dates. Negative balances are credits and past-due aging starts from the original sale date. Portfolio payment mix shows signed amounts by tender. The prior dashboard comparison uses an immediately preceding equal-length interval.
