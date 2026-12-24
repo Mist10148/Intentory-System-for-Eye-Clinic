@@ -51,12 +51,8 @@ export async function verifyRuntimeRole(connectionString: string) {
       await request("PUT", employee + "/operations/leave", 204, owner, { minutes: 90 });
       await sweepOwnerAlerts(runtime);
       await request("GET", "/reports/alerts", 200, owner);
-      const upload = { kind: "products", branchId: null, addPossibleMatches: false, fileName: "runtime.csv", adding: 1,
-        rows: [{ line: 2, values: { sku: "RUNTIME-IMPORT", name: "Synthetic import", category: "Frames", price: "10" } }] };
-      const batch = (await request("POST", "/imports", 200, owner, upload)).json();
-      assert.deepEqual((await request("POST", "/imports/" + batch.id + "/undo", 200, owner)).json(), { undone: 1, kept: 0 });
       await request("GET", "/offline-devices", 200, owner);
-      for (const table of ["products", "patients", "checkout_prices", "import_rows"]) {
+      for (const table of ["products", "patients", "checkout_prices"]) {
         await assert.rejects(runtime.query(`DELETE FROM ops.${table} WHERE false`), { code: "42501" });
       }
       await assert.rejects(runtime.query("UPDATE ops.counter_sales SET discount=0 WHERE false"), { code: "42501" });

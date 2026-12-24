@@ -25,7 +25,6 @@ import { registerStaffDocuments } from "./ops/staff-documents.ts";
 import { registerStaffOperations } from "./ops/staff-operations.ts";
 import { registerPerformance } from "./ops/performance.ts";
 import type { Mailer } from "./ops/mail.ts";
-import { registerImports } from "./ops/imports.ts";
 import { registerOwnerAlerts } from "./ops/owner-alerts.ts";
 import { registerActivity } from "./ops/activity.ts";
 import { registerFileLinks } from "./ops/file-links.ts";
@@ -157,7 +156,6 @@ export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { 
   registerStaffOperations(app, pool, currentActor);
   registerStaffTime(app, pool, currentActor);
   registerPerformance(app, pool, currentActor, identity.mode === "demo");
-  registerImports(app, pool, currentActor);
   registerOwnerAlerts(app, pool, currentActor, identity.mode, mailer, webOrigin);
   registerAnalytics(app, pool, currentActor);
   registerActivity(app, pool, currentActor);

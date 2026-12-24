@@ -14,7 +14,7 @@ The planned V1 features are built and tested with made-up data. The app is not y
 | Staff | Owner-only files, encrypted government numbers, clock in and out, leave | [Staff records](docs/STAFF-RECORDS.md) |
 | Owner | Dashboard, analytics, targets, alerts and the activity log | [Phase 5](docs/PHASE-5.md) |
 | Offline | Simple cash sales and stock counts during an outage | [What works offline](docs/OFFLINE-BEHAVIOR.md) |
-| Moving in | Spreadsheet import with undo, encrypted backups and restore | [Pilot](docs/PILOT.md) |
+| Backups | Encrypted backups and restore | [Pilot](docs/PILOT.md) |
 
 Before opening, the clinic still needs hosting, an email provider, professional sign-offs and tests on its own devices. See the [pilot checklist](docs/PILOT.md), [AWS runbook](infra/aws/README.md) and [Iloilo launch requirements](docs/ILOILO.md).
 
@@ -42,7 +42,7 @@ For a fresh Supabase project, follow the [database bootstrap guide](docs/SUPABAS
 | [UX and UI specification](docs/UX-UI.md) | Design navigation, screens, mobile interactions and accessible states. |
 | [Mobile and tablet plan](docs/MOBILE-TABLET.md) | Review current layout gaps, phone and tablet views, and device verification. |
 | [Staff guide](docs/STAFF-GUIDE.md) | Learn the daily steps for each role. |
-| [Moving in, backup and pilot](docs/PILOT.md) | Import records, back up, open the first branch and roll back if needed. |
+| [Moving in, backup and pilot](docs/PILOT.md) | Enter the shop's records, back up, open the first branch and roll back if needed. |
 | [What works offline](docs/OFFLINE-BEHAVIOR.md) | See what a counter can do without internet and how held sales are settled. |
 | [Offline checkout, stock counts and sync plan](docs/OFFLINE-SYNC.md) | Review device storage, reconnect replay, and multi-user and multi-branch reconciliation. |
 | [Technical design](docs/ARCHITECTURE.md) | Implement branch scope, stock posting, clinical handoff and durable transactions. |

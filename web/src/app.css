@@ -898,8 +898,3 @@ img.avatar {object-fit:cover}
 .check-list legend {font-weight:600;padding:0}
 .inline-label {display:flex;align-items:center;gap:8px}
 .sync-indicator .link {color:var(--late);font:inherit;font-weight:700;min-height:0;padding:0}
-.steps {display:grid;gap:18px;margin:16px 0}
-.steps span {color:var(--muted);display:block;margin-top:6px}
-.import-error {color:var(--late);font-weight:700}
-.import-check {color:var(--low);font-weight:700}
-.import-detail {color:var(--muted);display:block;font-weight:400;margin-top:3px}

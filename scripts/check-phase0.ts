@@ -10,7 +10,6 @@ import { buildApp } from "../src/api/app.ts";
 import { createPool, requireSyntheticDatabase } from "../src/api/db/pool.ts";
 import { verifyActivity } from "./verify-activity.ts";
 import { verifyBackup } from "./verify-backup.ts";
-import { verifyImports } from "./verify-imports.ts";
 import { sealPurpose, unseal } from "../src/api/ops/sealing.ts";
 import { verifyCreateOnce } from "./verify-create-once.ts";
 import { verifySealing } from "./verify-sealing.ts";
@@ -168,7 +167,6 @@ try {
   if (process.argv.includes("--phase5")) await verifyPhase5(restoredUrl.href);
   if (process.argv.includes("--activity")) await verifyActivity(restoredUrl.href);
   if (process.argv.includes("--activity")) await verifyCreateOnce(restoredUrl.href);
-  if (process.argv.includes("--activity") || process.argv.includes("--imports")) await verifyImports(restoredUrl.href);
   if (process.argv.includes("--activity") || process.argv.includes("--backup")) await verifyBackup(restoredUrl.href);
   if (process.argv.includes("--activity")) await verifySealing(restoredUrl.href);
   if (process.argv.includes("--offline-browser") || process.argv.includes("--screens")) {
