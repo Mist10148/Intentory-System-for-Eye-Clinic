@@ -31,7 +31,7 @@ What each role does in a normal day. Practice with the demo accounts before usin
 | During an exam | Start the exam from the patient. Your entries save as a draft while you type. |
 | After an exam | Check the comparison with the last visit, then sign. A signed exam cannot be erased. Corrections are added as a new version with a reason. |
 | Prescription | Issue it from the signed exam, print it, and send it to the counter if the patient will buy glasses. |
-| Follow-up | Open **Exam reminders** to see who is due. |
+| Follow-up | Open the patient's **Recalls** tab and queue a reminder when the next exam is due. |
 
 The app shows differences between visits. It does not suggest a diagnosis.
 

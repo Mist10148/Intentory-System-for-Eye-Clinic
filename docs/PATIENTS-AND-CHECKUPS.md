@@ -74,6 +74,6 @@ The app does this as follows.
 
 ## CL-04 and V1-09 · Reminders and online booking
 
-- **Exam reminders** lists patients of the branch whose next exam is due within 30 days or whose prescription has expired. An optometrist queues one patient or a page. Only patients who agreed to reminders and chose text or email can be queued, once per due date.
+- **Recall reminders** sit on the patient's **Recalls** tab. An optometrist queues one when the next exam is due within 30 days or the prescription has expired. Only patients who agreed to reminders and chose text or email can be queued, once per due date. The dashboard links to the list of expired prescriptions.
 - **Appointments.** Staff open one time or fill a day, close a time, and cancel a booking with a reason. A cancelled place opens again and the booking stays in the calendar.
 - **Public booking** shows only branch names and open times. The link can point at one branch. One phone number can hold three upcoming appointments. The app does not limit requests by address, so the host needs a rate limit before the page is public.

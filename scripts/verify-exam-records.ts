@@ -59,19 +59,17 @@ export async function verifyExamRecords({ pool, base, branches, tokens, send }: 
   assert.equal((await call("GET", editing, clinician)).draft, null);
   await call("POST", visit + "/finalize", clinician, { version: 2, validUntil: "2024-06-01" });
 
-  // Reminders: due soon or expired, agreed to reminders, and only once for each due date.
+  // Recalls: due soon or expired, agreed to reminders, and only once for each due date.
   const silent = await add("Synthetic Silent", { mobile: "09170000032", contactMethod: "sms" }, false);
   const quiet = await call("POST", base + `/patients/${silent}/encounters`, clinician, save({}));
   await call("POST", base + `/encounters/${quiet.id}/finalize`, clinician, { version: 1, validUntil: "2024-06-01" });
-  await call("GET", base + "/recalls", cashier, undefined, 403);
-  const listed = async (show: string) => (await call("GET", base + "/recalls?show=" + show, clinician)).rows as { id: string; channel: string | null; missing: string; expired: boolean }[];
-  const waiting = await listed("todo");
-  const row = waiting.find((item) => item.id === patient)!, blocked = waiting.find((item) => item.id === silent)!;
-  assert.deepEqual([row.channel, row.expired, blocked.channel, blocked.missing], ["sms", true, null, "consent"]);
-  assert.deepEqual(await call("POST", base + "/recalls", clinician, { patients: [silent, patient] }), { queued: 1, skipped: 1 });
-  assert.deepEqual(await call("POST", base + "/recalls", clinician, { patients: [patient] }), { queued: 0, skipped: 1 });
+  const recall = (id: string) => base + `/patients/${id}/recalls`;
+  await call("POST", recall(patient), cashier, undefined, 403);
+  await call("POST", recall(silent), clinician, undefined, 409);
+  const queued = await call("POST", recall(patient), clinician);
+  assert.equal(queued.status, "queued");
+  assert.deepEqual(await call("POST", recall(patient), clinician), queued);
   assert.equal((await pool.query("SELECT count(*)::int AS n FROM ops.recalls WHERE patient_id=ANY($1::uuid[])", [[patient, silent]])).rows[0].n, 1);
-  assert((await listed("sent")).some((item) => item.id === patient) && !(await listed("todo")).some((item) => item.id === patient));
 
   // Appointments: a day of times, one number cannot take them all, and a cancelled place opens again.
   const day = new Date(Date.now() + 20 * 86400000).toISOString().slice(0, 10);
