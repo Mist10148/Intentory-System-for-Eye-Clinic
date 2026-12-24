@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { buildApp } from "../src/api/app.ts";
+import { verifyPrescriptionValues } from "./verify-prescription-values.ts";
 import { examSections, type ExamValues } from "../src/api/ops/exam-fields.ts";
 
 export async function verifyPhase3(connectionString: string) {
+  verifyPrescriptionValues();
   const pool = new pg.Pool({ connectionString });
   const app = buildApp(pool, undefined, { mode: "demo" });
   function call(method: "GET" | "POST" | "PUT", path: string, token?: string, payload?: object) {
@@ -156,6 +158,27 @@ export async function verifyPhase3(connectionString: string) {
     assert.equal(counter.prescriptionId, newRx.id);
     assert.deepEqual(Object.keys(counter.snapshot).filter((field) => !/^new(OD|OS|PD|Lens)/i.test(field)), []);
     await expect(call("GET", remote + `/handoffs/${handoff.id}`, alternate), 404);
+
+    // Plano, a blank cylinder and a plus-cylinder rewrite of the same lens.
+    const plano = await expect(call("POST", base + "/patients", clinician, { firstName: "Plano", lastName: "Notation", middleName: "",
+      birthDate: "1984-02-03", profile: {} }));
+    async function planoVisit(visitDate: string, entries: ExamValues) {
+      const created = await expect(call("POST", base + `/patients/${plano.id}/encounters`, clinician, { visitDate, data: { diagnoses: [],
+        values: { visitType: "New exam", newODSphere: "PL", newOSSphere: "PL", followUp: "12", ...entries } } }));
+      await expect(call("POST", base + `/encounters/${created.id}/finalize`, clinician, { version: 1 }));
+      return base + `/encounters/${created.id}/prescriptions`;
+    }
+    const sphereOnly = await expect(call("POST", await planoVisit("2024-01-05", { newODSphere: "+1.00", newODCylinder: "-2.00", newODAxis: "180" }), clinician, validity));
+    assert.equal((await expect(call("GET", base + `/prescriptions/${sphereOnly.id}/print`, clinician))).snapshot.newOSSphere, "PL", "The entry is kept as written");
+    await expect(call("POST", await planoVisit("2024-02-05", { newOSAxis: "90" }), clinician, validity), 400);
+    await planoVisit("2024-03-05", { newODSphere: "-1.00", newODCylinder: "+2.00", newODAxis: "90" });
+    await planoVisit("2024-04-05", { newODSphere: "\u22121.00", newODCylinder: "+2.00", newODAxis: "90" });
+    const notation = (await expect(call("GET", base + `/patients/${plano.id}/encounters`, clinician))).comparisons;
+    const change = (visit: number, key: string) => notation[visit].find((field: { key: string }) => field.key === key);
+    assert.deepEqual(["Sphere", "Cylinder", "Axis"].map((part) => change(0, "newOD" + part).delta), [0, 0, 0]);
+    assert.equal(change(0, "newODSphere").current, "-1.00");
+    await expect(call("POST", base + `/patients/${plano.id}/encounters`, clinician,
+      { visitDate: "2024-05-05", data: { diagnoses: [], values: { newODSphere: "DS" } } }), 400);
 
     const attached = await expect(call("POST", base + patientPath + "/documents", clinician, {
       category: "Old prescription", name: "synthetic.pdf", encounterId: visits[2],
