@@ -77,7 +77,9 @@ export async function verifyPhase1(connectionString: string) {
     const newItem = await request("POST", "/api/products", owner, product);
     ok(newItem, 201);
     const { id: productId } = newItem.json();
-    ok(await request("POST", "/api/products", owner, { ...product, sku: "VERIFY-01", barcode: null }), 409);
+    const repeated = await request("POST", "/api/products", owner, { ...product, sku: "VERIFY-01", barcode: null });
+    ok(repeated, 409);
+    assert.equal(repeated.json().message, "That SKU is already in use.");
     ok(await request("PUT", `/api/products/${productId}`, owner, { ...product, name: "Edited variant" }));
     const zero = (await request("GET", `/api/inventory?branchId=${city}&search=TESTBARCODE&lowOnly=true`, stock)).json()[0];
     assert.equal(zero.productId, productId);
