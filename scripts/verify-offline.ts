@@ -113,6 +113,9 @@ export async function verifyOffline(connectionString: string) {
     const blocked = await check(call("POST",api(city)+"/sales",winner,sale(expired,nextShift)),409);
     assert.match(blocked.message,/inactive or expired/);
 
+    const { movement } = await check(call("GET", "/reports/dashboard?branches=" + city, owner));
+    assert.equal(movement.issued.find((row: { productId: string }) => row.productId === productId)?.units, 2);
+    assert(movement.issued.every((row: { branchId: string }) => row.branchId === city));
     await adjust(city,"receipt",1);
     const spare = await enroll(city,winner,"sale");
     await check(call("POST",api(city)+`/enrollment/${spare.id}/revoke`,winner));
