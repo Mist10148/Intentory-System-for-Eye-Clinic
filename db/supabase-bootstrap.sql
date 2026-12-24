@@ -1432,6 +1432,17 @@ CREATE INDEX owner_alerts_email ON ops.owner_alerts(email_id);
 INSERT INTO phase0.schema_migrations (name, checksum)
 VALUES ('0026_alert_email.sql', 'c6a47745d025af9fd511b18dedc7944b6e6cbb2aca23933721b5bfeaca9b9f79');
 
+-- 0027_offline_devices.sql
+-- Lets the owner see which devices can sell offline, and records when that permission is stopped.
+ALTER TABLE ops.offline_leases ADD COLUMN prepared_at timestamptz;
+ALTER TABLE ops.offline_leases ALTER COLUMN prepared_at SET DEFAULT clock_timestamp();
+CREATE INDEX offline_leases_open ON ops.offline_leases(expires_at DESC) WHERE revoked_at IS NULL;
+CREATE TRIGGER audit_offline_leases AFTER UPDATE ON ops.offline_leases
+  FOR EACH ROW EXECUTE FUNCTION ops.record_change('id','branch_id','');
+
+INSERT INTO phase0.schema_migrations (name, checksum)
+VALUES ('0027_offline_devices.sql', 'e5e014802f858cc385519ef3359dc20e85cfcba67e4f758534a45ce6179eb806');
+
 -- Start of Supabase access controls. Application identities are checked by Fastify.
 CREATE ROLE optical_runtime NOLOGIN NOINHERIT;
 DO $runtime_connect$
