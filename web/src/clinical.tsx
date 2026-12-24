@@ -10,7 +10,7 @@ import { money } from "./procurement";
 import type { ExamValues } from "../../src/api/ops/exam-fields";
 
 type RouteProps = ViewProps & { params: URLSearchParams };
-type Document = { id: string; name: string; category: string; mediaType: string; encounterId: string | null };
+type Document = { id: string; name: string; category: string; mediaType: string; encounterId: string | null; createdAt: string };
 type Recall = { id: string; cycleDate: string; status: string; channel: string; createdAt: string;
   events: { status: string; createdAt: string }[] };
 type Handoff = { id: string; version: number; prescriptionId: string; patientId: string; patientNumber: string; patientName: string;
@@ -38,7 +38,7 @@ function Documents({ args, visit }: { args: PatientProps; visit?: string }) {
     {visit && <div className="toolbar"><button className="secondary" onClick={() => props.navigate(patientRoute(props.branchId, {
       patient: patient.id, tab: "checkups", visit,
     }))}>Back to exam</button></div>}
-    <section className="panel editor">
+    {patient.signs && <section className="panel editor">
       <h2>{visit ? "Visit attachments" : "Patient documents"}</h2>
       <form onChange={() => props.setDirty(true)} onSubmit={async (event) => {
         event.preventDefault();
@@ -68,7 +68,7 @@ function Documents({ args, visit }: { args: PatientProps; visit?: string }) {
         <RequestMessage error={error || mutation.error} />
         <div className="actions"><button disabled={uploading || mutation.busy}>Upload document</button></div>
       </form>
-    </section>
+    </section>}
     <RequestMessage error={docs?.error} loading={!docs} />
     {visible?.length === 0 && <p className="notice">No documents recorded.</p>}
     {preview && <section className="panel item-detail"><h2>{preview.name}</h2>
@@ -76,7 +76,7 @@ function Documents({ args, visit }: { args: PatientProps; visit?: string }) {
       <div className="actions"><button type="button" className="secondary" onClick={() => setPreview(undefined)}>Close preview</button></div>
     </section>}
     <div className="cards">{visible?.map((document) => <article className="panel record-card" key={document.id}>
-      <h2>{document.name}</h2><p>{document.category}</p>
+      <h2>{document.name}</h2><p>{document.category} · {manilaTime.format(new Date(document.createdAt))}</p>
       <div className="actions">
         {document.mediaType.startsWith("image/") && <button className="secondary" onClick={() => void fileUrl(
           base + "/documents/" + document.id, props.token,
@@ -157,11 +157,17 @@ export function Patients(props: RouteProps) {
   useEffect(() => {
     if (!props.branchId && fallback) props.navigate(patientRoute(fallback, tab === "home" ? {} : { tab }));
   }, [props.branchId, fallback]);
+  // On a phone the list sits above the record, so opening a patient or a form moves down to it.
+  const chartArea = useRef<HTMLDivElement>(null);
+  const opened = [id, props.params.get("new"), props.params.get("edit")].join();
+  useEffect(() => {
+    if ((id || props.params.get("new")) && window.innerWidth <= 980) chartArea.current?.scrollIntoView({ block: "start" });
+  }, [opened, Boolean(patient)]);
   if (!props.branchId) return fallback ? null : <p className="notice">Your account has no active branch. Ask the owner to assign one.</p>;
   const clinical = signs || owner;
   const tabs: [string, string][] = [["home", "Summary"], ["overview", "Full details"],
     ...(clinical ? [["checkups", "Eye exams"], ["prescriptions", "Prescriptions"]] as [string, string][] : []),
-    ["orders", "Orders and payments"], ...(signs ? [["documents", "Documents"], ["recalls", "Recalls"]] as [string, string][] : [])];
+    ["orders", "Orders and payments"], ...(clinical ? [["documents", "Documents"]] as [string, string][] : []), ...(signs ? [["recalls", "Recalls"]] as [string, string][] : [])];
   const open = (params: Record<string, string>) => props.navigate(patientRoute(props.branchId, params));
   const writing = tab === "checkups" && (props.params.get("create") === "1" || visit);
   const directory = <PatientDirectory key={props.branchId} props={props} base={base} canEdit={editable} selected={id}
@@ -186,14 +192,14 @@ export function Patients(props: RouteProps) {
           {tab === "orders" && <PatientOrders props={props} patient={patient} />}
           {clinical && tab === "checkups" && <Checkups args={{ props, patient, base }} visitId={visit} />}
           {clinical && tab === "prescriptions" && <PrescriptionList props={props} patient={patient} base={base} />}
-          {signs && tab === "documents" && <Documents args={{ props, patient, base }} visit={visit} />}
+          {clinical && tab === "documents" && <Documents args={{ props, patient, base }} visit={visit} />}
           {signs && tab === "recalls" && <Recalls props={props} patient={patient} base={base} />}
           {!tabs.some(([key]) => key === tab) && <p role="alert" className="notice error">This section is unavailable for your role.</p>}
         </>)}
     </>;
   return <div className={writing ? "exam-record" : "patient-record"}>
     {!writing && directory}
-    <div className="chart-content" key={props.params.toString()}>
+    <div className="chart-content" key={props.params.toString()} ref={chartArea}>
       {writing && <button className="link back-search" onClick={() => open({ patient: id, tab: "checkups" })}>Back to exams</button>}
       {chart}
     </div>
