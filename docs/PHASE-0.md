@@ -1,5 +1,7 @@
 # Phase 0 foundations
 
+This page records the first phase. The app has since grown, so use the [run guide](RUNNING.md) to set it up today.
+
 Phase 0 prepares a runnable starting point for the Iloilo pilot. It provides a browser shell, health-only TypeScript API, PostgreSQL migration and synthetic walkthrough. User accounts, patient and staff records, POS transactions, appointment screens, and offline sales are tracked in their assigned [implementation phases](PHASES.md). The [Additional Features PDF coverage](ADDITIONAL-FEATURES.md) defines the release requirements.
 
 ## P0.1 · Clinic walkthrough and validation
@@ -32,7 +34,7 @@ The deployment operator owns cloud networking, role grants, secret rotation, dep
 
 ## P0.3 · Synthetic fixture
 
-[Fixture](../db/fixtures/iloilo-walkthrough.json) contains two sample branches, two overlapping SKUs, a supplier, four roles, a synthetic patient, a prior Rx, one sale and a reserved job. The two branches are labeled as demo data. The fixture lives in the development-only walkthrough table and makes no assumption about later domain migrations.
+[Fixture](../db/fixtures/iloilo-walkthrough.json) contains two sample branches, two overlapping SKUs, a supplier, four staff accounts, a synthetic patient, a prior Rx, one sale and a reserved job. The two branches are labeled as demo data. The accounts cover the three staff roles, with two of them as counter staff. The fixture lives in the development-only walkthrough table and makes no assumption about later domain migrations.
 
 | Position | On hand | Reserved | Available |
 | --- | ---: | ---: | ---: |

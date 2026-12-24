@@ -1,16 +1,30 @@
 # Optical inventory and clinic operations
 
-A mobile-friendly mini-ERP for multi-branch optometry clinics, with the first release planned for Iloilo, Philippines. Staff will be able to receive stock, dispatch and receive transfers, sell at the counter even during an outage, and follow eyewear from checkup and prescription through lab work and pickup. V1 also includes shared patient profiles, online appointment booking and owner-only staff records.
+A mobile-friendly mini-ERP for multi-branch optometry clinics, with the first release planned for Iloilo, Philippines. Staff can receive stock, dispatch and receive transfers, sell at the counter even during an outage, and follow eyewear from checkup and prescription through lab work and pickup. V1 also includes shared patient profiles, online appointment booking and owner-only staff records.
 
 ## Current status
 
-The React and TypeScript app includes branch inventory, purchasing and transfers, shared patient records, checkups, prescription handoffs and appointments. The [Phase 4 walkthrough](docs/PHASE-4.md) covers checkout, eyewear jobs, balances and shift reconciliation. The [mobile layouts](docs/MOBILE-TABLET.md) and [offline walkthrough](docs/OFFLINE-SYNC.md#local-walkthrough) cover responsive navigation, pilot walk-in cash checkout and stock count review. See the [local setup](docs/PHASE-0.md#p04--verify-locally), [AWS runbook](infra/aws/README.md) and [implementation plan](docs/PHASES.md) for deployment and release tasks.
+The planned V1 features are built and tested with made-up data. The app is not yet approved or hosted for real patients.
+
+| Area | What works | Guide |
+| --- | --- | --- |
+| Stock | Branch inventory, purchasing, supplier bills, transfers and counts | [Phase 2](docs/PHASE-2.md) |
+| Counter | Sales, deposits, eyewear jobs, balances and shift closing | [Phase 4](docs/PHASE-4.md) |
+| Patients | Shared profiles, exams, prescriptions, merging, export and booking | [Patients and checkups](docs/PATIENTS-AND-CHECKUPS.md) |
+| Staff | Owner-only files, encrypted government numbers, clock in and out, leave | [Staff records](docs/STAFF-RECORDS.md) |
+| Owner | Dashboard, analytics, targets, alerts and the activity log | [Phase 5](docs/PHASE-5.md) |
+| Offline | Simple cash sales and stock counts during an outage | [What works offline](docs/OFFLINE-BEHAVIOR.md) |
+| Moving in | Spreadsheet import with undo, encrypted backups and restore | [Pilot](docs/PILOT.md) |
+
+Before opening, the clinic still needs hosting, an email provider, professional sign-offs and tests on its own devices. See the [pilot checklist](docs/PILOT.md), [AWS runbook](infra/aws/README.md) and [Iloilo launch requirements](docs/ILOILO.md).
 
 ## Start here
 
 To run the app on your computer, follow the [run guide](docs/RUNNING.md).
 
 See the [redesign and staff access checklist](tasks.md) for screen coverage and verification.
+
+New staff can start with the [staff guide](docs/STAFF-GUIDE.md).
 
 Use the [Phase 7 rollout guide](docs/PHASE-7.md) for the synthetic release suite, cutover rehearsal and clinic acceptance.
 

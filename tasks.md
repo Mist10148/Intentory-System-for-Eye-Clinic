@@ -2,6 +2,8 @@
 
 Use [the demo](inventory_context/optical-system-demo.html) at the same viewport and zoom. Keep the existing API, authorized records, peso values and Manila dates. A checked task means implementation is present. Record environment-dependent checks separately.
 
+This is the record of the first redesign, kept for its screen comparisons. Work after it is described in the [README](README.md#current-status), and the current test evidence is in [release evidence](docs/PHASE-7-COVERAGE.md).
+
 ## P8.1 • Compare and document
 
 - [x] Map the demo handlers in [traceability](docs/TRACEABILITY.md) to the [PRD](docs/PRD.md), [UI](docs/UX-UI.md) and [architecture](docs/ARCHITECTURE.md). Keep the [additional requirements](docs/ADDITIONAL-FEATURES.md) and [release scenarios](docs/PHASES.md#joint-release-scenarios).
@@ -41,7 +43,7 @@ Use [the demo](inventory_context/optical-system-demo.html) at the same viewport 
 
 ## Verification record
 
-- Local PostgreSQL accepted all 17 migrations, repeated seed and migration runs, and the generated bootstrap with simulated Supabase roles. Run `node scripts/generate-supabase-schema.mjs --check` after changing grants or migration files.
+- At the time of the redesign, local PostgreSQL accepted all 17 migrations, repeated seed and migration runs, and the generated bootstrap with simulated Supabase roles. Run `node scripts/generate-supabase-schema.mjs --check` after changing grants or migration files.
 - `npm run build`, `npm run check:phase7` and `npm run check:accounts` passed with synthetic data and Chromium. The account suite intercepts provider requests. It tests independent password toggles, mailed link handling, code reuse, login before and after approval, invitation permissions and owner-only requests.
 - Dashboard checks cover 320, 360, 390, 768, 1024, 1280 and 1440 CSS px. Booking, exam, receiving and stock view checks cover 320, 768, 1024 and 1280 px.
 - Before hosted rollout, apply the migration and runtime permissions, configure the email templates and API secret, and complete delivery and [physical device checks](docs/PHASE-7.md#p71a-device-acceptance). Use a test mailbox. The prototype role switch is replaced by verified access. Owners see balances in place of clinical reminders.
