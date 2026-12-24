@@ -374,7 +374,11 @@ export async function verifyOfflineBrowser(connectionString: string, rollout = f
       }
       if (rollout) {
         const { verifyDashboardBrowser } = await import("./verify-dashboard-browser.ts");
-        await verifyDashboardBrowser(browser, origin, db);
+        const today = await verifyDashboardBrowser(browser, origin, db);
+        if (process.env.PROFILE_DASHBOARD === "1") {
+          const { profileDashboardBrowser } = await import("./profile-dashboard-browser.ts");
+          await profileDashboardBrowser(browser, origin, today);
+        }
         const { verifyRolloutBrowser } = await import("./verify-rollout-browser.ts");
         await verifyRolloutBrowser(browser, origin, db);
       }

@@ -40,4 +40,23 @@ Owners see owner-authorized branches. Managers see branches with a manager grant
 
 ## Implementation evidence
 
-Dashboard foundation, stock, transit, pickup and item movement ship through the Phase 5 report endpoint. The [Phase 7 synthetic suite](PHASE-7.md#p71-reliability-access-and-recovery) checks checkout and pickup against issued units, verifies scoped transfer drilldown, and runs the dashboard in Chromium at 1440, 768, 360 and 320 CSS pixels. The browser check exercises the tablet rail, keyboard drilldowns, date and branch context, automatic reduced motion, explicit Reduced display, unchanged daily values and recovery from 503 and 403 responses. A separate 360 px smoke check exercised reduced mode under 4× CPU throttling. Physical device measurements and clinic-volume sizing remain pilot work.
+Dashboard foundation, stock, transit, pickup, item movement, the reorder preview and monthly targets ship through the Phase 5 report endpoint. The [Phase 7 synthetic suite](PHASE-7.md#p71-reliability-access-and-recovery) compares checkout and pickup with issued units and checks scoped transfer and stock drilldowns. Chromium checks desktop at 1440 CSS px, tablet at 768 and 1024 px and phones at 320, 360 and 390 px. Checks include keyboard and emulated touch, the tablet rail, loading and empty periods, stale snapshots on age and failed refresh, clearing data on a 403, branch and date context, automatic reduced motion and exact value parity.
+
+### Throttled Chromium profile
+
+Set `PROFILE_DASHBOARD=1` when running `npm run check:phase7` to repeat the [production-bundle profile](../scripts/profile-dashboard-browser.ts). The profile uses an emulated 360 × 800 CSS px touch viewport, 4× CPU throttling, 150 ms latency, 1.6 Mbps download, 0.75 Mbps upload, and a cold cache. Each mode uses the same authorized branches and 367 Manila dates. The script checks that the report payloads match apart from read time. It traces from document initialization until the report renders and from the daily values tap until the table renders, with two animation frames after each render marker.
+
+Chrome 159.0.8154.113 on Windows ran four samples per mode, alternating order by pair. The Phase 7 fixture used a report window from December 23, 2025 through December 24, 2026. The loopback test server served uncompressed production assets.
+
+| Median | Standard | Reduced |
+| --- | ---: | ---: |
+| Document initialization to dashboard render | 3,202 ms | 3,214 ms |
+| Main-thread paint during initial render | 18.66 ms | 20.17 ms |
+| Tap to daily values render | 186 ms | 193 ms |
+| Main-thread paint during table expansion | 27.38 ms | 30.72 ms |
+| Main-thread tasks of at least 50 ms through table expansion | 0 | 0 |
+| Transferred bytes through table expansion | 481,315 | 481,315 |
+
+This emulation run showed equal transfers and no measured speedup in reduced display. Both modes loaded the same values and deferred the daily table until expansion.
+
+Physical iOS and Android runs still need clinic hardware. Query sizing and response targets need representative catalog, posting and branch volumes. See [device acceptance](PHASE-7.md#p71a-device-acceptance).
