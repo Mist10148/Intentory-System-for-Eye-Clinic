@@ -41,6 +41,8 @@ This file records what has been decided for the redesign and why. Read it before
 | D-27 | 2026-12-24 | Use the dark theme on screens only. | Printouts stay light without extra rules. | Claude | Active |
 | D-28 | 2026-12-24 | Dashboard and Analytics were built before the menu | The chart pieces could only be tested inside real screens | Claude | Active |
 | D-29 | 2026-12-24 | On phones, Sign out and New sale leave the header | Sign out is in More, and the Sales tab opens a new sale. The branch, connection, demo label and alerts stay in one row | Claude | Active |
+| D-30 | 2026-12-24 | New sale on phones has two steps | Eight products show first, then the order and payment. Scanning, search and Show all still reach every product | Claude | Active |
+| D-31 | 2026-12-24 | Dates read like 24 Dec 2026, 3:43 PM everywhere | Two styles were mixed before | Claude | Active |
 
 The current [DESIGN.md](../../DESIGN.md) records the look before the redesign. It is a reference, not a rule. Replace it once a direction is chosen.
 
