@@ -85,7 +85,7 @@ export function buildApp(pool: Pool, webOrigin?: string, identity: Identity = { 
         reply.header("Access-Control-Allow-Origin", webOrigin);
         if (request.method === "OPTIONS") {
           reply.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-          reply.header("Access-Control-Allow-Headers", "Authorization, Content-Type");
+          reply.header("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key");
           reply.code(204).send();
           return;
         }

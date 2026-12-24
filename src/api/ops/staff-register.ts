@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { inTransaction, requireOwner, writeQuery } from "./access.ts";
 import { dateField, validDate } from "./clinical-access.ts";
+import { createOnce } from "./create-once.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
 import { body, idParams, object, text, uuid } from "./validation.ts";
 
@@ -52,11 +53,15 @@ export function registerStaffRegister(app: FastifyInstance, pool: Pool, currentA
   });
 
   app.post<{ Body: RecordInput }>(staffBase, { schema: body(fields) }, async (request, reply) => {
-    requireOwner(await currentActor(request));
-    const { rows } = await writeQuery(pool, `INSERT INTO ops.staff_records (branch_id,employee_no,staff_id,profile)
+    const actor = await currentActor(request);
+    requireOwner(actor);
+    const created = await createOnce(pool, request, actor, async (db) => {
+      const { rows } = await db.query(`INSERT INTO ops.staff_records (branch_id,employee_no,staff_id,profile)
       VALUES ($1,$2,$3,$4) ON CONFLICT (employee_no) DO NOTHING RETURNING id`, recordValues(request.body));
-    if (!rows[0]) throw new OperationError(409, "This employee number is already registered.");
-    return reply.code(201).send(rows[0]);
+      if (!rows[0]) throw new OperationError(409, "This employee number is already registered.");
+      return rows[0];
+    });
+    return reply.code(201).send(created);
   });
 
   app.put<{ Params: { id: string }; Body: RecordInput & { version: number } }>(staffBase + "/:id", {

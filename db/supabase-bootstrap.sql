@@ -1210,6 +1210,20 @@ CREATE TRIGGER audit_commission_rules AFTER INSERT OR UPDATE ON ops.commission_r
 INSERT INTO phase0.schema_migrations (name, checksum)
 VALUES ('0019_audit_log.sql', '0ec7ccec8ea5b095244b4a693ddfe436f6bbad8cb87c064c1b1c415455c916f2');
 
+-- 0020_request_keys.sql
+-- Lets a retried create return its first result. Holds a fingerprint of the request, never its contents.
+CREATE TABLE ops.request_keys (
+  staff_id uuid NOT NULL REFERENCES ops.staff(id),
+  request_key uuid NOT NULL,
+  request_hash text NOT NULL,
+  result jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY (staff_id,request_key)
+);
+
+INSERT INTO phase0.schema_migrations (name, checksum)
+VALUES ('0020_request_keys.sql', '419e1de4abfcf8de7dc86d6648befd614ec07f26b679f22eb30682266fff1d86');
+
 -- Start of Supabase access controls. Application identities are checked by Fastify.
 CREATE ROLE optical_runtime NOLOGIN NOINHERIT;
 DO $runtime_connect$
@@ -1308,6 +1322,7 @@ GRANT UPDATE (target, actor_id, updated_at) ON ops.sales_targets TO optical_runt
 GRANT UPDATE (active, episode) ON ops.owner_alert_incidents TO optical_runtime;
 GRANT DELETE ON ops.report_snapshots TO optical_runtime;
 GRANT SELECT, INSERT ON ops.audit_log TO optical_runtime;
+GRANT SELECT, INSERT ON ops.request_keys TO optical_runtime;
 GRANT EXECUTE ON FUNCTION ops.patient_identity_ids(uuid) TO optical_runtime;
 
 COMMIT;

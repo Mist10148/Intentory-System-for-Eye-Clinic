@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { inTransaction, requireOwner, writeQuery } from "./access.ts";
 import { dateField, validDate } from "./clinical-access.ts";
+import { createOnce } from "./create-once.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
 import { filterFields, manila, monthlySalesEvents, monthlyTargets, reportContext } from "./reporting.ts";
 import { body, object, text, uuid } from "./validation.ts";
@@ -86,7 +87,7 @@ export function registerPerformance(app: FastifyInstance, pool: Pool, currentAct
     const name = command.name.trim();
     const start = validDate(command.effectiveOn);
     if (!name) throw new OperationError(400, "Enter a rule name.");
-    return inTransaction(pool, async (db) => {
+    return createOnce(pool, request, actor, async (db) => {
       const { rowCount } = await db.query("SELECT id FROM ops.branches WHERE id=$1 AND active FOR UPDATE", [command.branchId]);
       if (!rowCount) throw new OperationError(404, "Active branch not found.");
       const { rows: [existing] } = await db.query(`SELECT id,name,basis_points FROM ops.commission_rules

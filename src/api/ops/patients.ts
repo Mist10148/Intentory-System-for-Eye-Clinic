@@ -1,8 +1,9 @@
-import type { FastifyInstance } from "fastify";
-import type { Pool } from "pg";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { Pool, PoolClient } from "pg";
 import { inTransaction } from "./access.ts";
 import { auditPatient, branchParams, branchRole, clinicalParams, clinicalRoles, dateField, patientFor, patientRoles,
   patientScope, validDate, type ClinicalParams } from "./clinical-access.ts";
+import { createOnce } from "./create-once.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
 import { requiredText } from "./procurement.ts";
 import { body, object, text, uuid } from "./validation.ts";
@@ -82,14 +83,14 @@ export function registerPatients(app: FastifyInstance, pool: Pool, currentActor:
     });
 
   function profileRoute(created: boolean) {
-    return async (request: { params: ClinicalParams; body: Profile } & Parameters<CurrentActor>[0]) => {
+    return async (request: { params: ClinicalParams; body: Profile } & FastifyRequest) => {
       const { branchId, id } = request.params;
       const actor = await currentActor(request);
       const names = [requiredText(request.body.firstName, "First name"), requiredText(request.body.lastName, "Last name"), request.body.middleName.trim()];
       const birthday = validDate(request.body.birthDate);
       const profile = request.body.profile;
       if (typeof profile.discountExpiry === "string" && profile.discountExpiry) validDate(profile.discountExpiry);
-      return inTransaction(pool, async (db) => {
+      const save = async (db: PoolClient) => {
         const roles = await branchRole(db, actor, branchId, ["optometrist", "counter"], true);
         if (!roles.includes("optometrist") && Object.keys(profile).some((key) => !Object.hasOwn(basic, key))) {
           throw new OperationError(403, "Clinical profile fields require an optometrist.");
@@ -121,7 +122,8 @@ export function registerPatients(app: FastifyInstance, pool: Pool, currentActor:
         const patientId = rows[0]!.id;
         await auditPatient(db, patientId, branchId, actor, created ? "created" : "profile_updated");
         return { id: patientId };
-      });
+      };
+      return created ? createOnce(pool, request, actor, save) : inTransaction(pool, save);
     };
   }
   app.post<{ Params: ClinicalParams; Body: Profile }>("/api/clinical/:branchId/patients",
@@ -143,7 +145,7 @@ export function registerPatients(app: FastifyInstance, pool: Pool, currentActor:
       const actor = await currentActor(request);
       const { branchId, id } = request.params;
       const change = request.body;
-      return inTransaction(pool, async (db) => {
+      return createOnce(pool, request, actor, async (db) => {
         await branchRole(db, actor, branchId, ["optometrist", "counter"], true);
         const patient = await patientFor(db, id, branchId, true);
         if (!(await db.query("SELECT 1 WHERE $1::date <= (now() AT TIME ZONE 'Asia/Manila')::date", [validDate(change.date)])).rowCount) {

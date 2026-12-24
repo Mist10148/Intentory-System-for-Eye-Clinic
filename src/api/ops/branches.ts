@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { allowedBranches, inTransaction, requireOwner, writeQuery } from "./access.ts";
+import { createOnce } from "./create-once.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
 import { body, idParams, roles, text, uuid } from "./validation.ts";
 
@@ -59,12 +60,14 @@ export function registerBranches(app: FastifyInstance, pool: Pool, currentActor:
   });
 
   app.post<{ Body: Branch }>("/api/branches", { schema: body(branchFields) }, async (request, reply) => {
-    requireOwner(await currentActor(request));
-    const { rows } = await writeQuery(pool,
-      "INSERT INTO ops.branches (code, name, address) VALUES ($1,$2,$3) RETURNING id",
-      values(request.body),
-    );
-    return reply.code(201).send(rows[0]);
+    const actor = await currentActor(request);
+    requireOwner(actor);
+    const created = await createOnce(pool, request, actor, async (db) => {
+      const { rows } = await db.query("INSERT INTO ops.branches (code, name, address) VALUES ($1,$2,$3) RETURNING id",
+      values(request.body),);
+      return rows[0];
+    });
+    return reply.code(201).send(created);
   });
 
   app.put<{ Params: Params; Body: Branch }>("/api/branches/:id", {

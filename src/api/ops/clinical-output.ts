@@ -3,6 +3,7 @@ import type { Pool } from "pg";
 import { inTransaction } from "./access.ts";
 import { auditPatient, branchParams, branchRole, clinicalParams, clinicalRoles, patientFor, type ClinicalParams, type Db } from "./clinical-access.ts";
 import { visitFor } from "./encounters.ts";
+import { createOnce } from "./create-once.ts";
 import { OperationError, type CurrentActor, type Identity } from "./identity.ts";
 import { requiredText } from "./procurement.ts";
 import { body, text, uuid } from "./validation.ts";
@@ -156,7 +157,7 @@ export function registerClinicalOutput(app: FastifyInstance, pool: Pool, current
     }) } }, async (request) => {
       const actor = await currentActor(request);
       const { branchId, id } = request.params;
-      return inTransaction(pool, async (db) => {
+      return createOnce(pool, request, actor, async (db) => {
         await branchRole(db, actor, branchId, clinicalRoles, true);
         const { name, category, encounterId, content } = request.body;
         const patient = await patientFor(db, id, branchId, true);
