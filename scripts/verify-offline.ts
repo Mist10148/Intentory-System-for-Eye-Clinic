@@ -24,7 +24,6 @@ export async function verifyOffline(connectionString: string) {
     const owner = await signIn("Demo Owner");
     const cashier = await signIn("Demo Cashier");
     const stock = await signIn("Demo Counter Staff");
-    const clinician = await signIn("Demo Optometrist");
     const branches = await check(call("GET","/branches",owner));
     const city = branches.find((branch: {code:string}) => branch.code === "ILOILO-CITY-DEMO").id;
     const pavia = branches.find((branch: {code:string}) => branch.code === "PAVIA-DEMO").id;
@@ -114,58 +113,19 @@ export async function verifyOffline(connectionString: string) {
     const blocked = await check(call("POST",api(city)+"/sales",winner,sale(expired,nextShift)),409);
     assert.match(blocked.message,/inactive or expired/);
 
-    await adjust(city,"receipt",3);
-    const countGrant = await enroll(city,stock,"count");
-    const snapshot = countGrant.products.find((row: {id:string}) => row.id === productId);
-    const count = { leaseId:countGrant.id,deviceId:countGrant.deviceId,productId,quantity:2,baseline:snapshot.onHand,
-      revision:snapshot.revision,at:new Date().toISOString(),reason:"Synthetic recount",...op() };
-    await check(call("POST",api(pavia)+"/counts",stock,count),409);
-    const captured = await Promise.all([1,2].map(() => check(call("POST",api(city)+"/counts",stock,count))));
-    assert.deepEqual(captured[0],captured[1]);
-    assert.equal((await position(city)).onHand,3);
-    const secondObservation = await check(call("POST",api(city)+"/counts",stock,{...count,...op(),reason:"Another simultaneous observation"}));
-    await check(call("GET",api(city)+"/counts?ids="+secondObservation.id,clinician),403);
-    assert.deepEqual(await check(call("GET",api(pavia)+"/counts?ids="+secondObservation.id,stock)),[]);
-    await adjust(city,"receipt",1);
-    await adjust(city,"issue",1);
-    const reports = await check(call("GET",api(city)+"/counts?ids="+captured[0].id,stock));
-    assert.equal(reports[0].onHand,3);
-    assert.notEqual(reports[0].revision,snapshot.revision);
-    const confirm = api(city)+`/counts/${captured[0].id}/confirm`;
-    await check(call("POST",confirm,stock,{quantity:2,revision:reports[0].revision,recounted:false,reason:"Prior count",...op()}),409);
-    const recount = { quantity:2,revision:reports[0].revision,recounted:true,reason:"Fresh verification",...op() };
-    const [posted,retried] = await Promise.all([1,2].map(() => check(call("POST",confirm,stock,recount))));
-    assert.deepEqual(posted,retried);
-    assert.equal(posted.delta,-1);
-    await check(call("POST",confirm,stock,{...recount,...op()}),409);
-    assert.equal((await position(city)).onHand,2);
     const movement = await check(call("GET", "/reports/dashboard?branches=" + city, owner));
     assert.equal(movement.movement.issued.find((row: { productId: string }) => row.productId === productId)?.units, 2);
     assert(movement.movement.issued.every((row: { branchId: string }) => row.branchId === city));
-    await pool.query(`INSERT INTO ops.reservations(branch_id,product_id,reference,quantity)
-      VALUES ($1,$2,'PHASE6-COUNT-RESERVED',2)`, [city,productId]);
-    const [secondReview] = await check(call("GET",api(city)+"/counts?ids="+secondObservation.id,stock));
-    const secondConfirm = api(city)+`/counts/${secondObservation.id}/confirm`;
-    const stale = await check(call("POST",secondConfirm,stock,{...op(),quantity:2,revision:reports[0].revision,recounted:false,reason:"Stale"}),409);
-    assert.match(stale.message,/changed/i);
-    const reserved = await check(call("POST",secondConfirm,stock,{
-      ...op(),quantity:1,revision:secondReview.revision,recounted:true,reason:"Would undercount a reservation",
-    }),409);
-    assert.match(reserved.message,/reserved/);
-    const matched = await check(call("POST",secondConfirm,stock,{
-      ...op(),quantity:2,revision:secondReview.revision,recounted:true,reason:"Count matched current stock",
-    }));
-    assert.equal(matched.movementId,null);
-    const [reviewed] = await check(call("GET",api(city)+"/counts?ids="+secondObservation.id,stock));
-    assert(reviewed.reviewedAt);
-    assert.equal(reviewed.reviewedQuantity,2);
-    await check(call("POST",api(city)+`/enrollment/${countGrant.id}/revoke`,stock));
-    await check(call("POST",api(city)+"/counts",stock,{...count,...op()}),409);
+    await adjust(city,"receipt",1);
+    const spare = await enroll(city,winner,"sale");
+    await check(call("POST",api(city)+`/enrollment/${spare.id}/revoke`,winner));
+    await check(call("POST",api(city)+"/sales",winner,sale(spare,nextShift)),409);
+    assert.equal((await position(city)).onHand,1);
+    await check(call("POST",api(city)+"/enroll",stock,{deviceId:randomUUID(),capability:"count"}),400);
     await check(call("GET","/offline-devices",cashier),403);
-    const devices = await check(call("GET","/offline-devices?branch="+city,owner)) as { deviceId: string; staffId: string; uses: string[] }[];
+    const devices = await check(call("GET","/offline-devices?branch="+city,owner)) as { deviceId: string; staffId: string }[];
     const device = devices.find((row) => row.deviceId === a.deviceId)!;
-    assert.deepEqual(device.uses,["sale"]);
-    assert(!devices.some((row) => row.deviceId === c.deviceId || row.deviceId === countGrant.deviceId));
+    assert(!devices.some((row) => row.deviceId === c.deviceId || row.deviceId === spare.deviceId));
     const lost = { deviceId:device.deviceId,branchId:city,staffId:device.staffId };
     await check(call("POST","/offline-devices/stop",cashier,lost),403);
     await check(call("POST","/offline-devices/stop",owner,lost));
