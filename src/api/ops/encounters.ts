@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { inTransaction, requireOwner, writeQuery } from "./access.ts";
-import { auditPatient, branchParams, branchRole, clinicalParams, clinicalRoles, dateField, patientFor, validDate,
+import { auditPatient, branchParams, branchRole, clinicalParams, clinicalRoles, dateField, patientFor, validDate, viewRole,
   type ClinicalParams, type Db } from "./clinical-access.ts";
 import { examSections, newCorrection, type ExamData } from "./exam-fields.ts";
 import { createOnce } from "./create-once.ts";
@@ -167,7 +167,7 @@ export function registerEncounters(app: FastifyInstance, pool: Pool, currentActo
     const actor = await currentActor(request);
     const { branchId, id } = request.params;
     return inTransaction(pool, async (db) => {
-      await branchRole(db, actor, branchId, clinicalRoles);
+      await viewRole(db, actor, branchId, clinicalRoles);
       const patient = await patientFor(db, id, branchId, true);
       const { rows } = await db.query<Visit & { data: ExamData }>(
         `SELECT ${latestVisit},v.data,s.name AS clinician FROM ops.encounters e
@@ -198,7 +198,7 @@ export function registerEncounters(app: FastifyInstance, pool: Pool, currentActo
     const actor = await currentActor(request);
     const { branchId, id } = request.params;
     return inTransaction(pool, async (db) => {
-      await branchRole(db, actor, branchId, clinicalRoles);
+      await viewRole(db, actor, branchId, clinicalRoles);
       const visit = await visitFor(db, id, branchId);
       if (visit.status === "draft" && visit.branchId !== branchId.toLowerCase()) throw new OperationError(404, "Checkup not found.");
       const patient = await patientFor(db, visit.patientId, branchId, true);

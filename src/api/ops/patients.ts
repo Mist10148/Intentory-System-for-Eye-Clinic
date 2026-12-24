@@ -2,8 +2,9 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import { inTransaction } from "./access.ts";
 import { auditPatient, branchParams, branchRole, clinicalParams, clinicalRoles, dateField, patientFor, patientRoles,
-  patientScope, validDate, type ClinicalParams } from "./clinical-access.ts";
+  patientScope, validDate, viewRole, type ClinicalParams } from "./clinical-access.ts";
 import { createOnce } from "./create-once.ts";
+import { newCorrection, type ExamValues } from "./exam-fields.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
 import { requiredText } from "./procurement.ts";
 import { body, object, text, uuid } from "./validation.ts";
@@ -18,7 +19,7 @@ const basic = {
   contactMethod: { type: "string", enum: ["", "sms", "email", "call"] },
   referral: text(120), emergencyName: text(120), emergencyPhone: text(40),
   discountType: { type: "string", enum: ["", "senior", "pwd"] }, discountId: text(80),
-  discountExpiry: { anyOf: [dateField, { const: "" }] },
+  discountExpiry: { anyOf: [dateField, { const: "" }] }, deskNotes: text(1000),
 };
 const profileFields = {
   ...basic, occupation: text(120), employer: text(160), screenHours: { type: "number", minimum: 0, maximum: 24 },
@@ -38,47 +39,92 @@ const eligibility = `CASE WHEN p.profile->>'discountType' IN ('senior','pwd')
   AND (nullif(p.profile->>'discountExpiry','') IS NULL OR (p.profile->>'discountExpiry')::date >= (now() AT TIME ZONE 'Asia/Manila')::date)
   THEN p.profile->>'discountType' END AS "discountEligibility"`;
 
+const today = "(now() AT TIME ZONE 'Asia/Manila')::date";
+const pageSize = 25;
+
+function checkContact(profile: Record<string, unknown>) {
+  const { mobile, email } = profile;
+  if (typeof mobile === "string" && mobile && !/^[+\d\s().-]{7,25}$/.test(mobile)) throw new OperationError(400, "Enter a valid phone number.");
+  if (typeof email === "string" && email && !/^\S+@\S+\.\S+$/.test(email)) throw new OperationError(400, "Enter a valid email address.");
+}
+
+// Reads a phone number the way people type it: 0917, +63 917 and 63917 are the same number.
+export function phoneDigits(entry: string) {
+  if (!/^[+\d\s().-]+$/.test(entry)) return "";
+  const digits = entry.replace(/\D/g, "").replace(/^(63|0)(?=\d{3})/, "");
+  return digits.length >= 3 ? digits : "";
+}
+
 export function registerPatients(app: FastifyInstance, pool: Pool, currentActor: CurrentActor) {
-  app.post<{ Params: Branch; Body: { search: string } }>("/api/clinical/:branchId/patients/search",
-    { schema: { ...branchParams, ...body({ search: text(120) }) } }, async (request) => {
+  app.post<{ Params: Branch; Body: { search: string; page?: number } }>("/api/clinical/:branchId/patients/search",
+    { schema: { ...branchParams, ...body({ search: text(120), page: { type: "integer", minimum: 1, maximum: 100000 } }, ["search"]) } }, async (request) => {
       const { branchId } = request.params;
-      await branchRole(pool, await currentActor(request), branchId, patientRoles);
+      await viewRole(pool, await currentActor(request), branchId, patientRoles);
       const search = request.body.search.trim().toLowerCase();
-      return (await pool.query(
-        `SELECT ${basePatient},${eligibility} FROM ops.patients p
+      const page = request.body.page ?? 1;
+      const { rows } = await pool.query(
+        `SELECT ${basePatient},${eligibility},p.profile->>'mobile' AS mobile,count(*) OVER()::int AS total FROM ops.patients p
          WHERE p.merged_into IS NULL AND ${patientScope} AND ($1='' OR lower('P-'||p.patient_no)=$1
            OR lower(p.id::text)=$1 OR p.birth_date::text=$1
            OR strpos(lower(concat_ws(' ',p.first_name,p.middle_name,p.last_name)), $1)>0
            OR strpos(lower(concat_ws(' ',p.first_name,p.last_name)), $1)>0
-           OR strpos(lower(concat_ws(' ',p.last_name,p.first_name)), $1)>0)
-         ORDER BY p.last_name,p.first_name,p.id LIMIT 50`, [search, branchId],
-      )).rows;
+           OR strpos(lower(concat_ws(' ',p.last_name,p.first_name)), $1)>0
+           OR ($3<>'' AND strpos(regexp_replace(COALESCE(p.profile->>'mobile',''),'\\D','','g'), $3)>0))
+         ORDER BY p.last_name,p.first_name,p.id LIMIT $4 OFFSET $5`, [search, branchId, phoneDigits(search), pageSize, (page - 1) * pageSize],
+      );
+      const { rows: [counts] } = await pool.query<{ registered: number; expired: number }>(
+        `SELECT count(*)::int AS registered,count(*) FILTER (WHERE rx.valid_until<${today})::int AS expired
+         FROM ops.patients p LEFT JOIN LATERAL (
+           SELECT r.valid_until FROM ops.prescriptions r WHERE r.patient_id IN (SELECT ops.patient_identity_ids(p.id))
+           ORDER BY r.created_at DESC,r.version DESC,r.id LIMIT 1
+         ) rx ON true WHERE p.merged_into IS NULL AND (p.home_branch_id=$1 OR EXISTS (
+           SELECT 1 FROM ops.patient_grants g WHERE g.patient_id=p.id AND g.branch_id=$1 AND g.active))`, [branchId],
+      );
+      return { rows: rows.map(({ total, ...row }) => row), total: rows[0]?.total ?? 0, page, pageSize, ...counts };
     });
 
   app.get<{ Params: ClinicalParams }>("/api/clinical/:branchId/patients/:id",
     { schema: clinicalParams }, async (request) => {
       const { branchId, id } = request.params;
       const actor = await currentActor(request);
-      const roles = await branchRole(pool, actor, branchId, patientRoles);
-      const clinical = roles.includes("optometrist");
+      const roles = await viewRole(pool, actor, branchId, patientRoles);
+      const signs = roles.includes("optometrist");
+      const clinical = signs || actor.owner;
       return inTransaction(pool, async (db) => {
         const patient = await patientFor(db, id, branchId, true);
         const { rows } = await db.query(
-          `SELECT ${basePatient},${eligibility},
-             CASE WHEN $2 THEN p.profile WHEN $3 THEN p.profile - $4::text[] ELSE '{}'::jsonb END AS profile
-           FROM ops.patients p WHERE p.id=$1`, [patient.id, clinical, roles.includes("counter"),
-            Object.keys(profileFields).filter((key) => !Object.hasOwn(basic, key) || key === "discountId")],
+          `SELECT ${basePatient},${eligibility},extract(year FROM p.created_at AT TIME ZONE 'Asia/Manila')::int AS since,
+             p.profile - $2::text[] AS profile
+           FROM ops.patients p WHERE p.id=$1`, [patient.id, signs ? [] : Object.keys(profileFields)
+            .filter((key) => key === "discountId" || !clinical && !Object.hasOwn(basic, key))],
         );
         const rx = (await db.query(
           `SELECT CASE WHEN r.valid_until < (now() AT TIME ZONE 'Asia/Manila')::date THEN 'expired'
              WHEN r.follow_up_due <= (now() AT TIME ZONE 'Asia/Manila')::date OR r.encounter_version<>e.version
-               THEN 'recheck' ELSE 'valid' END AS status
+               THEN 'recheck' ELSE 'valid' END AS status,
+             r.id,r.snapshot,r.valid_until::text AS "validUntil",r.follow_up_due::text AS "followUpDue",
+             (r.created_at AT TIME ZONE 'Asia/Manila')::date::text AS "issuedOn"
            FROM ops.prescriptions r JOIN ops.encounters e ON e.id=r.encounter_id
            WHERE r.patient_id IN (SELECT ops.patient_identity_ids($1))
            ORDER BY r.created_at DESC,r.version DESC,r.id LIMIT 1`, [patient.id],
         )).rows[0];
+        // Counter staff need the lens values to order glasses. Findings, diagnoses and remarks stay with the optometrist and owner.
+        const prescription = rx && { ...rx, snapshot: Object.fromEntries(newCorrection.flatMap(({ key }) =>
+          (rx.snapshot as ExamValues)[key] ? [[key, (rx.snapshot as ExamValues)[key]]] : [])) };
+        const { rows: visits } = await db.query(
+          `SELECT e.id,e.visit_date::text AS date,v.data->'values'->>'visitType' AS type,e.status FROM ops.encounters e
+           JOIN ops.encounter_versions v ON v.encounter_id=e.id AND v.version=e.version
+           WHERE e.patient_id IN (SELECT ops.patient_identity_ids($1)) AND (e.status='finalized' OR $2 AND e.branch_id=$3)
+           ORDER BY e.visit_date DESC,e.id LIMIT 6`, [patient.id, clinical, branchId],
+        );
+        const { rows: [order] } = await db.query(
+          `SELECT j.id,'J-'||j.job_no AS reference,j.status,j.promised_on::text AS "promisedOn",
+             ARRAY(SELECT pr.name FROM ops.optical_job_components c JOIN ops.products pr ON pr.id=c.product_id WHERE c.job_id=j.id ORDER BY pr.name) AS items
+           FROM ops.optical_jobs j WHERE j.branch_id=$2 AND j.patient_id IN (SELECT ops.patient_identity_ids($1))
+             AND j.status NOT IN ('collected','cancelled') ORDER BY j.created_at DESC,j.id LIMIT 1`, [patient.id, branchId],
+        );
         await auditPatient(db, patient.id, branchId, actor, clinical ? "chart_view" : "identity_view");
-        return { ...rows[0], clinical, prescriptionStatus: rx?.status ?? "none" };
+        return { ...rows[0], clinical, signs, prescriptionStatus: rx?.status ?? "none", prescription: prescription ?? null, visits, order: order ?? null };
       });
     });
 
@@ -91,13 +137,14 @@ export function registerPatients(app: FastifyInstance, pool: Pool, currentActor:
       const profile = request.body.profile;
       if (typeof profile.discountExpiry === "string" && profile.discountExpiry) validDate(profile.discountExpiry);
       const save = async (db: PoolClient) => {
-        const roles = await branchRole(db, actor, branchId, ["optometrist", "counter"], true);
+        const roles = await viewRole(db, actor, branchId, patientRoles, true);
         if (!roles.includes("optometrist") && Object.keys(profile).some((key) => !Object.hasOwn(basic, key))) {
           throw new OperationError(403, "Clinical profile fields require an optometrist.");
         }
         if (!(await db.query("SELECT 1 WHERE $1::date <= (now() AT TIME ZONE 'Asia/Manila')::date", [birthday])).rowCount) {
           throw new OperationError(400, "Birth date cannot be in the future.");
         }
+        checkContact(profile);
         const patient = !created ? await patientFor(db, id, branchId, true) : undefined;
         if (!request.body.acknowledgeDuplicate) {
           const { rows } = await db.query(
@@ -133,7 +180,7 @@ export function registerPatients(app: FastifyInstance, pool: Pool, currentActor:
 
   app.get<{ Params: ClinicalParams }>("/api/clinical/:branchId/patients/:id/consents", { schema: clinicalParams }, async (request) => {
     const { branchId, id } = request.params;
-    await branchRole(pool, await currentActor(request), branchId, ["optometrist", "counter"]);
+    await viewRole(pool, await currentActor(request), branchId, patientRoles);
     const patient = await patientFor(pool, id, branchId);
     return (await pool.query(
       `SELECT consent_date::text AS date,storage_allowed AS "storageAllowed",recall_allowed AS "recallAllowed"
@@ -146,7 +193,7 @@ export function registerPatients(app: FastifyInstance, pool: Pool, currentActor:
       const { branchId, id } = request.params;
       const change = request.body;
       return createOnce(pool, request, actor, async (db) => {
-        await branchRole(db, actor, branchId, ["optometrist", "counter"], true);
+        await viewRole(db, actor, branchId, patientRoles, true);
         const patient = await patientFor(db, id, branchId, true);
         if (!(await db.query("SELECT 1 WHERE $1::date <= (now() AT TIME ZONE 'Asia/Manila')::date", [validDate(change.date)])).rowCount) {
           throw new OperationError(400, "Consent cannot be dated in the future.");

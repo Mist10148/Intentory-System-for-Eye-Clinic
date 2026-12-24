@@ -62,7 +62,7 @@ export async function verifyPhase5(connectionString: string) {
       await check(send("GET", "/reports/" + route, cashier.token), 403);
     }
     await check(send("GET", "/reports/dashboard?from=2025-02-30", owner), 400);
-    await check(send("POST", "/clinical/" + city + "/patients/search", owner, { search: "Synthetic" }), 403);
+    await check(send("POST", "/clinical/" + city + "/patients/search", owner, { search: "Synthetic" }));
     const profile = { name: "Synthetic Employee", position: "Cashier", employment: "regular", hiredOn: "2024-03-01",
       birthDate: "1990-01-01", phone: "Demo", address: "Demo", emergencyContact: "Demo", gsisApplicable: false,
       licenseExpiresOn: calendar.license60 };
