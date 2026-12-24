@@ -27,6 +27,8 @@ A feature belongs in V1 only when one of these is true:
 | Patient data export | Answers a patient's request for their own data. |
 | Sync queue and offline devices, in Settings | Settle sales held on a device, and stop a lost device. |
 | Backups and restore | Protect the records. |
+| **Dates and more figures** on the Dashboard (planned) | The owner asked to bring back the date choices, snapshot and period cards, stock health, reorder queue, transfer status, item movement and Display choice. See the [dashboard specification](DASHBOARD.md#dates-and-more-figures-planned). |
+| Light and dark appearance (planned) | The owner asked for it as part of the [redesign](design/DECISIONS.md). |
 
 ### Removed from V1
 
@@ -36,7 +38,6 @@ These appeared in earlier versions but are in neither source.
 | --- | --- |
 | Spreadsheet import of products, opening stock and patients | Add records on their own screens. Enter opening stock as a manual receipt. |
 | Offline stock counts and their review queue | **Physical count** in Inventory, while online |
-| Dashboard date presets, display modes, stock health, reorder queue, transfer status and item movement | Inventory, Purchasing, Transfers and Analytics |
 | Alerts for refunds and large discounts | Sales and balances, and the activity log |
 | Bulk exam reminders screen | The recall action on a patient's record |
 
@@ -65,7 +66,8 @@ Each row is required for the first release unless the row calls out a pilot-only
 | AUTH-02 | Owners invite by email or approve or reject requests. Assign branch roles without granting ownership. Pending accounts cannot read clinic data. |
 | AUTH-03 | Offer email link and one-time code recovery. Reject invalid or reused credentials and preserve access restrictions after reset. |
 | UX-01 | Provide [phone and tablet layouts](MOBILE-TABLET.md) for staff and public booking. Keep branch context visible, use role-aware phone navigation and the demo rail and bottom tabs at 860 px and below, and verify core workflows on physical devices with touch, keyboard and rotation. |
-| OV-01 | Dashboard shows branch sales and change, low stock, open orders, daily sales over 14 days by default, and progression by job status. Include expired prescriptions, needs-attention shortcuts and the current month's sales targets. Links carry branch and filter context. See [metric definitions and display states](DASHBOARD.md). |
+| UX-02 | Planned. Start every person in the light theme and let them choose Light, Dark or Match device. Save the choice on that device. Every screen and chart meets the same contrast and status rules in both themes. Printouts and exports stay light. |
+| OV-01 | Dashboard shows branch sales and change, low stock, open orders, daily sales over 14 days by default, and progression by job status. Include expired prescriptions, needs-attention shortcuts and the current month's sales targets. Planned: a closed-by-default **Dates and more figures** section with date choices, on-hand and available units, stock health, reorder queue, open purchasing, pending transfers and units in transit, posted customer issues, available stock with zero issues in the selected period, and a Display choice. Links carry branch and filter context. See [metric definitions and display states](DASHBOARD.md). |
 | INV-01 | Search by item name, SKU or barcode. Browse frames and their variants, lenses, contacts, solutions and accessories. Create/edit item name, category, identifier, variant and reorder settings. Require unique normalized SKU and preserve identity on existing orders. |
 | INV-02 | View on-hand, reserved, available and low status for each branch. Filter by branch and low-only, inspect item stock, and start replenishment from a low-stock position. An exact threshold match counts as low, including zero. An authorized user can see alternate source stock. |
 | INV-03 | Record manual receipt, issue, or physical count with a reason. Count updates the quantity by the difference. No movement is created for an exact match. Issue and count preserve reserved stock. A physical count is entered while online. |

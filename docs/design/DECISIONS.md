@@ -1,0 +1,44 @@
+# Redesign decisions
+
+This file records what has been decided for the redesign and why. Read it before design work and add to it when something is decided. The full instructions are in the [brief](PROMPT.md), and finished work is in the [progress log](PROGRESS.md).
+
+## How to use this file
+
+- Add one row per decision, with the next number.
+- Don't rewrite an old decision. Add a new row and set the old one to "Replaced by D-xx".
+- Under **Decided by**, write "Owner" only for something the project owner said. Write "Claude" for choices made during the work.
+
+## Agreed
+
+| No. | Date | Decision | Reason or detail | Decided by | Status |
+| --- | --- | --- | --- | --- | --- |
+| D-01 | 2026-12-24 | Redesign every screen for every role, not only the main ones. | The app should feel like one product. | Owner | Active |
+| D-02 | 2026-12-24 | Make it a clear upgrade that is still recognizably the same app. | Staff keep the workflow and menu they know. | Owner | Active |
+| D-03 | 2026-12-24 | Preview three moods: warm and premium, crisp and data-focused, and fresh and friendly. | The owner picks one after seeing them on real screens. | Owner | Active |
+| D-04 | 2026-12-24 | Any new color palette is allowed. | Status colors must stay clear, and colors never carry meaning alone. | Owner | Active |
+| D-05 | 2026-12-24 | Corners and card depth may differ in each preview. | They are chosen together with the direction. | Owner | Active |
+| D-06 | 2026-12-24 | Add dark mode. Light is the default, with a Light, Dark or Match device choice saved on the device. | [UX-02](../PRD.md#requirements) | Owner | Active |
+| D-07 | 2026-12-24 | New free fonts are allowed if the app serves them itself. | No outside font service. | Owner | Active |
+| D-08 | 2026-12-24 | Add richer motion and chart animation. | Turned off for people who prefer reduced motion. It must never delay work. | Owner | Active |
+| D-09 | 2026-12-24 | Add simple original illustrations for empty screens and sign-in. | No stock photos and no invented people or clinics. | Owner | Active |
+| D-10 | 2026-12-24 | Bring back the removed dashboard parts in a closed **Dates and more figures** section. | The first view stays short. See the [definitions](../DASHBOARD.md#dates-and-more-figures-planned). | Owner | Active |
+| D-11 | 2026-12-24 | Bring back the Display choice: Automatic or Reduced. | Helps slow devices. | Owner | Active |
+| D-12 | 2026-12-24 | The API may change only to supply the recovered dashboard figures. The database does not change. | The earlier queries used tables that still exist. | Owner approved the recovery; Claude set the limit | Active |
+| D-13 | 2026-12-24 | The owner's needs come first when roles conflict. Counter staff mostly use tablets and phones. | From the [product summary](../../PRODUCT.md). | Owner | Active |
+| D-14 | 2026-12-24 | "Your Optical Co." and its logo are placeholders. | Keep them easy to replace. | Owner | Active |
+| D-15 | 2026-12-24 | Avoid the generic AI look, crowded old ERPs, cold hospital software and playful consumer apps. | "Fresh and friendly" must stay professional. | Owner | Active |
+| D-16 | 2026-12-24 | Keep the two-lens spectacle prescription drawing, or make it even better. | It must stay recognizable as a pair of glasses and keep every value and label. | Owner | Active |
+| D-17 | 2026-12-24 | The finished redesign stays on `design_prototype`. `main` does not change. | Merging into `main` needs a separate request from the owner. | Owner | Active |
+| D-18 | 2026-12-24 | The lens drawing lives in `LensPair` in `web/src/clinical-patients.tsx`. The exam screens reuse it. | The brief names `clinical-exams.tsx`, but the shared component is in the patients file. | Claude | Active |
+| D-19 | 2026-12-24 | Use `AUTH_MODE=demo` only for the local app that is opened in a browser. Every other local command uses `disabled`. | The three demo accounts exist only in demo mode, and the API allows it only on this computer. | Owner approved the plan; Claude proposed it | Active |
+
+The current [DESIGN.md](../../DESIGN.md) records the look before the redesign. It is a reference, not a rule. Replace it once a direction is chosen.
+
+## Still open
+
+| Question | Needed before | Answer |
+| --- | --- | --- |
+| Which of the three directions? | Building shared styles | |
+| Is the branch plan approved? | Building shared styles | |
+| Where does the Light, Dark or Match device choice go? | Navigation work | |
+| Does any chart need data the API doesn't have? | Chart work | |

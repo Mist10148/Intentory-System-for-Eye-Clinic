@@ -4,7 +4,7 @@
 
 The workspace has role-aware phone navigation, bottom tabs through 860 px and a 232 px sidebar above that, phone inventory and ledger cards, and a phone checkout summary. Wide comparisons retain their labeled scroll regions. Phase 4 applies the same layout to the order review, job list/detail, posted sales, balances and shift close. Use the [Phase 4 walkthrough](PHASE-4.md#verification) for the synthetic viewport checks. Physical iOS and Android verification and performance budgets are release work. [Palette](../web/src/tokens.css) · [Layout foundations](../web/src/app.css) · [Phase 3 walkthrough](PHASE-3.md)
 
-The dashboard has emulated Chromium coverage at 320, 360, 390, 768, 1024, 1280 and 1440 CSS px. It covers keyboard and touch activation, the tablet More menu, and the expanded daily values table in reduced display. See the [dashboard browser evidence](DASHBOARD.md#implementation-evidence) and the [Phase 7 device checklist](PHASE-7.md#p71a-device-acceptance).
+The dashboard has emulated Chromium coverage at 320, 360, 390, 768, 1024, 1280 and 1440 CSS px. It covers keyboard and touch activation, the tablet More menu, and the expanded daily values table. See the [dashboard browser evidence](DASHBOARD.md#implementation-evidence) and the [Phase 7 device checklist](PHASE-7.md#p71a-device-acceptance).
 
 ## Views to build
 

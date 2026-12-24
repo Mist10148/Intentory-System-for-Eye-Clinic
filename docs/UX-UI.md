@@ -2,6 +2,8 @@
 
 The interface follows the final white sidebar and navy controls in optical-system-demo.html. Additional clinic workflows use the same forms, status indicators and cards. See the [prototype coverage matrix](TRACEABILITY.md) and [product requirements](PRD.md).
 
+A redesign is planned. This file describes the app as it is today unless a line says planned. See the [redesign decisions](design/DECISIONS.md) for the agreed direction. The mockup keeps deciding which screens exist and how work flows, while the redesign may change the look.
+
 See the [mobile and tablet plan](MOBILE-TABLET.md) for the current layout gaps, device-specific views, accessibility and performance checks.
 
 ## App shell
@@ -21,6 +23,8 @@ See the [mobile and tablet plan](MOBILE-TABLET.md) for the current layout gaps, 
 | Status | Green for complete/available, amber for low/attention, coral for overdue/failed, blue for progress. Pair colors with text or icons. |
 | Layout | Cards and panels group related information. Use an 8 px spacing scale, 12–16 px panel radii, and approximately 44 px touch targets as defaults. Use labels and whitespace to make form groups clear. |
 | Charts | Show plotted series with branch names, labeled axes and equivalent tabular values. Give each series a visible key and avoid encoding meaning only in color. |
+
+Planned (UX-02): light and dark themes with a Light, Dark or Match device choice. Light is the default. Printouts and exports stay light.
 
 Validate text and focus contrast in actual states. Use the operating system's reduced-motion preference and avoid animations that delay work.
 
@@ -103,6 +107,7 @@ Walk-in cash remains available offline on prepared devices. A card or e-wallet c
 ### Dashboard
 
 - First view: sales today, open job orders, low-stock items and expired prescriptions, then branches today, needs attention, the sales line, orders in progress and monthly targets.
+- Planned: date choices, snapshot and period cards, stock health, the reorder queue, transfer status, item movement and the Display choice return under **Dates and more figures**. It starts closed below the first view, and the page remembers whether it is open for that browser session. See the [definitions](DASHBOARD.md#dates-and-more-figures-planned).
 - Each notice opens the place to act on it. A low item opens a transfer with the item and destination filled in, a late job opens that job, and the recall notice opens the expired-prescription list.
 - An owner with a counter assignment also gets **New sale** and **Sales**. The demo owner has one at every branch.
 

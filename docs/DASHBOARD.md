@@ -30,11 +30,31 @@ Only the owner can open reports, for every branch. The API checks every requeste
 - Show the server read time and period. Mark data older than five minutes or read before a failed refresh as stale. Keep a previous result in memory only during same-scope refresh and recoverable transport or server failure. Clear the result on authorization or filter changes and discard superseded responses. A stale notice carries its own **Refresh** button. Always show explicit loading, no-activity, service error and retry states.
 - The sales chart starts on the latest plotted day. Tap or click the plot, or focus Inspect sales by day and use the arrow, Home or End keys. The selected date and signed amount stay visible. A one-day chart shows its exact value directly. The exact daily values table renders on expansion. Monthly targets share the dashboard's loading, refresh, stale and access states. An empty target list explains that no targets are set for the selected branches and month.
 
+## Dates and more figures (planned)
+
+This section was in an earlier version and is coming back with the [redesign](design/DECISIONS.md). The current app does not have it yet. It needs no database change. The earlier code is in the Git history of commits `05acca3`, `6109666`, `ea3c95b` and `df896d5`, and must be fitted to the current code instead of reverted whole.
+
+The section sits below the first view and starts closed. The browser session remembers whether it is open. The first view keeps its order and stays short.
+
+| Part | Definition | Opens |
+| --- | --- | --- |
+| Date choices | Last 7, 14 or 30 days, or custom Manila dates. The default is 14 days. The choice applies to the sales chart, the period cards and item movement. Today's cards, needs attention, monthly targets and current snapshots do not change. | The same dashboard for those dates. The link keeps the branch and dates. |
+| Current snapshot | Stock available with on hand and reserved, open optical jobs, pending transfers with units in transit, open purchase orders with units still due, and outstanding balances with overdue and credit amounts. | The matching records |
+| Period cards | Net sales with the change from the period of equal length just before, net collections after refunds, and closed shifts with differences to review. | The matching records for those dates |
+| Stock health | Branch and item positions split into out of stock (zero available), low with stock (above zero, at or below the effective reorder point) and above reorder. The low-stock total elsewhere includes out of stock. | None |
+| Reorder queue | The six lowest positions at or below their reorder point, sorted by available units, SKU and branch. | The stock record, or all low positions |
+| Transfer status | Open drafts, in-transit transfers and reported discrepancies. Count a transfer once even when both of its branches are selected. Discrepancies are part of pending transfers. | Transfers with that status |
+| Item movement | Up to five positions with the most units issued to customers in the period, and up to five with available stock and no such issues. Count physical issues from checkout, earlier retail sales and collected jobs on their Manila posting day. Leave out transfers, counts, manual issues, reserved jobs and pending offline sales. A recent delivery can appear in the second list. | The matching stock record |
+| Display | Automatic or Reduced. Automatic simplifies the page when the device asks for reduced motion, reduced data or forced colors, turns on Data Saver, or reports 4 GB of memory or less. Reduced can also be chosen by hand and is saved on the device. Both show the same values, labels, tables and links. | None |
+
+Check this section with the default, preset and custom dates, one and several branches, an empty period, a transfer between two selected branches, and stock with no issues. Compare each figure with its records. Confirm that both displays show the same values, and that returning from a record restores the branch and dates.
+
 ## Delivery order and checks
 
 1. Dashboard foundation (P5.1 and P4.0a). Verify authenticated refresh and branch/date changes, keyboard links, retained same-scope snapshot on a failed refresh, clearing on denial, and exact daily values including a correction below zero. Exercise desktop, tablet and phone widths, and collapsed tablet navigation. Check page overflow and point selection with keyboard and touch.
 2. Stock and pickup (P1.4, P4.5 and P5.1). Verify inclusive thresholds, zero and reserved balances, and a ready or overdue job reaching the right scoped records.
 3. Pilot sizing (P7.1a). Test on clinic hardware. Collect pilot branch volumes to set query and response targets and review query plans before introducing indexes or background projections.
+4. Dates and more figures (P9.3). Planned. Verify the cases listed in [that section](#dates-and-more-figures-planned).
 
 ## Implementation evidence
 
