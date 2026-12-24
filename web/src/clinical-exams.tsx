@@ -487,7 +487,10 @@ export function PrescriptionList(args: PatientProps) {
 
 export function RxValues({ snapshot: recorded,compact }: { snapshot: ExamValues; compact?:boolean }) {
   const snapshot: ExamValues = { ...recorded, newODCylinder: cylinderText(recorded, "OD"), newOSCylinder: cylinderText(recorded, "OS") };
-  const measurements = <dl className="profile-values">{newCorrection.filter(field=>Boolean(snapshot[field.key])).map(field=><div key={field.key}><dt>{field.label}</dt><dd>{snapshot[field.key]}</dd></div>)}</dl>;
+  // The right eye, the left eye and the shared details each start a new row on the printed slip.
+  const row = (key: string) => key.startsWith("newOD") ? "OD" : key.startsWith("newOS") ? "OS" : "both";
+  const recordedFields = newCorrection.filter((field) => Boolean(snapshot[field.key]));
+  const measurements = <dl className="profile-values rx-values">{recordedFields.map((field, index) => <div key={field.key} data-row={!index || row(field.key) !== row(recordedFields[index - 1]!.key) || undefined}><dt>{field.label}</dt><dd>{snapshot[field.key]}</dd></div>)}</dl>;
   return <>
     <LensPair snapshot={recorded} />
     {compact ? <details><summary>All measurements</summary>{measurements}</details> : measurements}</>;
