@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import { createPool, requireSyntheticDatabase } from "./pool.ts";
 
-if (requireSyntheticDatabase().pathname !== "/optical_dev") {
-  throw new Error("Demo activity belongs in optical_dev. Checks use optical_test and expect only the small fixture.");
+if (requireSyntheticDatabase().pathname === "/optical_test") {
+  throw new Error("Demo activity does not belong in optical_test. Checks expect only the small fixture there.");
 }
 
 type Row = Record<string, unknown>;
@@ -111,7 +111,8 @@ try {
     const account = (name: string) => accounts.find((entry) => entry.name === name)!.id;
     const [owner, clerk, optometrist] = ["Demo Owner", "Demo Counter Staff", "Demo Optometrist"].map(account);
     const cashiers = [account("Demo Cashier"), randomUUID(), randomUUID(), randomUUID()];
-    // These cashiers post history for the other branches. They are inactive so the sign-in page stays short.
+    // Each branch has a cashier who posts its history. They are inactive so the sign-in page shows one account per role.
+    await db.query("UPDATE ops.staff SET name='Iloilo City cashier',active=false WHERE id=$1", [cashiers[0]]);
     await insert(db, "staff", "id,provider,subject,name,owner,active", ["Pavia", "Jaro", "Molo"].map((place, index) => ({
       id: cashiers[index + 1], provider: "demo", subject: `demo-history-${place.toLowerCase()}`, name: `${place} cashier`, owner: false, active: false,
     })));
