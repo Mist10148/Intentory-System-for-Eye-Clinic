@@ -283,7 +283,7 @@ export async function verifyMovedScreens(browser: Browser, origin: string, db: P
       await openShift.or(start).first().waitFor();
       if (await openShift.isVisible()) await openShift.click();
       await start.click();
-      await page.locator(".sale-person").getByText(/ · Rx .*OD /).waitFor();
+      await page.locator(".sale-person").getByText(/, Rx .*OD /).waitFor();
       assert.equal(await list.count(), 0, "The list closes once a customer is chosen");
       await page.getByRole("button", { name: "Walk-in" }).click();
       await list.getByRole("button", { name: "Job without a sale for " + sent.name }).click();
