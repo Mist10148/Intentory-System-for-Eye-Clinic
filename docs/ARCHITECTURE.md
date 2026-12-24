@@ -92,6 +92,8 @@ Distinguish input errors, denied access, missing records and concurrency conflic
 
 ## Reporting, recovery and pilot choices
 
+The [dashboard contract](DASHBOARD.md#questions-scope-and-definitions) extends the existing read-only report response with stock, transfer, and customer issue aggregates. Compute these from existing branch-scoped report facts and committed movement IDs in the same repeatable-read transaction. The web view keeps any retained result in memory, tied to the current identity and exact report scope. Reporting grants preserve existing clinical authorization checks at detail routes.
+
 Phase 5 uses a shared posted-sale event view for counter totals, reporting and attributed sales. Financial posting times use Manila boundaries. Current stock, job and balance rows have a separate as-of time. Typed report reads require owner or assigned branch manager access. Manager report reads of stock, purchasing and transfers use limited operational projections. They do not grant stock writes or clinical reads. XLSX and PDF use an actor-bound PostgreSQL snapshot valid for 15 minutes. The file route rechecks branch access and audits financial exports without putting report content in telemetry.
 
 Staff attachments require authenticated owner access by employee and file ID. Ordinary staff responses mask identifiers and the reveal route writes a value-free audit before returning an identifier. Owner alerts use a durable queue and stable event keys. A PostgreSQL transaction serializes incident observation and synthetic delivery. The clinic approves the provider, recipients, timing and threshold policy before live delivery. See the [Phase 5 walkthrough](PHASE-5.md).

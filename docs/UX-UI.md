@@ -28,7 +28,7 @@ Validate text and focus contrast in actual states. Use the operating system's re
 
 | Surface | Desktop | Narrow and touch behavior |
 | --- | --- | --- |
-| Dashboard | Metric cards, branch performance table, attention links, 14-day chart, order pipeline and operational queues. Include date and data freshness. | Stack metric and queue cards. Show key metrics and actionable alerts first. Chart and accessible summary stay together. |
+| Dashboard | Attention links, scoped metric cards, a dated sales trend, current stock health and queues. See the [dashboard specification](DASHBOARD.md) for display modes and chart actions. | Use content-width grids and stack panels on phones. Keep exact values and actions available in both display modes. |
 | Inventory | Search above category-filtered branch matrix. Cells show stock and status, selectable low cells open a replenishment workflow. Item drawer or dialog shows per-branch totals and movements. | Use a labeled table scroll region for cross-branch comparison and stacked cards for single-branch rows. Keep item and SKU visible. |
 | Catalog / adjustments | Detail and edit dialogs for items and variants, branch/category thresholds, and manual receipt/issue/count. Show available quantity, movement reason and before/after counts. | Use one-column form and a footer that stays visible while scrolling. |
 | Supplier / purchase | Branch-scoped supplier cards and editor, orders with status filters, multi-line editor, order detail and delivery history. The payables view links bills to their orders and shows due date, paid and outstanding amounts. | Stack labeled cards and fields. Add and remove lines without losing other entered values. Show ordered, received and remaining units above receipt quantity entry. |
