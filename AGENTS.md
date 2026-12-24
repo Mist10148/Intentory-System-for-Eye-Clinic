@@ -5,7 +5,7 @@ This repository defines a multi-branch optical mini-ERP for Iloilo, Philippines.
 ## Where to make changes
 
 - Update [PRD](docs/PRD.md) for a changed product requirement, [UX/UI](docs/UX-UI.md) for interface behavior, and [technical design](docs/ARCHITECTURE.md) for a changed invariant, domain model or service contract. Keep requirement IDs stable and update links and affected acceptance criteria.
-- Use [prototype coverage](docs/TRACEABILITY.md) to find source screens and handlers. The two HTML files under `inventory_context/` are source exhibits. Keep prototype behavior, implemented behavior and proposed behavior clear in the docs.
+- Use [prototype coverage](docs/TRACEABILITY.md) to find source screens and handlers. `inventory_context/optical-system-demo.html` is the only source mockup. V1 is that mockup plus the Additional Features PDF, as set by the [scope rule](docs/PRD.md#scope-rule). Do not add features outside it. Keep prototype behavior, implemented behavior and proposed behavior clear in the docs.
 - Use [Additional Features PDF coverage](docs/ADDITIONAL-FEATURES.md) for the expanded clinical, retail and staff requirements. Follow the PDF where a mockup simplifies or omits required behavior.
 - Use [Iloilo launch requirements](docs/ILOILO.md) for local privacy, regulated clinical actions and external finance procedures. Document the source and applicability when these change.
 
