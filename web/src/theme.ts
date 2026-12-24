@@ -34,3 +34,27 @@ export function useTheme() {
   }
   return [theme, choose] as const;
 }
+
+// Automatic simplifies the page when the device asks for less motion or data, or has little memory. Both show the same figures.
+const displayKey = "optical-dashboard-reduced";
+export function useDisplay() {
+  const [reduced, setReduced] = useState(() => {
+    try { return localStorage.getItem(displayKey) === "true"; } catch { return false; }
+  });
+  const [automatic, setAutomatic] = useState(false);
+  useEffect(() => {
+    const media = ["(prefers-reduced-motion: reduce)", "(prefers-reduced-data: reduce)", "(forced-colors: active)"].map((query) => window.matchMedia(query));
+    const hints = navigator as Navigator & { deviceMemory?: number; connection?: EventTarget & { saveData?: boolean } };
+    const update = () => setAutomatic(media.some((query) => query.matches) || hints.connection?.saveData === true || (hints.deviceMemory ?? Infinity) <= 4);
+    update();
+    const sources: (EventTarget | undefined)[] = [...media, hints.connection];
+    for (const source of sources) source?.addEventListener("change", update);
+    return () => { for (const source of sources) source?.removeEventListener("change", update); };
+  }, []);
+  useEffect(() => { document.documentElement.dataset.display = reduced || automatic ? "reduced" : "standard"; }, [reduced, automatic]);
+  function choose(next: boolean) {
+    try { localStorage.setItem(displayKey, String(next)); } catch { /* The choice still applies until the page closes. */ }
+    setReduced(next);
+  }
+  return { reduced, automatic, choose };
+}
