@@ -522,6 +522,7 @@ button.counter-metric:hover { background: var(--hover); }
 .counter-row[aria-current] small { color: inherit; }
 .sale-lines { margin: 0; padding: 0; list-style: none; }
 .sale-lines li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+:is(.sale-lines li > :last-child, .sale-totals dd, .counter-totals dd) { flex: none; white-space: nowrap; }
 .job-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 218px), 1fr)); align-items: start; gap: var(--gap); }
 .job-board > section { display: grid; gap: 12px; min-width: 0; padding: 16px; border-radius: 16px; background: color-mix(in srgb, var(--control) 13%, var(--bg)); }
 .job-board h2 { display: flex; align-items: baseline; justify-content: space-between; padding: 0 4px; font-size: var(--t4); }
@@ -529,6 +530,7 @@ button.counter-metric:hover { background: var(--hover); }
 .job-jump { display: none; }
 .job-jump b { margin-left: 6px; }
 .steps.job-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.job-steps li { padding-right: 4px; }
 .job-ticket { border: var(--card-line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
 .job-ticket .stub { justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 6px 16px; border: 0; border-bottom: 2px dashed var(--bg); border-radius: 0; font: 500 var(--t1)/1.3 var(--body); color: var(--soft-ink); background: var(--soft); }
 .job-ticket .stub:hover { text-decoration: underline; }
@@ -865,6 +867,8 @@ button.sort:hover { color: var(--ink); text-decoration: underline; }
   .merge-preview :is(td, th) { padding: 8px 4px; overflow-wrap: anywhere; white-space: normal; }
 }
 @media (max-width: 480px) {
+  .job-steps li { padding-right: 0; }
+  .job-steps b { font-size: var(--t1); }
   .kpis .spark, .dashboard-more > summary small { display: none; }
   .date-choices > *, .date-choices .report-filters > label { flex: 1 1 100%; }
   .date-choices .report-filters > label { flex-basis: 120px; }
