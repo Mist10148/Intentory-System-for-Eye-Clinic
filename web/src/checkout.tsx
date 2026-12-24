@@ -269,10 +269,10 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
         const latest = eligibleScope(await readScope(grant.key));
         if (latest?.id !== grant.id || latest.shift?.id !== shift.id) { setError("The prepared shift changed. Reconnect and check the shift before taking cash."); return; }
       }
-      await enqueue(props, `Cash sale · ${money(totals.total)}`, payload, [
-        ...lines.map(({ product, quantity }) => `${product.sku} · ${quantity} × ${money(product.unitPrice ?? 0)}`),
+      await enqueue(props, `Cash sale, ${money(totals.total)}`, payload, [
+        ...lines.map(({ product, quantity }) => `${product.sku}, ${quantity} × ${money(product.unitPrice ?? 0)}`),
         ...(totals.tax ? [`${taxLabel(rate)} ${money(totals.tax)}`] : []),
-        `Cash recorded ${money(received)} · Change ${money(received - totals.total)}`,
+        `Cash recorded ${money(received)}, change ${money(received - totals.total)}`,
       ]);
       finish(`${money(due)} cash. The sale is on this device and posts to the branch by itself. Check it in the sync queue.`);
     } catch { setError("This sale could not be saved on the device. Keep the cart and retry."); }
@@ -344,7 +344,7 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
               <input type="checkbox" checked={Boolean(reserved)} disabled={frozen} onChange={(event) => { const next = event.target.checked;
                 setCart((before) => ({ ...before, [product.id]: { ...before[product.id]!, reserved: next } })); }} />Make to order</label>}</div>
           <div className="stepper"><button type="button" className="secondary" aria-label={"Remove one " + product.name} disabled={frozen} onClick={() => setQuantity(product, quantity - 1)}>−</button>
-            <input aria-label={"Units · " + product.sku} inputMode="numeric" value={quantity} disabled={frozen} onChange={(event) => {
+            <input aria-label={"Units, " + product.sku} inputMode="numeric" value={quantity} disabled={frozen} onChange={(event) => {
               const next = Number(event.target.value); if (Number.isInteger(next) && next > 0 && next <= 999999) setQuantity(product, next); }} />
             <button type="button" className="secondary" aria-label={"Add one " + product.name} disabled={frozen} onClick={() => setQuantity(product, quantity + 1)}>+</button></div>
         </div>)}

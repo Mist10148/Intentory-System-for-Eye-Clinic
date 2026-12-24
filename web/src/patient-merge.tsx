@@ -56,9 +56,9 @@ export function DuplicateRecords(args: PatientProps & { editable: boolean }) {
     <RequestMessage error={history?.error} loading={!history} />
     {history?.data?.length === 0 && <p className="muted">No records have been merged into this one.</p>}
     <ul>{history?.data?.map((row) => <li key={row.patientNumber}><strong>{row.patientNumber} {row.name}</strong> merged on {manilaTime.format(new Date(row.createdAt))} by {row.actor}.
-      {" "}{row.reason}{row.moved && moved(row.moved) && <> · {moved(row.moved)}</>}{Boolean(row.changed?.length) && <> · Updated {row.changed!.join(", ").toLowerCase()}</>}</li>)}</ul>
+      {" "}{row.reason}{row.moved && moved(row.moved) && <>, {moved(row.moved)}</>}{Boolean(row.changed?.length) && <>. Updated {row.changed!.join(", ").toLowerCase()}</>}</li>)}</ul>
     {editable && <details className="document-action"><summary>This record is a duplicate of another patient</summary>
-      <p className="muted">Find the record to keep. {patientName(patient)} · {patient.patientNumber} will be merged into it.</p>
+      <p className="muted">Find the record to keep. {patientName(patient)} ({patient.patientNumber}) will be merged into it.</p>
       <PatientChoice props={props} base={base} exclude={patient.id} label="Find the record to keep">
         {(selected) => <MergePreview key={selected.id} {...args} targetId={selected.id} />}
       </PatientChoice>

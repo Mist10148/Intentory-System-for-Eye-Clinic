@@ -127,7 +127,7 @@ function PriceList({ props, rows }: { props: ViewProps; rows: Stock[] }) {
     <label className="check"><input type="checkbox" checked={missing} onChange={(event) => { setMissing(event.target.checked); setPage(1); }} />Only items with no price ({values.format(count)})</label>
     {!found.length ? <p className="notice">{missing ? "Every item here has a price." : "No items match."}</p>
       : <section className="panel price-list" aria-label="Selling prices">{found.slice((current - 1) * 50, current * 50).map((row) =>
-        <PriceForm key={row.productId + row.branchId} props={props} item={row}><div><b>{row.name}</b><small>{row.sku}{!props.branchId && " · " + row.branchName}</small></div></PriceForm>)}</section>}
+        <PriceForm key={row.productId + row.branchId} props={props} item={row}><div><b>{row.name}</b><small>{row.sku}{!props.branchId && ", " + row.branchName}</small></div></PriceForm>)}</section>}
     <PageButtons page={current} pageSize={50} total={found.length} onPage={setPage} />
   </>;
 }
@@ -173,8 +173,8 @@ export function Inventory(props: InventoryProps) {
     {detail?.data?.length === 0 && <p className="notice">This item is unavailable in your branches.</p>}
     {item && <>
       <section className="panel item-detail">
-        <div className="record-header"><div><p className="eyebrow">{item.sku}{item.barcode && ` · ${item.barcode}`}</p><h2>{item.name}</h2>
-          <p className="muted">{item.category}{item.variant && ` · ${item.variant}`}</p></div>
+        <div className="record-header"><div><p className="eyebrow">{item.sku}{item.barcode && `, barcode ${item.barcode}`}</p><h2>{item.name}</h2>
+          <p className="muted">{item.category}{item.variant && `, ${item.variant}`}</p></div>
           {props.session.actor.owner && !editing && <button className="secondary" onClick={() => {
             props.discard(() => { setEditing(true); });
           }}>Edit variant</button>}
@@ -267,7 +267,7 @@ function StockMatrix({ rows, low, select, transferIds, transfer }: {
         const thresholds = new Set(positions.map(row => row.reorderPoint));
         return <tr key={item.productId}>
           <th scope="row"><button className="link" onClick={() => select(item)}>{item.name}</button>
-            <small>{item.sku}{item.variant && " · " + item.variant}</small></th><td className="matrix-category">{item.category}</td>
+            <small>{item.sku}{item.variant && ", " + item.variant}</small></th><td className="matrix-category">{item.category}</td>
           {[...branches.keys()].map(id => {
             const row = group.get(id);
             if (!row) return <td key={id} data-label={branches.get(id)}>—</td>;
@@ -294,7 +294,7 @@ function StockTable({ rows, onSelect, singleBranch = false, oneItem = false }: {
   return <>
     {singleBranch && <div className="stock-cards">{rows.map((row) => <article key={row.productId} className="panel record-card">
       <div className="record-header"><h2>{row.name}</h2><span className={row.low ? "badge low" : "badge"}>{row.low ? "Low stock" : "In stock"}</span></div>
-      <p>{row.sku} · {row.branchName}{row.variant && ` · ${row.variant}`}</p>
+      <p>{row.sku} at {row.branchName}{row.variant && `, ${row.variant}`}</p>
       <dl className="profile-values">{[["On hand",row.onHand],["Reserved",row.reserved],["Available",row.available],["Reorder point",row.reorderPoint]].map(([label,value]) =>
         <div key={label}><dt>{label}</dt><dd>{values.format(Number(value))}</dd></div>)}</dl>
       <button className="link" onClick={() => onSelect(row)}>View stock details</button>
@@ -304,7 +304,7 @@ function StockTable({ rows, onSelect, singleBranch = false, oneItem = false }: {
       <thead><tr>{!oneItem && <th scope="col">Product</th>}<th scope="col">Branch</th><th scope="col" className="number">On hand</th><th scope="col" className="number">Reserved</th><th scope="col" className="number">Available</th><th scope="col" className="number">Reorder point</th><th scope="col">Status</th></tr></thead>
       <tbody>{rows.map((row) => <tr key={row.productId + row.branchId}>
         <th scope="row"><button className="link" onClick={() => onSelect(row)} aria-label={`View ${row.name} at ${row.branchName}`}>{oneItem ? row.branchName : row.name}</button>
-          {oneItem ? !row.active && <small>Archived</small> : <small>{row.sku}{row.variant && ` · ${row.variant}`}</small>}</th>
+          {oneItem ? !row.active && <small>Archived</small> : <small>{row.sku}{row.variant && `, ${row.variant}`}</small>}</th>
         {!oneItem && <td>{row.branchName}{!row.active && <small>Archived</small>}</td>}<td className="number" data-label="On hand">{values.format(row.onHand)}</td><td className="number" data-label="Reserved">{values.format(row.reserved)}</td>
         <td className="number strong" data-label="Available">{values.format(row.available)}</td><td className="number" data-label="Reorder point">{values.format(row.reorderPoint)}</td>
         <td><span className={row.low ? "badge low" : "badge"}>{row.low ? "Low stock" : "In stock"}</span></td>
@@ -333,7 +333,7 @@ export function Ledger(props: InventoryProps) {
       <div className="stock-cards">{list.data.entries.map((entry) => <article className="panel record-card" key={entry.id}>
         <h2>{entry.name}</h2><p>{entry.sku}, {entry.branchName}</p>
         <p><strong>{entry.delta > 0 ? "+" : ""}{entry.delta}</strong> {movementName(entry)}</p>
-        <p>{manilaTime(entry.createdAt)}, {entry.actor}</p><p>{[plainReference(entry.reference), entry.reason].filter(Boolean).join(" · ")}</p>
+        <p>{manilaTime(entry.createdAt)}, {entry.actor}</p><p>{[plainReference(entry.reference), entry.reason].filter(Boolean).join(", ")}</p>
         {entry.correctsId && <p>Corrects an earlier movement</p>}
         {props.session.branches.find(({ id }) => id === entry.branchId)?.active &&
           <button className="link" onClick={() => props.navigate("/inventory?" + query({
@@ -343,7 +343,7 @@ export function Ledger(props: InventoryProps) {
       <div className="table-region branch-stock-table" role="region" aria-label="Stock movements" tabIndex={0}>
         <table><thead><tr><th scope="col">Item and branch</th><th scope="col">Movement</th><th scope="col" className="number">Units</th><th scope="col">Date and person</th><th scope="col">Reference and reason</th><th scope="col">Action</th></tr></thead>
           <tbody>{list.data.entries.map((entry) => <tr key={entry.id}>
-            <th scope="row">{entry.name}<small>{entry.sku} · {entry.branchName}</small></th>
+            <th scope="row">{entry.name}<small>{entry.sku} at {entry.branchName}</small></th>
             <td>{movementName(entry)}</td><td className="number">{entry.delta > 0 ? "+" : ""}{entry.delta}</td>
             <td>{manilaTime(entry.createdAt)}<small>{entry.actor}</small></td>
             <td>{plainReference(entry.reference)}<small>{entry.reason}</small>{entry.correctsId && <small>Corrects an earlier movement</small>}</td>

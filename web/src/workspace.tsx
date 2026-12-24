@@ -187,7 +187,7 @@ export function Workspace({ token, seedSession, signOut }: {
   }, []);
   useEffect(() => {
     heading.current?.focus();
-    if (heading.current) document.title = heading.current.textContent + " · Your Optical Co.";
+    if (heading.current) document.title = heading.current.textContent + ", Your Optical Co.";
   }, [location]);
   useEffect(() => {
     if (more) document.querySelector<HTMLAnchorElement>("#phone-links a")?.focus();
@@ -274,7 +274,7 @@ export function Workspace({ token, seedSession, signOut }: {
           {session.demo && <span className="brand demo-tag">Demo data</span>}
           <div className="sync-indicator" data-online={sync.connection === "online"} role="status">
         {sync.connection === "online" ? "Online" : sync.connection === "sign-in" ? "Sign in to sync" : sync.connection === "checking" ? "Checking connection" : "Offline"}
-        {waiting > 0 && <> · <button className="link" onClick={() => navigate("/sync")}>{waiting} waiting</button></>}{failed > 0 && <> · <button className="link" onClick={() => navigate("/sync")}>{failed} need{failed === 1 ? "s" : ""} review</button></>}
+        {waiting > 0 && <>, <button className="link" onClick={() => navigate("/sync")}>{waiting} waiting</button></>}{failed > 0 && <>, <button className="link" onClick={() => navigate("/sync")}>{failed} need{failed === 1 ? "s" : ""} review</button></>}
       </div>
           <span className="role-tag">{owner ? "Owner" : labels.join(", ") || "Staff"}</span>
           <select aria-label="Active branch" value={selected?.id || ""} onChange={(event) => {

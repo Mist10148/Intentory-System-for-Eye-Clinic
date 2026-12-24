@@ -128,8 +128,8 @@ export function ReportRecords({ params, ...props }: ViewProps & { params: URLSea
       <ReportTable title={kindLabels[kind] ?? "Records"} headings={["Reference", "Branch", "Status or item", "Date", "Value"]}
         rows={report.rows.map((row) => {
           const value = typeof row.amount === "number" ? pesos(row.amount) :
-            typeof row.units === "number" ? `${row.units} units${typeof row.available === "number" ? ` · ${row.available} available` : ""}` :
-            typeof row.age === "number" ? `${row.age} days${typeof row.labAge === "number" ? ` · ${row.labAge} at lab` : ""}` : "";
+            typeof row.units === "number" ? `${row.units} units${typeof row.available === "number" ? `, ${row.available} available` : ""}` :
+            typeof row.age === "number" ? `${row.age} days${typeof row.labAge === "number" ? `, ${row.labAge} at lab` : ""}` : "";
           const scope = new URLSearchParams({ branch: row.branchId });
           const reference = String(row.reference ?? row.recordId.slice(0, 8));
           const roles = props.session.branches.find((branch) => branch.id === row.branchId)?.roles ?? [];
