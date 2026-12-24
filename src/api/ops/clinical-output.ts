@@ -97,24 +97,30 @@ export function registerClinicalOutput(app: FastifyInstance, pool: Pool, current
       return (await db.query("SELECT id FROM ops.dispensing_handoffs WHERE prescription_id=$1 AND branch_id=$2", [id, branchId])).rows[0];
     });
   });
-  app.get<{ Params: { branchId: string }; Querystring: { page?: number } }>("/api/clinical/:branchId/handoffs", {
-    schema: { ...branchParams, querystring: object({ page: { type: "integer", minimum: 1, maximum: 100000 } }, []) },
-  }, async (request) => {
+  // Patients sent to the counter in the past two weeks who have not bought anything there since.
+  app.get<{ Params: { branchId: string } }>("/api/clinical/:branchId/handoffs", { schema: branchParams }, async (request) => {
     const { branchId } = request.params;
     const actor = await currentActor(request);
     await branchRole(pool, actor, branchId, ["counter", "optometrist"]);
     const { rows } = await pool.query(
-      `SELECT count(*) OVER ()::int AS total,h.id,h.created_at AS "createdAt",r.version,h.prescription_id AS "prescriptionId",
-         patient."patientName",patient."patientNumber"
-       FROM ops.dispensing_handoffs h JOIN ops.prescriptions r ON r.id=h.prescription_id
+      `SELECT count(*) OVER ()::int AS total,h.id,h.created_at AS "createdAt",patient.*
+       FROM ops.dispensing_handoffs h JOIN ops.prescriptions r ON r.id=h.prescription_id JOIN ops.encounters e ON e.id=r.encounter_id
        JOIN LATERAL (
-         SELECT concat_ws(' ',p.first_name,p.last_name) AS "patientName",'P-'||p.patient_no AS "patientNumber"
+         SELECT p.id AS "patientId",concat_ws(' ',p.first_name,p.last_name) AS "patientName",'P-'||p.patient_no AS "patientNumber"
          FROM ops.patients p WHERE p.merged_into IS NULL
            AND h.patient_id IN (SELECT ops.patient_identity_ids(p.id)) AND (
              p.home_branch_id=$1 OR EXISTS (SELECT 1 FROM ops.patient_grants g WHERE g.patient_id=p.id AND g.branch_id=$1 AND g.active)
            )
-       ) patient ON true WHERE h.branch_id=$1
-       ORDER BY h.created_at DESC,h.id LIMIT 24 OFFSET $2`, [branchId, ((request.query.page ?? 1) - 1) * 24],
+       ) patient ON true
+       WHERE h.branch_id=$1 AND h.created_at>now()-interval '14 days'
+         AND r.valid_until>=(now() AT TIME ZONE 'Asia/Manila')::date AND r.encounter_version=e.version
+         AND NOT EXISTS (SELECT 1 FROM ops.prescriptions n WHERE n.patient_id IN (SELECT ops.patient_identity_ids(patient."patientId"))
+           AND (n.created_at,n.version)>(r.created_at,r.version))
+         AND NOT EXISTS (SELECT 1 FROM ops.counter_sales s WHERE s.branch_id=$1 AND s.created_at>=h.created_at
+           AND s.patient_id IN (SELECT ops.patient_identity_ids(patient."patientId")))
+         AND NOT EXISTS (SELECT 1 FROM ops.optical_jobs j WHERE j.branch_id=$1 AND j.created_at>=h.created_at
+           AND j.patient_id IN (SELECT ops.patient_identity_ids(patient."patientId")))
+       ORDER BY h.created_at DESC,h.id LIMIT 50`, [branchId],
     );
     return { rows: rows.map(({ total: _, ...row }) => row), total: rows[0]?.total ?? 0 };
   });
