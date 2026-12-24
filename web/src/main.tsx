@@ -9,6 +9,7 @@ import { Booking } from "./clinical-appointments";
 import { forgetActor, offlineSession, rememberActor, sessionEnded, sharedSignOut, signOutKey } from "./offline-store";
 import "./styles.css";
 import "./demo.css";
+import "./parity.css";
 
 const demoKey = "optical-demo-session";
 const supabaseKey = "optical-supabase-session";

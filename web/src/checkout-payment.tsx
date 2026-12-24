@@ -15,8 +15,8 @@ export type CounterSettings = {
   accounts: { id: string; kind: "company" | "hmo"; name: string }[];
 };
 
-export function CheckoutPayment({ props, settings, items, shift, handoffId, online, clear, setAwaitingCheckout }: {
-  props: ViewProps; settings?: CounterSettings; items: CheckoutLine[]; shift: Shift; handoffId: string; online: boolean; clear: () => void;
+export function CheckoutPayment({ initialTender, props, settings, items, shift, handoffId, online, clear, setAwaitingCheckout }: {
+  initialTender:Tender; props: ViewProps; settings?: CounterSettings; items: CheckoutLine[]; shift: Shift; handoffId: string; online: boolean; clear: () => void;
   setAwaitingCheckout: (value: boolean) => void;
 }) {
   const [patient, setPatient] = useState<PatientChoice | null>(null);
@@ -25,7 +25,7 @@ export function CheckoutPayment({ props, settings, items, shift, handoffId, onli
   const [accountId, setAccountId] = useState("");
   const [kind, setKind] = useState("full");
   const [custom, setCustom] = useState("");
-  const [tender, setTender] = useState<Tender>("cash");
+  const [tender, setTender] = useState<Tender>(initialTender);
   const [review, setReview] = useState<{ key: string; quote: Quote }>();
   const [quoteBusy, setQuoteBusy] = useState(false);
   const [error, setError] = useState("");
@@ -116,6 +116,10 @@ export function CheckoutPayment({ props, settings, items, shift, handoffId, onli
     }}>
       {isJob && <fieldset><legend>Made-to-order job</legend><JobFields /></fieldset>}
       {account && <label>Guarantee letter number<input name="guaranteeReference" required maxLength={80} /></label>}
+      {isJob && <div><b>Payment terms</b><div className="segmented">
+        <button type="button" aria-pressed={kind==="full"} onClick={()=>setKind("full")}>Pay in full</button>
+        <button type="button" aria-pressed={kind==="half"} onClick={()=>setKind("half")}>50% deposit</button>
+      </div></div>}
       {(isJob || account) && <label>Amount due now<select value={kind} onChange={(event) => setKind(event.target.value)}>
         <option value="full">Full payment</option>{isJob && <option value="half">50% deposit</option>}
         <option value="custom">Custom payment</option>{account && <option value="bill">Bill the balance to {account.name}</option>}

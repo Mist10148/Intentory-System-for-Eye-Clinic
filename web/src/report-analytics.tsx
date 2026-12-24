@@ -44,6 +44,28 @@ function BranchChart({report,series}:{report:Analytics;series:Table}) {
   </section>;
 }
 
+function Breakdowns({report}:{report:Analytics}) {
+  const charts = [
+    ["Branch comparison","Branch performance",0,1],
+    ["Category performance","Revenue by category",0,2],
+    ["Product performance","Top products",1,4],
+    ["Payment mix","Payment methods",0,1],
+  ] as const;
+  return <div className="breakdowns">{charts.map(([source,title,label,column])=>{
+    const rows = [...(report.tables.find(table=>table.title===source)?.rows ?? [])]
+      .sort((a,b)=>Number(b[column])-Number(a[column])).slice(0,5);
+    const max = Math.max(1,...rows.map(row=>Math.abs(Number(row[column]))));
+    return <section className="panel" key={source}><h2>{title}</h2>
+      {!rows.length && <p className="muted">No activity this period.</p>}
+      {rows.map((row,i)=><div className="bar-row" key={i}>
+        <span>{row[label]}{source==="Product performance" && " · "+row[0]}</span>
+        <b>{pesos(Number(row[column]))}</b>
+        <div><i style={{width:100*Math.abs(Number(row[column]))/max+"%",background:Number(row[column])<0?"#af3232":colors[i]}}/></div>
+      </div>)}
+    </section>;
+  })}</div>;
+}
+
 export function ReportAnalytics({ params, ...props }: ViewProps & { params: URLSearchParams }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -75,7 +97,9 @@ export function ReportAnalytics({ params, ...props }: ViewProps & { params: URLS
   return <>
     <div className="report-filters" role="group" aria-label="Reporting period">{choices.map(([period, label]) =>
       <button key={period} type="button" className={filters.get("period") === period ? "" : "secondary"}
-        aria-pressed={filters.get("period") === period} onClick={() => setPeriod(period!)}>{label}</button>)}</div>
+        aria-pressed={filters.get("period") === period} onClick={() => setPeriod(period!)}>{label}</button>)}
+      {report && <button className="secondary export-report" onClick={()=>document.getElementById("export-pdf")?.focus()}>Export report</button>}
+    </div>
     {report && <div className="kpis">
       <div className="panel kpi"><span>Net sales</span><strong>{pesos(sum(1))}</strong></div>
       <div className="panel kpi"><span>Sales</span><strong>{sum(2)}</strong></div>
@@ -83,6 +107,7 @@ export function ReportAnalytics({ params, ...props }: ViewProps & { params: URLS
       <div className="panel kpi"><span>Eye exams</span><strong>{sum(5)}</strong></div>
     </div>}
     {report && series && <BranchChart report={report} series={series} />}
+    {report && <Breakdowns report={report} />}
     {!props.branchId && <form className="panel" onSubmit={(event) => {
       event.preventDefault();
       const options = new FormData(event.currentTarget).getAll("compare").map(String);
@@ -103,7 +128,7 @@ export function ReportAnalytics({ params, ...props }: ViewProps & { params: URLS
     {report && <>
       <ReportContextLine report={report} />
       <div className="report-filters">
-        <button className="secondary" disabled={busy} onClick={() => void save("pdf")}>Export PDF</button>
+        <button id="export-pdf" className="secondary" disabled={busy} onClick={() => void save("pdf")}>Export PDF</button>
         <button className="secondary" disabled={busy} onClick={() => void save("xlsx")}>Export Excel</button>
         <button className="secondary" onClick={() => props.refresh("Analytics refreshed.")}>Refresh</button>
       </div>

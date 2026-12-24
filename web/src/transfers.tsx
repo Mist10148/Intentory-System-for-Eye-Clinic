@@ -24,17 +24,63 @@ function TransferForm({ props, close }: { props: ViewProps & Params; close: () =
   const [sourceChoice, setSource] = useState<string | null>(null);
   const stock = useData<Stock[]>("/inventory", props.token, props.revision);
   const draft = useDraftLines(product);
+  const catalog = [...new Map(stock?.data?.map(row => [row.productId,row])).values()];
+  const first = draft.lines[0]!;
+  const chosen = first.productId || catalog[0]?.productId || "";
+  const [multiple,setMultiple] = useState(false);
+  const units = Number(first.quantity);
+  const available = (branch:string) => stock?.data?.find(row => row.branchId === branch && row.productId === chosen)?.available ?? 0;
   const mutation = useSave(props);
   const allowedSources = branches.filter((branch) => branch.id !== destinationId);
-  const suggested = stock?.data?.filter((row) => row.productId === product && row.available > 0 &&
+  const suggested = stock?.data?.filter((row) => row.productId === chosen && row.available > 0 &&
     allowedSources.some((branch) => branch.id === row.branchId)).sort((a, b) => b.available - a.available)[0];
   const activeSource = sourceChoice ?? suggested?.branchId ?? (allowedSources.some((branch) => branch.id === props.branchId)
     && !routeDestination ? props.branchId : "");
   const sourceId = activeSource === destinationId ? "" : activeSource;
+  const target = destinationId || branches.find(b => b.id !== sourceId)?.id || "";
   const products = stock?.data?.filter((row) => row.branchId === sourceId) ?? [];
   const destination = stock?.data?.filter((row) => row.branchId === destinationId) ?? [];
   const tooMany = draft.values().some((line) => line.productId &&
     line.quantity > (products.find((row) => row.productId === line.productId)?.available ?? 0));
+  if (!multiple) return <form className="transfer-quick" onSubmit={event => {
+    event.preventDefault();
+    void mutation.post<{id:string}>("/transfers", {sourceId, destinationId:target,notes:"",
+      lines:[{productId:chosen,quantity:units}]}, "Transfer draft created.", ({id}) => props.navigate(transferPath(props.branchId,{transfer:id})));
+  }}>
+    <section className="panel">
+      <h2>Item</h2>
+      <RequestMessage error={stock?.error} loading={!stock}/>
+      <div className="cats">{catalog.map(row => <button key={row.productId} type="button" className={chosen === row.productId ? "" : "secondary"}
+        aria-pressed={chosen === row.productId} onClick={() => {
+          draft.change(first.id,{productId:row.productId,quantity:"1"}); setSource(null); props.setDirty(true);
+        }}>{row.name}</button>)}</div>
+      {["From","To"].map(label => <div key={label}><h2>{label}</h2><div className="cats">{branches.map(b => {
+        const from = label === "From";
+        const active = b.id === (from ? sourceId : target);
+        return <button key={b.id} type="button" disabled={from ? !available(b.id) : b.id===sourceId}
+          className={active ? "" : "secondary"} aria-pressed={active} onClick={()=>{
+            if (from) { setSource(b.id); if (target === b.id) setDestination(sourceId); }
+            else setDestination(b.id);
+            props.setDirty(true);
+          }}>{b.name} · {available(b.id)}</button>;
+      })}</div></div>)}
+      <h2>Quantity</h2><div className="stepper">
+        <button type="button" className="secondary" disabled={units<=1} onClick={()=>{draft.change(first.id,{quantity:String(units-1)});props.setDirty(true)}}>−</button>
+        <input type="number" aria-label="Units" required min="1" max={available(sourceId)} value={first.quantity}
+          onChange={e=>{draft.change(first.id,{quantity:e.target.value});props.setDirty(true)}}/>
+        <button type="button" className="secondary" disabled={units>=available(sourceId)} onClick={()=>{draft.change(first.id,{quantity:String(units+1)});props.setDirty(true)}}>+</button>
+      </div>
+      <button type="button" className="link" onClick={()=>{draft.change(first.id,{productId:chosen});setSource(sourceId);setDestination(target);setMultiple(true)}}>Add lines or notes</button>
+    </section>
+    <section className="panel"><h2>Preview</h2>
+      <div className="forecast">{[sourceId,target].map((id,i)=><div key={i}>{branches.find(b=>b.id===id)?.name || "Choose branch"}
+        <strong>{available(id)} → {available(id)+(i ? units : -units)}</strong>{i ? "After receipt" : "After dispatch"}</div>)}</div>
+      <p>Move {units} × {catalog.find(row=>row.productId===chosen)?.name} from {branches.find(b=>b.id===sourceId)?.name} to {branches.find(b=>b.id===target)?.name}.</p>
+      {units>available(sourceId) && <p className="notice error">Not enough available stock.</p>}
+      <RequestMessage error={mutation.error}/>
+      <button disabled={!chosen || !sourceId || !target || units<1 || units>available(sourceId) || mutation.busy}>Save transfer draft</button>
+    </section>
+  </form>;
   return <section className="panel editor"><h2>New transfer draft</h2>
     <form onChange={() => props.setDirty(true)} onSubmit={(event) => {
       event.preventDefault();
@@ -177,18 +223,19 @@ export function Transfers(props: ViewProps & Params) {
   const result = useData<Transfer[]>(id ? null : "/transfers?" + query({ branchId: props.branchId }), props.token, props.revision);
   if (id) return <TransferView props={props} id={id} />;
   const canDraft = stockBranches(props.session).filter((branch) => branch.active).length > 1;
-  const editing = canDraft && (adding || (!closed && props.params.get("draft") === "yes"));
+  const editing = canDraft && (adding || !closed);
   const rows = result?.data?.filter((transfer) => !filter || transfer.status === filter);
-  return <>
+  return <div className="transfer-page">
+    {editing && <TransferForm props={props} close={() => {
+      if (props.canDiscard()) { props.setDirty(false); setAdding(false); setClosed(true); }
+    }} />}
+    <section className="panel transfer-history"><h2>Recent movements</h2>
     <div className="toolbar">
       <label>Status<select value={filter} onChange={(event) => setFilter(event.target.value)}>
         <option value="">All transfers</option>{Object.entries(statusLabel).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select></label>
       {!editing && canDraft && <button onClick={() => setAdding(true)}>New transfer</button>}
     </div>
-    {editing && <TransferForm props={props} close={() => {
-      if (props.canDiscard()) { props.setDirty(false); setAdding(false); setClosed(true); }
-    }} />}
     <RequestMessage error={result?.error} loading={!result} />
     {rows?.length === 0 && <p className="notice">No transfers match this view.</p>}
     <div className="cards">{rows?.map((transfer) => <article className="panel record-card" key={transfer.id}>
@@ -197,5 +244,6 @@ export function Transfers(props: ViewProps & Params) {
       <p>{transfer.units} units · {timestamp(transfer.createdAt)}</p>
       <button className="link" onClick={() => props.navigate(transferPath(props.branchId, { transfer: transfer.id }))}>View transfer</button>
     </article>)}</div>
-  </>;
+    </section>
+  </div>;
 }

@@ -150,21 +150,28 @@ export function Patients(props: RouteProps) {
   const base = `/clinical/${props.branchId}`;
   const record = useData<Patient>(props.branchId && id ? `${base}/patients/${id}` : null, props.token, props.revision);
   if (!props.branchId) return <p className="notice">Select an assigned branch to open patient records.</p>;
-  if (!id) return <PatientSearch props={props} base={base} clinical={clinical} canEdit={editable} />;
+  const directory = <PatientSearch props={props} base={base} clinical={clinical} canEdit={editable}
+    selected={id} exam={clinical && tab === "checkups"} />;
+  if (!id) return <>{directory}</>;
   const patient = record?.data;
   const tabs = clinical ? [["overview", "Overview"], ["checkups", "Checkups"], ["prescriptions", "Prescriptions"],
     ["orders", "Orders and payments"], ["documents", "Documents"], ["recalls", "Recalls"]] :
     [["overview", "Overview"], ["orders", "Orders and payments"]];
   return <>
-    <div className="toolbar"><button className="secondary" onClick={() => props.navigate(patientRoute(props.branchId))}>Back to search</button></div>
+    <div className={tab === "checkups" ? "exam-record" : "patient-record"}>
+    {tab !== "checkups" && <aside>{directory}</aside>}
+    <div className="chart-content">
+    {tab === "checkups" && <button className="link back-search" onClick={() => props.navigate(patientRoute(props.branchId,{tab}))}>Back to search</button>}
     <RequestMessage error={record?.error} loading={!record} />
     {patient && <>
-      <section className="panel item-detail"><div className="record-header"><div>
-        <h2>{patientName(patient)}</h2><p>{patient.patientNumber} · {patient.birthDate} · Age {patient.age}</p>
-      </div><span className="badge neutral">Prescription {patient.prescriptionStatus === "none" ? "on file: none" : patient.prescriptionStatus}</span></div>
+      <section className="panel patient-heading">
+        <span className="avatar">{patient.firstName[0]}{patient.lastName[0]}</span>
+        <div><h2>{patientName(patient)}</h2><p>{patient.patientNumber} · {patient.birthDate} · Age {patient.age}</p>
+        {clinical && tab !== "checkups" && patient.profile.notes && <p>{patient.profile.notes}</p>}
+      </div><span className="badge neutral">Prescription {patient.prescriptionStatus === "none" ? "on file: none" : patient.prescriptionStatus}</span>
         {patient.discountEligibility && <p>Discount eligibility on file · {patient.discountEligibility.toUpperCase()}</p>}
       </section>
-      <div className="toolbar" role="group" aria-label="Patient profile views">{tabs.map(([key, label]) =>
+      <div className="toolbar patient-tabs" role="group" aria-label="Patient profile views">{tabs.map(([key, label]) =>
         <button key={key} aria-pressed={key === tab} className={key === tab ? "" : "secondary"}
           onClick={() => props.navigate(patientRoute(props.branchId, { patient: patient.id, tab: key }))}>{label}</button>)}</div>
       {tab === "overview" && <PatientOverview props={props} patient={patient} base={base} editable={editable} />}
@@ -175,6 +182,7 @@ export function Patients(props: RouteProps) {
       {clinical && tab === "recalls" && <Recalls props={props} patient={patient} base={base} />}
       {!tabs.some(([key]) => key === tab) && <p role="alert" className="notice error">This section is unavailable for your role.</p>}
     </>}
+    </div></div>
   </>;
 }
 

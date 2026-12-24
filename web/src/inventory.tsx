@@ -149,26 +149,27 @@ export function Inventory(props: InventoryProps) {
   </>;
 
   return <>
-    <div className="toolbar">
-      <label>Search item or code<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} maxLength={120} placeholder="Name, SKU or barcode" /></label>
-      <label>Category<select value={category} onChange={(event) => setCategory(event.target.value)}>
-        <option value="">All categories</option>{categoryNames.map((name) => <option key={name}>{name}</option>)}
-      </select></label>
-
-      {props.session.actor.owner && !editing && <button onClick={() => setEditing(true)}>Add product</button>}
-    </div>
+    <input className="inventory-search" aria-label="Search item or code" type="search" value={search} onChange={(event) => setSearch(event.target.value)} maxLength={120} placeholder="Search item or code" />
     <div className="cats" role="group" aria-label="Stock filters">
       {[{id:"",name:"All branches"},...branches].map(b => <button key={b.id} aria-pressed={b.id === props.branchId}
         className={b.id === props.branchId ? "" : "secondary"} onClick={() => props.navigate("/inventory?"+query({...browse,branch:b.id}))}>{b.name}</button>)}
       <button className={low ? "" : "secondary"} aria-pressed={low} onClick={() => setLow(!low)}>Low stock only</button>
       <button className="secondary" onClick={() => setMatrix(!matrix)}>{matrix ? "Detailed balances" : "Stock matrix"}</button>
     </div>
-    {editing && <ProductForm props={props} item={null} close={() => { props.setDirty(false); setEditing(false); }} />}
     <RequestMessage error={list?.error} loading={!list} />
     {list?.data && (matrix ? <StockMatrix rows={list.data} low={low} select={selectPosition}
       transferIds={transferBranches.map(b => b.id)} transfer={row => props.navigate("/transfers?" + query({
         branch:row.branchId,destination:row.branchId,draft:"yes",product:row.productId,
       }))} /> : <StockTable rows={list.data.filter(row => !low || row.low)} onSelect={selectPosition} singleBranch={Boolean(props.branchId)} />)}
+    <details className="inventory-tools" open={Boolean(category || editing)}><summary>Catalog controls</summary><div className="toolbar">
+      <label>Category<select value={category} onChange={(event) => setCategory(event.target.value)}>
+        <option value="">All categories</option>{categoryNames.map((name) => <option key={name}>{name}</option>)}
+      </select></label>
+
+      {props.session.actor.owner && !editing && <button onClick={() => setEditing(true)}>Add product</button>}
+    </div>
+    </details>
+    {editing && <ProductForm props={props} item={null} close={() => { props.setDirty(false); setEditing(false); }} />}
   </>;
 }
 

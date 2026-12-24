@@ -42,6 +42,10 @@ export async function verifyRolloutBrowser(browser: Browser, origin: string, db:
       await page.goto(origin + "/patients" + scope + "&patient=" + patient + "&tab=checkups");
       await signIn(page, "Demo Optometrist");
       await page.getByRole("button", { name: "New checkup", exact: true }).click();
+      await page.locator(".refraction").getByLabel("OD sphere (D)", { exact:true }).fill("-1.25");
+      await page.getByLabel("OS distance best corrected", { exact:true }).fill("20/20");
+      await page.getByRole("button",{name:"12 months",exact:true}).click();
+      await page.getByText(/Complete visit record/).click();
       await page.getByLabel("Visit type").selectOption("New exam");
       await page.getByLabel("Chief complaint").fill("Synthetic rollout " + width);
       await reflows(page);
@@ -49,6 +53,10 @@ export async function verifyRolloutBrowser(browser: Browser, origin: string, db:
       await page.getByRole("button", { name: "Finalize checkup", exact: true }).waitFor();
       const visit = new URL(page.url()).searchParams.get("visit");
       assert(visit);
+      const values = (await db.query("SELECT data->'values' AS fields FROM ops.encounter_versions WHERE encounter_id=$1", [visit])).rows[0].fields;
+      assert.equal(values.newODSphere, "-1.25");
+      assert.equal(values.vaDistanceBestcorrectedOS, "20/20");
+      assert.equal(values.followUp, "12");
       assert.equal((await db.query("SELECT data->'values'->>'complaint' AS complaint FROM ops.encounter_versions WHERE encounter_id=$1",
         [visit])).rows[0].complaint, "Synthetic rollout " + width);
       await page.getByRole("button", { name: "Sign out", exact: true }).click();

@@ -123,6 +123,18 @@ export function Workspace({ token, seedSession, signOut }: {
   const labels = [...new Set([...(owner ? ["Owner"] : []),
     ...(selected ? selected.roles : session.branches.flatMap((item) => item.roles)).map((role) => roleNames[role])])];
   const section = route.pathname;
+  const exam = section === "/patients" && route.searchParams.get("tab") === "checkups";
+  const context = selected?.name ?? "All branches";
+  const day = new Intl.DateTimeFormat("en-GB", { weekday:"long", day:"numeric", month:"long", timeZone:"Asia/Manila" }).format(new Date());
+  const subtitles: Record<string,string> = {
+    "/transfers":"Pick an item, then the route. Branch chips show current stock.",
+    "/jobs":context + " · Oldest in each column first",
+    "/analytics":"Revenue and sales across " + context,
+    "/checkout":context + " · Cashier " + session.actor.name,
+    "/shifts":context + " · " + session.actor.name,
+    "/patients":exam ? "Optometrist on duty · " + context : context,
+    "/inventory":context + " · Available stock after reservations",
+  };
 
   function allowLeave() {
     return !dirty.current || window.confirm("Discard your unsaved changes?");
@@ -187,21 +199,22 @@ export function Workspace({ token, seedSession, signOut }: {
     [canManageCounter,"/analytics","Analytics"], [canManageCounter,"/performance","Targets and commissions"], [owner,"/owner-alerts","Owner alerts"],
     [true,"/branches","Branches"], [canReadStock,"/inventory","Inventory"], [canReadLedger,"/purchasing","Purchasing"],
     [canReadLedger,"/transfers","Transfers"], [canReadLedger,"/ledger","Stock ledger"], [canFindPatients,"/patients","Patients"],
-    [canFindPatients,"/handoffs","Prescription handoffs"], [canSchedule,"/appointments","Appointments"],
+    [hasRole(["optometrist"]),"/eye-exams","Eye exams"], [canFindPatients,"/handoffs","Prescription handoffs"], [canSchedule,"/appointments","Appointments"],
     [owner,"/clinical-admin","Clinical settings"], [canCheckout,"/checkout","Sales"],
     [canUseJobs,"/jobs","Job orders"], [canReviewSales,"/sales","Sales and balances"],
     [canReviewSales,"/shifts","Close shift"], [canManageCounter,"/counter-settings","Counter setup"],
     [canReadLedger,"/stock-counts","Stock counts"], [owner,"/prices","Checkout prices"], [true,"/sync","Sync queue"],
   ] as const;
-  const order = ["/dashboard","/analytics","/inventory","/transfers","/patients","/jobs","/checkout","/shifts"];
+  const order = ["/dashboard","/analytics","/inventory","/transfers","/patients","/eye-exams","/jobs","/checkout","/shifts"];
   const primary = order.flatMap((key) => secondary.filter(([visible,path]) => visible && path === key));
   const extra = secondary.filter(([visible,path]) => visible && !order.includes(path));
   const priority = [canCheckout ? "/checkout" : canFindPatients && !hasRole(["dispensing"]) ? "/patients" : canManageCounter ? "/dashboard" : canUseJobs ? "/jobs" : "/inventory",
     canCheckout ? "/jobs" : canManageCounter ? "/shifts" : canSchedule ? "/appointments" : hasRole(["dispensing"]) ? "/patients" : "/stock-counts", "/sync"];
   const phonePrimary = priority.flatMap((path) => secondary.filter((entry) => entry[0] && entry[1] === path));
   function nav(path: string, label: string) {
-    const href = path + (scope ? "?" + scope : "");
-    return <a key={path} href={href} aria-current={section === path ? "page" : undefined}
+    const href = path === "/eye-exams" ? "/patients?" + query({branch:effectiveBranch || clinicianBranch?.id || "",tab:"checkups",
+      patient:section === "/patients" ? route.searchParams.get("patient") || "" : ""}) : path + (scope ? "?" + scope : "");
+    return <a key={path} href={href} aria-current={(exam ? "/eye-exams" : section) === path ? "page" : undefined}
       onClick={(event) => { if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); navigate(href); } }}><Icon path={path} /><span>{label}</span></a>;
   }
 
@@ -246,7 +259,7 @@ export function Workspace({ token, seedSession, signOut }: {
         </div>
       </header>
       <main id="content" data-view={section}>
-        <div className="page-heading"><h1 ref={heading} tabIndex={-1}>{headings[section] ?? "View unavailable"}</h1><p className="eyebrow">{selected?.name ?? "All permitted branches"} · {new Intl.DateTimeFormat("en-PH", { weekday:"long", day:"numeric", month:"long", timeZone:"Asia/Manila" }).format(new Date())}</p></div>
+        <div className="page-heading"><h1 ref={heading} tabIndex={-1}>{exam ? route.searchParams.get("create")==="1" ? "New eye exam" : "Eye exams" : headings[section] ?? "View unavailable"}</h1><p className="eyebrow">{subtitles[section] ?? context + " · " + day}</p></div>
         {message && <p className="notice success" role="status">{message}</p>}
         {refreshed?.error && !localRoute ? <p role="alert" className="notice error">{refreshed.error}</p>
           : notInScope ? <p className="notice error" role="alert">This branch is outside your access.</p>

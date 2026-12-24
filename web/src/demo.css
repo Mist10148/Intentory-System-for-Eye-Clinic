@@ -223,7 +223,8 @@ tbody th {color:var(--ink)}
 @media(min-width:940px) {
   .correction {grid-template-columns:repeat(4,minmax(0,1fr))}
   .correction label:nth-child(-n+8) {background:var(--bg);padding:12px;border-radius:10px}
-  [data-view="/analytics"]>.report-filters[aria-label="Reporting period"] {float:right;margin-top:-70px}
+  [data-view="/analytics"]>.page-heading {max-width:calc(100% - 435px)}
+  [data-view="/analytics"]>.report-filters[aria-label="Reporting period"] {position:relative;float:right;margin-top:-70px}
 }
 @media(max-width:600px) {
   .mobile-mark {width:100%}

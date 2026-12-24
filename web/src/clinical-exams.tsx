@@ -53,21 +53,49 @@ function VisitForm({ args, visit, previous, close }: { args: PatientProps; visit
         "Checkup draft created.", ({ id }) => props.navigate(visitUrl(props, patient.id, id)));
     }
   }
-  return <section className="panel editor"><h2>{visit?.status === "finalized" ? "Amend checkup" : visit ? "Edit checkup draft" : "New checkup"}</h2>
+  const fields = (eye:string) => ["Sphere","Cylinder","Axis","Add"].map(key => "new"+eye+key).concat("vaDistanceBestcorrected"+eye);
+  const grouped = new Set([...fields("OD"),...fields("OS"),"followUp"]);
+  const updateValue = (key:string,value:string) => {
+    setValues(state=>({...state,[key]:value})); props.setDirty(true);
+  };
+  return <section className="exam-editor">{visit && <h2>{visit?.status === "finalized" ? "Amend checkup" : visit ? "Edit checkup draft" : "New checkup"}</h2>}
     <form onSubmit={save} onChange={() => props.setDirty(true)}>
-      <div className="field-grid">
-        <label>Visit date<input type="date" value={visitDate} required readOnly={visit?.status === "finalized"}
-          onChange={(event) => setVisitDate(event.target.value)} /></label>
-        {visit?.status === "finalized" && <label>Amendment reason<input value={reason} maxLength={400} required onChange={(event) => setReason(event.target.value)} /></label>}
-      </div>
       {previous && visit?.status !== "finalized" && <div className="actions"><button type="button" className="secondary" onClick={() => {
         const earlier = Object.fromEntries(newCorrection.map((field) => [field.key, previous.values[field.key] ?? ""]));
         setValues((state) => ({ ...state, ...earlier }));
         props.setDirty(true);
       }}>Copy previous values</button></div>}
+      <section className="panel refraction">
+        <h2>Refraction</h2>
+        {["OD","OS"].map(eye=><div key={eye} className="eye-row">
+          <b>{eye === "OD" ? "Right" : "Left"} ({eye})</b>
+          {fields(eye).map((key,i)=><label key={key}>{["Sphere","Cylinder","Axis","Add","Visual acuity"][i]}
+            <input aria-label={eye+" "+["sphere (D)","cylinder (D)","axis (°)","add (D)","distance best corrected"][i]}
+              value={String(values[key] ?? "")} placeholder={i===2?"1–180":i===4?"20/20":"0.00"}
+              inputMode={i===2?"numeric":i===4?"text":"decimal"} onChange={event=>updateValue(key,event.target.value)} />
+            <small>{previous?.values[key] || "—"}</small>
+          </label>)}
+          <small>Previous</small>
+        </div>)}
+      </section>
+      <section className="panel recommendations"><h2>Recommendation</h2>
+        <div className="cats">{["Progressive lenses","Single vision lenses","Contact lenses"].map(lens=>
+          <button type="button" key={lens} aria-pressed={values.newLens===lens} className={values.newLens===lens?"":"secondary"}
+            onClick={()=>updateValue("newLens",values.newLens===lens?"":lens)}>{lens}</button>)}</div>
+        <b>Next exam</b>
+        <div className="segmented">{["6","12","24"].map(month=>
+          <button type="button" key={month} aria-pressed={values.followUp===month}
+            onClick={()=>updateValue("followUp",values.followUp===month?"":month)}>{month} months</button>)}</div>
+      </section>
+      <details className="panel editor" open={Boolean(visit)}><summary>Complete visit record · history, measurements and diagnoses</summary>
+      <div className="field-grid">
+        <label>Visit date<input type="date" value={visitDate} required readOnly={visit?.status === "finalized"}
+          onChange={(event) => setVisitDate(event.target.value)} /></label>
+        {visit?.status === "finalized" && <label>Amendment reason<input value={reason} maxLength={400} required onChange={(event) => setReason(event.target.value)} /></label>}
+      </div>
       {examSections.map((section) => <fieldset key={section.title} className="document-line clinical-group">
         <legend>{section.title}</legend>
-        <div className={section.title === "New correction" || section.title === "Old correction" ? "field-grid correction" : "field-grid"}>{section.fields.map((field) => <ExamInput key={field.key} field={field} value={values[field.key]}
+        <div className={section.title === "New correction" || section.title === "Old correction" ? "field-grid correction" : "field-grid"}>{section.fields.filter(field=>!grouped.has(field.key)).map((field) => <ExamInput key={field.key} field={field} value={values[field.key]}
           update={(value) => setValues((state) => ({ ...state, [field.key]: value }))} />)}</div>
       </fieldset>)}
       <fieldset className="document-line clinical-group"><legend>Diagnoses</legend>
@@ -98,6 +126,7 @@ function VisitForm({ args, visit, previous, close }: { args: PatientProps; visit
         }}>Add diagnosis</button>
       </fieldset>
       <p className="muted">Upload visit attachments from the saved checkup or Documents tab.</p>
+      </details>
       <RequestMessage error={mutation.error} />
       <div className="actions"><button disabled={mutation.busy}>{visit?.status === "finalized" ? "Save amendment" : "Save checkup"}</button>
         <button type="button" className="secondary" onClick={close}>Cancel</button></div>
@@ -255,9 +284,13 @@ function ExamComparison({ props, base, data }: { props: ViewProps; base: string;
 export function Checkups({ args, visitId }: { args: PatientProps; visitId?: string }) {
   const { props, patient, base } = args;
   const data = useData<Visits>(base + `/patients/${patient.id}/encounters`, props.token, props.revision);
-  const [adding, setAdding] = useState(false);
+  const adding = new URLSearchParams(location.search).get("create") === "1";
+  const setAdding = (create:boolean) => props.navigate(patientRoute(props.branchId,{patient:patient.id,tab:"checkups",create:create?"1":""}));
   const [comparison, setComparison] = useState(false);
   const prior = data?.data?.visits.find((visit) => visit.id !== visitId && visit.status === "finalized")?.data;
+  if (adding) return <VisitForm args={args} previous={prior} close={() => {
+    if (props.canDiscard()) { props.setDirty(false); setAdding(false); }
+  }} />;
   if (visitId) return <VisitView args={args} id={visitId} prior={prior} />;
   return <>
     <div className="toolbar">
@@ -265,9 +298,6 @@ export function Checkups({ args, visitId }: { args: PatientProps; visitId?: stri
       {data?.data?.visits.some((visit) => visit.status === "finalized") && <button className="secondary" onClick={() => setComparison(!comparison)}>
         {comparison ? "Hide comparison" : "Compare checkups"}</button>}
     </div>
-    {adding && <VisitForm args={args} previous={prior} close={() => {
-      if (props.canDiscard()) { props.setDirty(false); setAdding(false); }
-    }} />}
     <RequestMessage error={data?.error} loading={!data} />
     {comparison && data?.data && <ExamComparison props={props} base={base} data={data.data} />}
     {data?.data?.visits.length === 0 && <p className="notice">No checkups recorded.</p>}
@@ -281,18 +311,19 @@ export function Checkups({ args, visitId }: { args: PatientProps; visitId?: stri
 
 export function PrescriptionList(args: PatientProps) {
   const { props, patient, base } = args;
+  const history = useData<Visits>(base + "/patients/"+patient.id+"/encounters",props.token,props.revision);
   const rx = useData<Rx[]>(base + `/patients/${patient.id}/prescriptions`, props.token, props.revision);
   const mutation = useSave(props);
   const [printing, setPrinting] = useState("");
   return <>
     <RequestMessage error={rx?.error ?? mutation.error} loading={!rx} />
     {rx?.data?.length === 0 && <p className="notice">No prescriptions issued.</p>}
-    <div className="document-lines">{rx?.data?.map((record, index) => <article className="panel record-card" key={record.id}>
-      <div className="record-header"><h2>Prescription · v{record.version}</h2>
+    <div className="document-lines">{rx?.data?.map((record, index) => <article className="panel record-card rx-card" key={record.id}>
+      <div className="record-header"><h2>Spectacle prescription · v{record.version}</h2>
         <span className={record.valid ? "badge" : "badge down"}>{record.valid ? "Valid" : "Expired"}</span></div>
       <p>{record.issuerName} · {record.issuerLicense} · Valid through {record.validUntil}</p>
       <p className="muted">Follow-up {record.followUpDue} · Checkup version {record.encounterVersion}</p>
-      <RxValues snapshot={record.snapshot} />
+      <RxValues snapshot={record.snapshot} compact />
       <div className="actions">
         <button className="secondary" onClick={() => setPrinting(record.id)}>Open printable slip</button>
         {index === 0 && record.valid && <button disabled={mutation.busy} onClick={() =>
@@ -306,23 +337,30 @@ export function PrescriptionList(args: PatientProps) {
         </button>}
       </div>
     </article>)}</div>
+    <section className="panel visit-log"><h2>Visit history</h2>
+      <RequestMessage error={history?.error} loading={!history}/>
+      {history?.data?.visits.map(visit=><p key={visit.id}>{visit.visitDate} · <button className="link"
+        onClick={()=>props.navigate(visitUrl(props,patient.id,visit.id))}>{visit.data.values.visitType || "Eye exam"} · {visit.status}</button></p>)}
+      {history?.data?.visits.length===0 && <p>No visits recorded.</p>}
+    </section>
     {printing && <PrintSlip key={printing} args={args} id={printing} close={() => setPrinting("")} />}
   </>;
 }
 
-export function RxValues({ snapshot }: { snapshot: ExamValues }) {
+export function RxValues({ snapshot,compact }: { snapshot: ExamValues; compact?:boolean }) {
+  const measurements = <dl className="profile-values">{newCorrection.filter(field=>Boolean(snapshot[field.key])).map(field=><div key={field.key}><dt>{field.label}</dt><dd>{snapshot[field.key]}</dd></div>)}</dl>;
   return <>
     <div className="lenses" aria-hidden="true">
       {["OD","OS"].map(eye => <div key={eye}>
         <b>{eye === "OD" ? "Right eye" : "Left eye"} ({eye})</b>
         <div className="lens"><strong>{snapshot["new"+eye+"Sphere"] || "—"}</strong>
-          <span>Sphere (D)</span>
-          <span>Cyl {snapshot["new"+eye+"Cylinder"] || "—"} · Axis {snapshot["new"+eye+"Axis"] || "—"}</span>
+          <span>{snapshot["new"+eye+"Cylinder"] || "—"} × {snapshot["new"+eye+"Axis"] || "—"}°</span>
+          <span>Add {snapshot["new"+eye+"Add"] || "—"}</span>
         </div>
       </div>)}
     </div>
-    <dl className="profile-values">{newCorrection.filter((field) => Boolean(snapshot[field.key])).map((field) => <div key={field.key}>
-    <dt>{field.label}</dt><dd>{snapshot[field.key]}</dd></div>)}</dl></>;
+    <p className="lens-caption">Sphere on top, then cylinder × axis, then near add</p>
+    {compact ? <details><summary>All measurements</summary>{measurements}</details> : measurements}</>;
 }
 
 function PrintSlip({ args, id, close }: { args: PatientProps; id: string; close: () => void }) {

@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { api, query, useData, write } from "./api";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 
@@ -122,14 +122,23 @@ export function ProfileForm({ props, base, patient, clinical, close }: {
   </section>;
 }
 
-export function PatientSearch({ props, base, clinical, canEdit }: { props: ViewProps; base: string; clinical: boolean; canEdit: boolean }) {
+export function PatientSearch({ props, base, clinical, canEdit, selected, exam }: { selected?:string; exam?:boolean; props: ViewProps; base: string; clinical: boolean; canEdit: boolean }) {
   const [term, setTerm] = useState("");
   const [rows, setRows] = useState<PatientSummary[]>();
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    api<PatientSummary[]>(base + "/patients/search", props.token, {...write("POST",{search:""}),signal:controller.signal})
+      .then(result=>{ if (!controller.signal.aborted) setRows(result); })
+      .catch(problem=>{if (!controller.signal.aborted) setError(problem.message);})
+      .finally(()=>{if (!controller.signal.aborted) setLoading(false);});
+    return () => controller.abort();
+  },[base,props.token]);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   return <>
-    <form className="toolbar" onSubmit={async (event) => {
+    <form className="toolbar patient-search" onSubmit={async (event) => {
       event.preventDefault();
       setLoading(true);
       setError("");
@@ -137,7 +146,7 @@ export function PatientSearch({ props, base, clinical, canEdit }: { props: ViewP
       catch (problem) { setRows(undefined); setError(problem instanceof Error ? problem.message : "Search failed."); }
       finally { setLoading(false); }
     }}>
-      <label>Search name, patient ID or birth date<input type="search" value={term} maxLength={120} onChange={(event) => setTerm(event.target.value)} /></label>
+      <label><input type="search" aria-label="Search name, patient ID or birth date" placeholder="Name, ID or date of birth" value={term} maxLength={120} onChange={(event) => setTerm(event.target.value)} /></label>
       <button disabled={loading}>Search</button>
       {canEdit && !adding && <button type="button" className="secondary" onClick={() => setAdding(true)}>Add patient</button>}
     </form>
@@ -146,11 +155,11 @@ export function PatientSearch({ props, base, clinical, canEdit }: { props: ViewP
       if (props.canDiscard()) { props.setDirty(false); setAdding(false); }
     }} />}
     {rows?.length === 0 && <p className="notice">No matching patients in this branch.</p>}
-    <div className="patient-list">{rows?.map((row) => <article className="panel record-card" key={row.id}>
-      <span className="avatar" aria-hidden="true">{patientName(row).slice(0,1)}</span>
-      <h2>{patientName(row)}</h2><p>{row.patientNumber} · {row.birthDate}</p>
-      <button className="link" onClick={() => props.navigate(patientRoute(props.branchId, { patient: row.id }))}>Open profile</button>
-    </article>)}</div>
+    <div className="patient-list">{rows?.map(row => <button key={row.id} type="button" className="patient-choice"
+      aria-pressed={selected === row.id} onClick={()=>props.navigate(patientRoute(props.branchId,{patient:row.id,tab:exam?"checkups":clinical?"prescriptions":"overview"}))}>
+      <span className="avatar" aria-hidden="true">{row.firstName[0]}{row.lastName[0]}</span>
+      <span><strong>{patientName(row)}</strong><small>{row.patientNumber} · born {row.birthDate}</small></span>
+    </button>)}</div>
   </>;
 }
 

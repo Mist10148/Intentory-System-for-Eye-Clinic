@@ -271,6 +271,11 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
               <strong>{kind === "balances" ? pesos(value) : quantity.format(value)}</strong>
               <span className="dashboard-attention-destination">{destination} <span aria-hidden="true">→</span></span>
             </ReportLink></li>)}</ul>}
+          {report.reorder.slice(0,4).map(row=><div className="attention-row" key={row.branchId+row.productId}>
+            <span className="badge low">{row.units ? "Low stock" : "Out of stock"}</span>
+            {row.name} · {row.units} left
+            <div>{report.branches.find(b=>b.id===row.branchId)?.name}</div>
+          </div>)}
         </section>
         </div>
         <div className="overview-row">

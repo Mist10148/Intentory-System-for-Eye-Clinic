@@ -74,9 +74,10 @@ export function TenderFields({ tender, onTender, amount, showAmount = false, acc
   const [cashReceived, setCashReceived] = useState("");
   if (accountKind) choices.push(accountKind);
   return <div className="counter-fields">
-    <label>Tender<select name="tender" value={tender} onChange={(event) => onTender(event.target.value as Tender)}>
-      {choices.map((key) => <option key={key} value={key}>{tenderNames[key]}</option>)}
-    </select></label>
+    <div className="full"><b>Payment method</b><div className="segmented">
+      {choices.map(key=><button key={key} type="button" aria-pressed={key===tender}
+        onClick={()=>onTender(key)}>{tenderNames[key]}</button>)}
+    </div><input type="hidden" name="tender" value={tender}/></div>
     {showAmount && <label>Payment amount (PHP)<input name="amount" {...pesosInput} min=".01" max={(amount / 100).toFixed(2)} required
       value={enteredAmount} onChange={(event) => setEnteredAmount(event.target.value)} /></label>}
     {tender === "cash"

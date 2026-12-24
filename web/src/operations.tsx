@@ -7,7 +7,7 @@ import { money, timestamp } from "./procurement";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 import type { useOfflineSync } from "./offline-sync";
 import { CheckoutPayment, type CheckoutLine, type CounterSettings } from "./checkout-payment";
-import { counterPath, counterRoute } from "./counter-forms";
+import { counterPath, counterRoute, tenderNames, type Tender } from "./counter-forms";
 
 export type Sync = ReturnType<typeof useOfflineSync>;
 type OperationView = ViewProps & { sync: Sync };
@@ -116,6 +116,7 @@ export function Checkout(props: OperationView & { handoffId?: string }) {
   const [scanStatus, setScanStatus] = useState("");
   const [reloadPrices, setReloadPrices] = useState(false);
   const [lastCheckout, setLastCheckout] = useState<CheckoutView>();
+  const [initialTender,setInitialTender] = useState<Tender>("cash");
   const [advanced, setAdvanced] = useState(Boolean(props.handoffId));
   const [awaitingCheckout, setAwaitingCheckout] = useState(false);
   const scan = useRef<HTMLInputElement>(null);
@@ -207,7 +208,7 @@ export function Checkout(props: OperationView & { handoffId?: string }) {
   }
 
   return <>
-    {checkout?.offlineEnabled && shift && <Setup mode="sale" enrolled={enrolled} online={online} />}
+
     {!online && enrolled.scope && shift && <p className="notice">Using branch snapshot from {timestamp(enrolled.scope.capturedAt)}. Stock is checked when the sale syncs.</p>}
     {props.sync.connection === "offline" && !shift && <p className="notice">Reconnect and prepare this device with an open cash shift before accepting cash.</p>}
     <RequestMessage error={data?.error || error || mutation.error} loading={online && !data} />
@@ -216,10 +217,10 @@ export function Checkout(props: OperationView & { handoffId?: string }) {
       onClick={() => void mutation.save(base(props) + "/shifts","POST",undefined,"Cash shift opened.")}>Open cash shift</button></div>}
     {shift && (checkout?.checkoutEnabled || !online) && <div className="checkout-layout">
       <section className="panel">
-        <div className="record-header"><h2>{advanced ? "New order" : "Walk-in cash sale"}</h2>
+        <div className="record-header"><h2>Products</h2>
           {online && settings?.data?.enabled && !props.handoffId && <button type="button" className="secondary" disabled={awaitingCheckout} onClick={() => {
             if (advanced && items.some((item) => item.reserved)) { setError("Remove reserved items before switching to walk-in cash."); return; }
-            setAdvanced(!advanced);
+            setInitialTender("cash"); setAdvanced(!advanced);
           }}>{advanced ? "Walk-in cash" : "Patient, job or other tender"}</button>}
         </div>
         <form className="toolbar scan-form" onSubmit={(event) => {
@@ -235,7 +236,7 @@ export function Checkout(props: OperationView & { handoffId?: string }) {
           if (setQuantity(item, (cart[item.id]?.quantity ?? 0) + 1)) { setSearch(""); setScanStatus(`Added ${item.sku}.`); }
           scan.current?.focus(); scan.current?.select();
         }}>
-          <label>Scan barcode or search<input ref={scan} type="search" value={search} autoComplete="off"
+          <label><input aria-label="Scan barcode or search" placeholder="Scan or type an item code, then press Enter" ref={scan} type="search" value={search} autoComplete="off"
             onChange={(event) => { setSearch(event.target.value); setScanStatus(""); setError(""); }} /></label>
           <button className="secondary" disabled={awaitingCheckout}>Add exact code</button>
         </form>
@@ -249,10 +250,10 @@ export function Checkout(props: OperationView & { handoffId?: string }) {
         {matches.length > 80 && <p className="muted">Showing 80 of {matches.length} matches. Search or filter to find another item.</p>}
         <div className="document-lines">{matches.slice(0, 80).map((item) => <article className="document-line record-header" key={item.id}>
           {item.category && <ProductIcon category={item.category} />}
-          <div className="product-info"><strong>{item.name}</strong><p>{item.sku} · {item.onHand-item.reserved} available{online ? "" : " in snapshot"}</p></div>
+          <div className="product-info"><strong>{item.name}</strong><p>{item.sku} · {item.onHand-item.reserved} in stock{cart[item.id] ? " · "+cart[item.id].quantity+" in order" : ""}{online ? "" : " in snapshot"}</p></div>
           <strong>{money(item.unitPrice ?? 0)}</strong>
-          <div className="product-actions"><button className="secondary" disabled={awaitingCheckout || item.onHand-item.reserved <= (cart[item.id]?.quantity ?? 0)}
-            onClick={() => { if (setQuantity(item,(cart[item.id]?.quantity ?? 0)+1)) setScanStatus(`Added ${item.sku}.`); }}>Add {item.sku}</button>
+          <div className="product-actions"><button aria-label={"Add "+item.sku} className="secondary" disabled={awaitingCheckout || item.onHand-item.reserved <= (cart[item.id]?.quantity ?? 0)}
+            onClick={() => { if (setQuantity(item,(cart[item.id]?.quantity ?? 0)+1)) setScanStatus(`Added ${item.sku}.`); }}>Add</button>
             {canCheckOtherStock && online && <button className="link" aria-expanded={alternateProduct === item.id}
               onClick={() => setAlternateProduct(alternateProduct === item.id ? "" : item.id)}>Other branch stock</button>}</div>
           {alternateProduct === item.id && <div className="full-width" aria-label={`Other branch stock for ${item.sku}`}>
@@ -263,16 +264,19 @@ export function Checkout(props: OperationView & { handoffId?: string }) {
         </article>)}</div>
       </section>
       <section className="panel cart-pane" aria-label="Cart">
-        <h2 tabIndex={-1} ref={cartHeading}>Order review</h2>
+        <h2 tabIndex={-1} ref={cartHeading}>Order summary</h2>
         {items.length === 0 && <p className="muted">The cart is empty.</p>}
-        {items.map(({product,quantity,reserved}) => <div className="document-line" key={product.id}><strong>{product.name}</strong>
-          <div className="actions"><label>Units · {product.sku}<input type="number" min={1} disabled={awaitingCheckout} max={products.find((item) => item.id === product.id)?.onHand ?? 999999} value={quantity}
+        {items.map(({product,quantity,reserved}) => <div className="cart-line" key={product.id}><div><strong>{product.name}</strong><small>{money(product.unitPrice ?? 0)} each</small></div>
+          <div className="actions"><div className="stepper">
+            <button className="secondary" aria-label={"Decrease "+product.sku} disabled={awaitingCheckout || quantity<=1} onClick={()=>setQuantity(product,quantity-1)}>−</button>
+            <input aria-label={"Units · "+product.sku} type="number" min={1} disabled={awaitingCheckout} max={products.find((item) => item.id === product.id)?.onHand ?? 999999} value={quantity}
             onChange={(event) => { const next = Number(event.target.value); if (Number.isInteger(next) && next > 0 && next <= 999999) setQuantity(product,next); }} />
-          </label>{advanced && <label>Fulfillment<select disabled={awaitingCheckout} value={reserved ? "job" : "retail"}
+            <button className="secondary" aria-label={"Increase "+product.sku} disabled={awaitingCheckout} onClick={()=>setQuantity(product,quantity+1)}>+</button>
+          </div>{advanced && <label>Fulfillment<select disabled={awaitingCheckout} value={reserved ? "job" : "retail"}
             onChange={(event) => setQuantity(product, quantity, event.target.value === "job")}>
             <option value="retail">Issue at sale</option><option value="job">Reserve for pickup</option>
           </select></label>}
-          <button className="secondary" disabled={awaitingCheckout} aria-label={`Remove ${product.sku}`} onClick={() => {
+          <button className="link" disabled={awaitingCheckout} aria-label={`Remove ${product.sku}`} onClick={() => {
             setRemoved({ product, quantity, reserved }); setQuantity(product,0);
           }}>Remove</button></div>
         </div>)}
@@ -280,9 +284,16 @@ export function Checkout(props: OperationView & { handoffId?: string }) {
           if (setQuantity(removed.product, removed.quantity + (cart[removed.product.id]?.quantity ?? 0), removed.reserved)) setRemoved(undefined);
         }}>Undo remove</button></p>}
         <p><strong>{advanced ? "Cart subtotal" : "Total"} {money(total)}</strong></p>
-        {advanced ? <CheckoutPayment props={props} settings={settings?.data} items={items} shift={shift}
+        {advanced ? <CheckoutPayment initialTender={initialTender} props={props} settings={settings?.data} items={items} shift={shift}
           handoffId={props.handoffId ?? ""} online={online} clear={clear} setAwaitingCheckout={setAwaitingCheckout} /> :
           items.length > 0 && <form onSubmit={(event) => { event.preventDefault(); void pay(); }}>
+          {online && settings?.data?.enabled && <>
+            <b>Payment method</b>
+            <div className="segmented">{(["cash","card","ewallet"] as const).map(method=>
+              <button key={method} type="button" aria-pressed={method==="cash"} disabled={busy || mutation.busy || mutation.uncertain}
+                onClick={()=>{if(method!=="cash"){setInitialTender(method);setAdvanced(true);}}}>{tenderNames[method]}</button>)}</div>
+          </>}
+          <div className="due-now">Due now<strong>{money(total)}</strong></div>
           <label>Cash received (PHP)<input {...moneyInput} value={cash} onChange={(event) => { setCash(event.target.value); props.setDirty(true); }} /></label>
           <p>Change {money(Math.max(0,inCentavos(cash)-total))}</p>
           <RequestMessage error={error || mutation.error} />
@@ -297,6 +308,7 @@ export function Checkout(props: OperationView & { handoffId?: string }) {
           cartHeading.current?.focus({ preventScroll:true });
         }}>Review order</button></div>}
     </div>}
+    {checkout?.offlineEnabled && shift && <Setup mode="sale" enrolled={enrolled} online={online} />}
     {online && <div className="toolbar"><button className="secondary" onClick={() => props.navigate(counterRoute("/shifts", props.branchId))}>Open shift workspace</button></div>}
     {checkout?.sales.length ? <section className="panel"><h2>Recent posted sales</h2><ul>{checkout.sales.map((sale) =>
       <li key={sale.id}>{timestamp(sale.createdAt)} · {money(sale.total)} · <button className="link" onClick={() => setPrintId(sale.id)}>Open sale summary</button></li>)}</ul></section> : null}
