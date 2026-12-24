@@ -1,5 +1,7 @@
 # Offline checkout, stock counts and multi-branch sync plan
 
+Staff and owners should read [what works offline](OFFLINE-BEHAVIOR.md) first. This page covers how it is built.
+
 ## Scope and dependency
 
 An enrolled counter can save a supported sale during an outage and sync when the open or reopened app can reach the API again. Phase 4 supplies sales, stock and tender posting, and shift close. AWS remains the hosted deployment target. PostgreSQL behind the API remains the authoritative ledger.
