@@ -12,6 +12,11 @@ const movementNames: Record<string, string> = {
   purchase_receipt: "Purchase receipt", transfer_dispatch: "Transfer dispatch", transfer_receipt: "Transfer receipt",
 };
 
+// Sales and pickups post as stock issues; the reason says which one it was.
+const movementName = ({ kind, reason }: Movement) => kind === "issue" && /sale|checkout/i.test(reason) ? "Sale"
+  : kind === "issue" && /pickup/i.test(reason) ? "Job pickup" : movementNames[kind] || kind;
+const plainReference = (reference: string) => reference.replace(/^(SALE-|COUNT-)?([0-9a-f]{8})-[0-9a-f-]{27}$/i, (_, __, start: string) => "Ref " + start.toUpperCase());
+
 function ProductForm({ props, item, close }: { props: ViewProps; item: Stock | null; close: () => void }) {
   const mutation = useSave(props);
   return <section className="panel editor">
@@ -276,21 +281,21 @@ export function Ledger(props: InventoryProps) {
     {list?.data && list.data.entries.length > 0 && <>
       <div className="stock-cards">{list.data.entries.map((entry) => <article className="panel record-card" key={entry.id}>
         <h2>{entry.name}</h2><p>{entry.sku} · {entry.branchName}</p>
-        <p><strong>{entry.delta > 0 ? "+" : ""}{entry.delta}</strong> · {movementNames[entry.kind] || entry.kind}</p>
-        <p>{dates.format(new Date(entry.createdAt))} · {entry.actor}</p><p>{entry.reference} · {entry.reason}</p>
-        {entry.correctsId && <p>Corrects {entry.correctsId}</p>}
+        <p><strong>{entry.delta > 0 ? "+" : ""}{entry.delta}</strong> · {movementName(entry)}</p>
+        <p>{dates.format(new Date(entry.createdAt))} · {entry.actor}</p><p>{[plainReference(entry.reference), entry.reason].filter(Boolean).join(" · ")}</p>
+        {entry.correctsId && <p>Corrects an earlier movement</p>}
         {props.session.branches.find(({ id }) => id === entry.branchId)?.active &&
           <button className="link" onClick={() => props.navigate("/inventory?" + query({
             branch: entry.branchId, item: entry.productId, position: entry.branchId, corrects: entry.id,
           }))}>Correct movement</button>}
       </article>)}</div>
       <div className="table-region branch-stock-table" role="region" aria-label="Stock movements" tabIndex={0}>
-        <table><thead><tr><th scope="col">Item and branch</th><th scope="col">Movement</th><th scope="col">Units</th><th scope="col">Date and actor</th><th scope="col">Reference and reason</th><th scope="col">Action</th></tr></thead>
+        <table><thead><tr><th scope="col">Item and branch</th><th scope="col">Movement</th><th scope="col">Units</th><th scope="col">Date and person</th><th scope="col">Reference and reason</th><th scope="col">Action</th></tr></thead>
           <tbody>{list.data.entries.map((entry) => <tr key={entry.id}>
             <th scope="row">{entry.name}<small>{entry.sku} · {entry.branchName}</small></th>
-            <td>{movementNames[entry.kind] || entry.kind}</td><td className="number">{entry.delta > 0 ? "+" : ""}{entry.delta}</td>
+            <td>{movementName(entry)}</td><td className="number">{entry.delta > 0 ? "+" : ""}{entry.delta}</td>
             <td>{dates.format(new Date(entry.createdAt))}<small>{entry.actor}</small></td>
-            <td>{entry.reference}<small>{entry.reason}</small>{entry.correctsId && <small>Corrects {entry.correctsId}</small>}</td>
+            <td>{plainReference(entry.reference)}<small>{entry.reason}</small>{entry.correctsId && <small>Corrects an earlier movement</small>}</td>
             <td>{props.session.branches.find(({ id }) => id === entry.branchId)?.active &&
               <button className="link" onClick={() => props.navigate("/inventory?" + query({ branch: entry.branchId, item: entry.productId, position: entry.branchId, corrects: entry.id }))}>Correct movement</button>}</td>
           </tr>)}</tbody>

@@ -189,6 +189,12 @@ export async function verifyDashboardBrowser(browser: Browser, origin: string, d
         const targetRows = page.getByRole("table", { name: "Branch and cashier sales targets" });
         await targetRows.waitFor();
         assert.equal(await targetRows.getByText(/Pavia/).count(), 0);
+        await page.getByLabel("Target branch").selectOption(fixture.id);
+        await page.getByLabel("Target (PHP)", { exact: true }).fill("1500.50");
+        await page.getByRole("button", { name: "Save target" }).click();
+        await page.getByText("Monthly target saved.").waitFor();
+        assert.equal((await db.query("SELECT target::int FROM ops.sales_targets WHERE branch_id=$1 AND staff_id IS NULL ORDER BY month DESC LIMIT 1", [fixture.id])).rows[0].target,
+          150050, "Targets are typed in pesos and kept in centavos");
         await page.goto(origin + "/dashboard?" + original);
         await page.getByRole("heading", { name: "Stock health" }).waitFor();
         await page.route(request, async (route) => {

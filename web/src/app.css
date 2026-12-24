@@ -834,3 +834,11 @@ button.sort:hover:not(:disabled) {background:none;color:var(--ink);text-decorati
 .recommendations .field-label {margin:16px 0 8px;font-size:13px;font-weight:600;color:var(--muted)}
 .exam-save {min-height:52px;padding:0 28px;font-size:16px}
 .exam-saved .actions {margin-top:10px}
+
+/* Checkout prices */
+.price-list form {display:grid;grid-template-columns:minmax(0,1fr) 140px auto;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--border)}
+.price-list form:first-child {border-top:0}
+.price-list small {display:block;color:var(--muted);font:13px var(--mono)}
+.price-list input {margin:0;text-align:right}
+@media(max-width:600px) { .price-list form {grid-template-columns:minmax(0,1fr) auto} .price-list form>div {grid-column:1/-1} }
+main>label {margin-bottom:16px}
