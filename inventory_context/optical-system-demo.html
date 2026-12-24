@@ -294,6 +294,13 @@ h2{font-size:16px;font-weight:700;text-transform:none;letter-spacing:-.005em}
 .lrow-bar i{background:#3d5190}
 .topbar{justify-content:flex-end}
 @media (max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi .v{font-size:24px}.kpi{padding:16px}}
+
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+.fld{display:flex;flex-direction:column;gap:6px}.fld label,.lblx{font-weight:600;font-size:14px}
+.req{font-weight:500;color:var(--muted);font-size:12px;margin-left:8px}
+.ferr{color:#a12626;font-size:13.5px;font-weight:600}
+textarea.search{min-height:92px;padding:12px 14px;resize:vertical;font:inherit;min-width:0}
+.search[aria-invalid=true]{border-color:#e5484d;background:#fff5f5}
 </style>
 </head>
 <body>
@@ -326,13 +333,18 @@ const PAT=[
  {id:'P-08877',n:'Daniel Reyes',dob:'02 Aug 1974',meta:'52, male, patient since 2019',note:'Reports eye strain on screens. Blue-light coating recommended.',date:'28 Nov 2026',rx:[['OD','-2.50','-1.00','90','+2.25'],['OS','-2.25','-0.75','85','+2.25']],pd:'64 mm',visits:[['28 Nov 26','Eye exam, new glasses prescribed'],['14 Nov 25','Frame adjustment']],order:'JO-1036 · Blue-light lenses in round frame',oid:'JO-1036',valid:['p-ok','Valid until 28 Nov 2028']},
  {id:'P-12054',n:'Aisha Khan',dob:'21 Jan 2017',meta:'9, female, patient since 2025',note:'Myopia follow-up every 6 months. Parent contact on file.',date:'02 Dec 2026',rx:[['OD','-1.75','0.00','-','-'],['OS','-1.50','-0.25','180','-']],pd:'54 mm',visits:[['02 Dec 26','Eye exam, prescription updated'],['04 Jun 26','Eye exam']],order:'JO-1040 · Single vision in flexible frame',oid:'JO-1040',valid:['p-info','Recheck due 02 Jun 2027']},
  {id:'P-04410',n:'Pedro Cruz',dob:'09 Nov 1965',meta:'61, male, patient since 2016',note:'Has not returned since the last exam. Bifocal wearer.',date:'05 Sep 2024',rx:[['OD','-3.00','-0.50','100','+2.50'],['OS','-3.25','-0.75','80','+2.50']],pd:'66 mm',visits:[['05 Sep 24','Eye exam, bifocals prescribed'],['11 Aug 22','Eye exam']],order:'JO-1031 · Bifocal lenses in metal frame',oid:'JO-1031',valid:['p-late','Expired 05 Sep 2026'],recall:true}];
-const ROLES={owner:{l:'Owner',nav:['dash','analytics','inv','stock','pat','orders','pos','shift'],home:'dash',br:'All 4 branches'},counter:{l:'Counter staff',nav:['pos','inv','stock','orders','shift'],home:'pos',br:'Main Street'},optom:{l:'Optometrist',nav:['pat','exam','orders'],home:'pat',br:'Main Street'}};
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fdate=iso=>{if(!iso)return '';const[y,m,d]=iso.split('-');return `${d} ${MON[+m-1]} ${y}`};
+const ageOf=iso=>{const[y,m,d]=iso.split('-').map(Number);let a=2026-y;if(12<m||(12===m&&19<d))a--;return a};
+const metaOf=p=>[p.dobI?ageOf(p.dobI):'',p.sex?p.sex.toLowerCase():'',`patient since ${p.since}`].filter(Boolean).join(', ');
+[['1972-03-14','Female','+00 100 000 101','maria.santos@example.com','Main Street, Quezon City',2021],['1974-08-02','Male','+00 100 000 102','','Harbor Road, Quezon City',2019],['2017-01-21','Female','+00 100 000 103','','North Avenue, Quezon City',2025],['1965-11-09','Male','+00 100 000 104','','Riverside Lane, Quezon City',2016]].forEach((a,i)=>{const p=PAT[i];Object.assign(p,{dobI:a[0],sex:a[1],phone:a[2],email:a[3],address:a[4],since:a[5],contact:i===2?'Parent: Samira Khan, +00 100 000 133':''});p.dob=fdate(p.dobI);p.meta=metaOf(p)});
+const ROLES={owner:{l:'Owner',nav:['dash','analytics','inv','stock','pat','exam','orders','pos','shift'],home:'dash',br:'All 4 branches'},counter:{l:'Counter staff',nav:['pos','inv','stock','orders','shift'],home:'pos',br:'Main Street'},optom:{l:'Optometrist',nav:['pat','exam','orders'],home:'pat',br:'Main Street'}};
 const NAVL={dash:'Dashboard',analytics:'Analytics',pos:'Sales',inv:'Inventory',stock:'Transfers',pat:'Patients',exam:'Eye exams',orders:'Job orders',shift:'Close shift'};
 const TITLE={dash:'Dashboard',analytics:'Analytics',pos:'New sale',inv:'Inventory',stock:'Stock transfers',pat:'Patient records',exam:'New eye exam',orders:'Job orders',shift:'Close shift'};
 const S={screen:'dash',role:'owner',cart:{0:1,3:1},deposit:true,pay:'Cash',sold:false,saleMsg:'',cust:0,br:'all',low:false,q:'',scan:'',scanMsg:'',pq:'',
  stock:ITEMS.map(i=>i[3].slice()),tr:{item:1,from:1,to:2,qty:1},
  log:[['Today 09:12','Stock in: 24 × Blue-light lens blank 1.56 at Harbor Mall'],['Yesterday 16:40','Transfer: 3 × Hard case, navy from Harbor Mall to Riverside']],
- pat:0,recall:false,toast:null,
+ pat:0,ep:3,pform:null,pmsg:'',recall:false,toast:null,
  exam:{od:['','','','',''],os:['','','','',''],err:'',bad:[],saved:false,recs:{'Progressive lenses':false,'Single vision lenses':false,'Contact lenses':false},fu:'12 months'},
  pcat:'All',ob:'all',an:{period:'7d',on:[true,true,true,true]},shift:{v:'',done:false},
  orders:[['JO-1045','Lena Park','Daily contacts, 3 boxes','Main Street',0,0,'Mon 21 Dec',0],['JO-1040','Aisha Khan','Single vision, flexible frame','North Plaza',0,1,'Wed 23 Dec',85],['JO-1042','Maria Santos','Progressive 1.67, aviator frame','Main Street',1,2,'Tue 22 Dec',167.75],['JO-1031','Pedro Cruz','Bifocal lenses, metal frame','Harbor Mall',1,6,'Mon 14 Dec',120],['JO-1036','Daniel Reyes','Blue-light lenses, round frame','Harbor Mall',2,0,'Sat 19 Dec',90],['JO-1038','Omar Ali','Single vision, acetate frame','Riverside',2,1,'Fri 18 Dec',0]]};
@@ -404,7 +416,7 @@ function pos(){
   const list=ITEMS.map((it,i)=>({it,i})).filter(o=>S.pcat==='All'||o.it[2]===S.pcat);
   return `<div class="top"><div><h1 tabindex="-1">New sale</h1><div class="sub">Main Street · cashier Ana</div></div></div>
   <div class="row"><div class="grow" style="flex:2 1 460px;display:flex;flex-direction:column;gap:16px">
-  <section class="card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div style="display:flex;gap:12px;align-items:center"><span class="av">${initials(p.n)}</span><div><b>${p.n}</b><div class="muted small">${p.id} · Rx ${p.date}: OD ${p.rx[0][1]} · OS ${p.rx[1][1]}</div></div></div><span class="pill p-ok">Customer linked</span></div></section>
+  <section class="card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div style="display:flex;gap:12px;align-items:center"><span class="av">${initials(p.n)}</span><div><b>${p.n}</b><div class="muted small">${p.id} · ${p.rx?'Rx '+p.date+': OD '+p.rx[0][1]+' · OS '+p.rx[1][1]:'No prescription on file'}</div></div></div><select class="sel" id="custsel" aria-label="Customer">${PAT.map((x,i)=>`<option value="${i}"${S.cust===i?' selected':''}>${esc(x.n)}</option>`).join('')}</select></div></section>
   <section class="card"><h2 style="margin-bottom:12px">Products</h2><input id="scan" class="search" placeholder="Scan or type an item code, then press Enter" aria-label="Scan or type an item code" value="${esc(S.scan)}">${S.scanMsg?`<div class="banner ${S.scanMsg.startsWith('Added')?'':'err'}" role="status" style="margin-top:10px">${S.scanMsg}</div>`:''}
   <div class="cats">${cats.map(c=>`<button class="chip" data-a="pcat" data-v="${c}" aria-pressed="${S.pcat===c}">${c}</button>`).join('')}</div>
   <div class="pl">${list.map(o=>{const it=o.it,i=o.i,q=S.stock[i][0],out=q===0,qt=S.cart[i]||0;return `<div class="pr"><span class="gl">${GL[it[6]]}</span><span class="nm">${it[1]}<small>${it[0]} · ${out?'Out here, '+S.stock[i][best(i,0)]+' at '+B[best(i,0)]:q+' in stock'}${qt?' · '+qt+' in order':''}</small></span><span class="pz">${m(it[5])}</span><button class="btn sm" data-a="add" data-v="${i}"${out?' disabled style="opacity:.4;cursor:not-allowed"':''} aria-label="Add ${esc(it[1])}">Add</button></div>`}).join('')}</div></section></div>
@@ -443,29 +455,45 @@ function stock(){
 }
 
 function pat(){
-  const p=PAT[S.pat],list=PAT.map((x,i)=>({x,i})).filter(o=>!S.pq||(o.x.n+o.x.id+o.x.dob).toLowerCase().includes(S.pq.toLowerCase()));
-  const order=S.orders.find(o=>o[0]===p.oid),stg=order?Math.min(order[4],2):0;
-  return `<div class="top"><div><h1 tabindex="-1">Patient records</h1><div class="sub">${PAT.length} of 2,418 patients shown · 14 with expired prescriptions</div></div><input id="pq" class="search" type="search" placeholder="Name, ID or date of birth" aria-label="Search patients" value="${esc(S.pq)}"></div>
-  <div class="row"><div class="plist" style="flex:1 1 250px">${list.map(o=>`<button data-a="pat" data-v="${o.i}" aria-pressed="${S.pat===o.i}"><span class="av">${initials(o.x.n)}</span><span><b>${o.x.n}</b><span class="s">${o.x.id} · born ${o.x.dob}</span></span></button>`).join('')||'<div class="muted">No patients match.</div>'}</div>
+  const p=PAT[S.pat],list=PAT.map((x,i)=>({x,i})).filter(o=>!S.pq||(o.x.n+o.x.id+o.x.dob+(o.x.phone||'')).toLowerCase().includes(S.pq.toLowerCase()));
+  const order=p.oid?S.orders.find(o=>o[0]===p.oid):null,stg=order?Math.min(order[4],2):0;
+  const left=`<div style="flex:1 1 250px;min-width:0"><button class="btn pri" style="width:100%;margin-bottom:12px" data-a="pnew">+ New patient</button><div class="plist">${list.map(o=>`<button data-a="pat" data-v="${o.i}" aria-pressed="${S.pat===o.i}"><span class="av">${initials(o.x.n)}</span><span><b>${esc(o.x.n)}</b><span class="s">${o.x.id} · ${o.x.phone?esc(o.x.phone):'born '+o.x.dob}</span></span></button>`).join('')||'<div class="muted">No patients match.</div>'}</div></div>`;
+  const head=`<div class="top"><div><h1 tabindex="-1">Patient records</h1><div class="sub">${PAT.length} of 2,418 patients shown · 14 with expired prescriptions</div></div><input id="pq" class="search" style="max-width:300px" type="search" placeholder="Name, phone, ID or birth date" aria-label="Search patients" value="${esc(S.pq)}"></div>`;
+  if(S.pform)return head+`<div class="row">${left}<div style="flex:3 1 440px;min-width:0">${pform()}</div></div>`;
+  const rx=p.rx?`<div class="lens">${p.rx.map((r,i)=>`${i?'<span class="bridge"></span>':''}<div class="w"><small>${r[0]==='OD'?'Right eye (<abbr title="Oculus dexter, right eye">OD</abbr>)':'Left eye (<abbr title="Oculus sinister, left eye">OS</abbr>)'}</small><div class="l"><span class="s mono">${esc(r[1])}</span><span class="mono" style="font-size:16px">${esc(r[2])} × ${esc(r[3])}</span><span class="mono muted" style="font-size:16px">add ${esc(r[4])}</span></div></div>`).join('')}</div><p class="muted" style="font-size:13px;margin:14px 0 0;text-align:center">Sphere large, then cylinder × axis, then near add.</p>`:`<p class="muted" style="margin:0 0 12px">No prescription on file yet. Record the first eye exam to add one.</p><button class="btn pri sm" data-a="pexam">Start eye exam</button>`;
+  return head+`<div class="row">${left}
   <div style="flex:3 1 440px;min-width:0;display:flex;flex-direction:column;gap:16px">
-  <section class="card" style="display:flex;gap:16px;align-items:flex-start"><span class="av lg">${initials(p.n)}</span><div><h2 style="font-size:26px">${p.n}</h2><div class="muted">${p.meta} · ${p.id}</div><p style="margin:10px 0 0">${p.note}</p></div></section>
-  <section class="card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px"><h2>Spectacle prescription</h2><span class="muted">${p.date} · <abbr title="Pupillary distance">PD</abbr> <span class="mono">${p.pd}</span></span></div><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px"><span class="pill ${p.valid[0]}">${p.valid[1]}</span>${p.recall?(S.recall?'<span class="pill p-ok" role="status">Recall message queued</span>':'<button class="btn sm" data-a="recall">Send recall message</button>'):''}</div>
-  <div class="lens">${p.rx.map((r,i)=>`${i?'<span class="bridge"></span>':''}<div class="w"><small>${r[0]==='OD'?'Right eye (<abbr title="Oculus dexter, right eye">OD</abbr>)':'Left eye (<abbr title="Oculus sinister, left eye">OS</abbr>)'}</small><div class="l"><span class="s mono">${r[1]}</span><span class="mono" style="font-size:16px">${r[2]} × ${r[3]}</span><span class="mono muted" style="font-size:16px">add ${r[4]}</span></div></div>`).join('')}</div><p class="muted" style="font-size:13px;margin:14px 0 0;text-align:center">Sphere large, then cylinder × axis, then near add.</p></section>
+  ${S.pmsg?`<div class="banner" role="status">${S.pmsg}</div>`:''}
+  <section class="card"><div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap"><span class="av lg">${initials(p.n)}</span><div style="flex:1 1 240px;min-width:0"><h2 style="font-size:24px">${esc(p.n)}</h2><div class="muted">${esc(p.meta)} · ${p.id}</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-a="pedit">Edit details</button><button class="btn sm" data-a="pexam">New eye exam</button><button class="btn sm" data-a="psale">Start a sale</button></div></div>
+  <div class="fgrid" style="margin-top:18px"><div><div class="muted small">Phone</div><div>${p.phone?esc(p.phone):'<span class="muted">Not added</span>'}</div></div><div><div class="muted small">Email</div><div>${p.email?esc(p.email):'<span class="muted">Not added</span>'}</div></div><div><div class="muted small">Date of birth</div><div>${p.dob?esc(p.dob):'<span class="muted">Not added</span>'}</div></div><div><div class="muted small">Address</div><div>${p.address?esc(p.address):'<span class="muted">Not added</span>'}</div></div>${p.contact?`<div><div class="muted small">Guardian or emergency contact</div><div>${esc(p.contact)}</div></div>`:''}</div>
+  ${p.note?`<p style="margin:16px 0 0"><span class="muted small">Notes</span><br>${esc(p.note)}</p>`:''}</section>
+  <section class="card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px"><h2>Spectacle prescription</h2>${p.rx?`<span class="muted">${p.date} · <abbr title="Pupillary distance">PD</abbr> <span class="mono">${p.pd||'-'}</span></span>`:''}</div>${p.valid?`<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px"><span class="pill ${p.valid[0]}">${p.valid[1]}</span>${p.recall?(S.recall?'<span class="pill p-ok" role="status">Recall message queued</span>':'<button class="btn sm" data-a="recall">Send recall message</button>'):''}</div>`:''}${rx}</section>
   <div class="row"><section class="card grow"><h2 style="margin-bottom:14px">Visit history</h2><div class="tl">${p.visits.map(v=>`<div class="e"><span class="mono muted" style="font-size:13px">${v[0]}</span><i></i><span>${v[1]}</span></div>`).join('')}</div></section>
-  <section class="card grow"><h2 style="margin-bottom:10px">Linked order</h2><p style="margin:0 0 14px">${p.order}</p><div class="track"><i class="on"></i><i class="${stg>=1?'on':''}"></i><i class="${stg>=2?'on':''}"></i></div><div style="display:flex;justify-content:space-between;font-size:13px;margin-top:8px" class="muted"><span>Ordered</span><span>At lab</span><span>Ready</span></div></section></div></div></div>`;
+  <section class="card grow"><h2 style="margin-bottom:10px">Linked order</h2>${order?`<p style="margin:0 0 14px">${p.order}</p><div class="track"><i class="on"></i><i class="${stg>=1?'on':''}"></i><i class="${stg>=2?'on':''}"></i></div><div style="display:flex;justify-content:space-between;font-size:13px;margin-top:8px" class="muted"><span>Ordered</span><span>At lab</span><span>Ready</span></div>`:'<p class="muted" style="margin:0">No open order.</p>'}</section></div></div></div>`;
+}
+function pform(){
+  const f=S.pform,v=f.v,e=f.err||{};
+  const inp=(id,label,type,ph,req)=>`<div class="fld"><label for="pf-${id}">${label}${req?'<span class="req">required</span>':''}</label><input id="pf-${id}" class="search" type="${type}" value="${esc(v[id]||'')}" placeholder="${ph||''}"${type==='tel'?' inputmode="tel"':''}${e[id]?` aria-invalid="true" aria-describedby="pf-err-${id}"`:''}>${e[id]?`<div class="ferr" id="pf-err-${id}">${e[id]}</div>`:''}</div>`;
+  return `<section class="card"><h2 style="margin-bottom:4px">${f.mode==='new'?'New patient':'Edit patient details'}</h2><p class="muted small" style="margin:0 0 18px">${f.mode==='new'?'Add the basics now. The prescription is added at the first eye exam.':'Changes are saved to the patient record.'}</p>
+  <div class="fgrid">${inp('name','Full name','text','For example, Maria Santos',true)}${inp('phone','Phone','tel','Mobile number',true)}${inp('dob','Date of birth','date','')}
+  <div class="fld"><span class="lblx" id="pf-sexl">Sex</span><div class="seg" role="group" aria-labelledby="pf-sexl">${['Female','Male','Other'].map(x=>`<button type="button" data-a="pfsex" data-v="${x}" aria-pressed="${v.sex===x}">${x}</button>`).join('')}</div></div>
+  ${inp('email','Email','email','name@example.com')}${inp('address','Address','text','Street and city')}${inp('contact','Guardian or emergency contact','text','Name and phone')}</div>
+  <div class="fld" style="margin-top:16px"><label for="pf-note">Notes</label><textarea id="pf-note" class="search" rows="3" placeholder="Preferences, allergies, reminders">${esc(v.note||'')}</textarea></div>
+  ${Object.keys(e).length?`<div class="banner err" role="alert" style="margin-top:16px">Please fix the highlighted fields.</div>`:''}
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:20px"><button class="btn pri" data-a="psave">Save patient</button><button class="btn" data-a="pcancel">Cancel</button></div></section>`;
 }
 
 function exam(){
-  const p=PAT[3],e=S.exam,tag=['Sphere','Cylinder','Axis','Add','Visual acuity'];
+  const p=PAT[S.ep],e=S.exam,tag=['Sphere','Cylinder','Axis','Add','Visual acuity'];
   const f=(k,lab)=>e[k].map((v,i)=>`<input id="e-${k}${i}" data-in="exam" data-eye="${k}" data-i="${i}" value="${esc(v)}" inputmode="${i===4?'text':'decimal'}" placeholder="${['0.00','0.00','1–180','0.00','20/20'][i]}" aria-label="${lab} ${tag[i].toLowerCase()}"${e.bad.includes(k+i)?' aria-invalid="true" aria-describedby="exerr"':''}>`).join('');
   const prev=(r)=>r.slice(1).concat(['—']).map(x=>`<span>${x}</span>`).join('');
   const hd=`<div class="g"><span></span>${tag.map(h=>`<span class="h">${h}</span>`).join('')}</div>`;
   return `<div class="top"><div><h1 tabindex="-1">New eye exam</h1><div class="sub">Optometrist on duty · Main Street</div></div></div>
-  <section class="card" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;align-items:center"><div style="display:flex;gap:12px;align-items:center"><span class="av">${initials(p.n)}</span><div><b style="font-size:18px">${p.n}</b><div class="muted">${p.id} · born ${p.dob}</div></div></div><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span class="pill ${p.recall?'p-late':'p-ok'}">${p.recall?'Prescription expired 05 Sep 2026':'Prescription valid until 19 Dec 2028'}</span><button class="btn sm" data-a="copyprev">Copy previous values</button></div></section>
+  <section class="card" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;align-items:center"><div style="display:flex;gap:12px;align-items:center"><span class="av">${initials(p.n)}</span><div><b style="font-size:18px">${p.n}</b><div class="muted">${p.id} · born ${p.dob}</div></div></div><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span class="pill ${p.valid?p.valid[0]:'p-info'}">${p.valid?p.valid[1]:'No prescription on file'}</span>${p.rx?'<button class="btn sm" data-a="copyprev">Copy previous values</button>':''}</div></section>
   <section class="card pad"><span class="rxm" aria-hidden="true">℞</span><div class="scroll"><h2 style="margin-bottom:14px">Refraction</h2>
   ${hd}
-  <div class="g"><b>Right (<abbr title="Oculus dexter, right eye">OD</abbr>)</b>${f('od','Right')}</div><div class="g prev"><span style="font-family:var(--body);font-size:12.5px">Previous</span>${prev(p.rx[0])}</div>
-  <div class="g"><b>Left (<abbr title="Oculus sinister, left eye">OS</abbr>)</b>${f('os','Left')}</div><div class="g prev" style="margin-bottom:0"><span style="font-family:var(--body);font-size:12.5px">Previous</span>${prev(p.rx[1])}</div></div>
+  <div class="g"><b>Right (<abbr title="Oculus dexter, right eye">OD</abbr>)</b>${f('od','Right')}</div><div class="g prev"><span style="font-family:var(--body);font-size:12.5px">Previous</span>${p.rx?prev(p.rx[0]):'<span>None on file</span>'}</div>
+  <div class="g"><b>Left (<abbr title="Oculus sinister, left eye">OS</abbr>)</b>${f('os','Left')}</div><div class="g prev" style="margin-bottom:0"><span style="font-family:var(--body);font-size:12.5px">Previous</span>${p.rx?prev(p.rx[1]):'<span>None on file</span>'}</div></div>
   ${e.err?`<div id="exerr" class="banner err" role="alert" style="margin-top:14px">${e.err}</div>`:''}</section>
   <section class="card"><h2 style="margin-bottom:12px">Recommendation</h2><div style="display:flex;gap:8px;flex-wrap:wrap">${Object.keys(e.recs).map(r=>`<button class="chip" data-a="rec" data-v="${r}" aria-pressed="${e.recs[r]}">${r}</button>`).join('')}</div><div class="lbl" id="l3">Next exam in</div><div class="seg" role="group" aria-labelledby="l3" style="max-width:360px">${['6 months','12 months','24 months'].map(x=>`<button data-a="fu" data-v="${x}" aria-pressed="${e.fu===x}">${x}</button>`).join('')}</div></section>
   ${e.saved?`<div class="banner" role="status">Exam saved to ${p.n}'s record. The prescription is valid until 19 Dec 2028.<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn pri sm" data-a="exsale">Start a sale with this prescription</button><button class="btn sm" data-a="exrec">View record</button></div></div>`:''}
@@ -545,7 +573,7 @@ function render(enter){
   if(el){el.focus({preventScroll:true});try{if(pos0!=null&&id)el.setSelectionRange(pos0,pos0)}catch(_){}}
 }
 function say(t){document.getElementById('live').textContent=t}
-function go(v){S.screen=VIEWS[v]?v:ROLES[S.role].home;S.toast=null;if(location.hash!=='#'+S.screen)history.replaceState(null,'','#'+S.screen);render(true);window.scrollTo(0,0);const h=document.querySelector('.main h1');if(h)h.focus({preventScroll:true})}
+function go(v){S.screen=VIEWS[v]?v:ROLES[S.role].home;S.toast=null;S.pform=null;S.pmsg='';if(location.hash!=='#'+S.screen)history.replaceState(null,'','#'+S.screen);render(true);window.scrollTo(0,0);const h=document.querySelector('.main h1');if(h)h.focus({preventScroll:true})}
 function toast(text,undo){S.toast={text,undo};clearTimeout(toast.t);toast.t=setTimeout(()=>{S.toast=null;render()},7000)}
 function sellDone(){
   const ids=Object.keys(S.cart).map(Number).filter(i=>S.cart[i]);if(!ids.length)return;
@@ -574,16 +602,26 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   if(a==='q')S.tr.qty=Math.max(1,S.tr.qty+ +v);
   if(a==='go-tr'){const t=S.tr;S.stock[t.item][t.from]-=t.qty;S.stock[t.item][t.to]+=t.qty;S.log.unshift(['Just now',`Transfer: ${t.qty} × ${ITEMS[t.item][1]} from ${B[t.from]} to ${B[t.to]}`]);S.log=S.log.slice(0,5);toast(`Moved ${t.qty} × ${ITEMS[t.item][1]} to ${B[t.to]}.`,{t:'tr',item:t.item,from:t.from,to:t.to,qty:t.qty});S.tr.qty=1;say('Transfer recorded')}
   if(a==='undo'){const u=S.toast&&S.toast.undo;if(u){if(u.t==='cart')S.cart[u.i]=1;if(u.t==='tr'){S.stock[u.item][u.from]+=u.qty;S.stock[u.item][u.to]-=u.qty;S.log.shift()}S.toast=null}}
-  if(a==='pat')S.pat=+v;
+  if(a==='pat'){S.pat=+v;S.pform=null;S.pmsg=''}
+  if(a==='pnew'){S.pform={mode:'new',v:{name:'',dob:'',sex:'',phone:'',email:'',address:'',contact:'',note:''},err:{}};S.pmsg=''}
+  if(a==='pedit'){const p=PAT[S.pat];S.pform={mode:'edit',v:{name:p.n,dob:p.dobI||'',sex:p.sex||'',phone:p.phone||'',email:p.email||'',address:p.address||'',contact:p.contact||'',note:p.note||''},err:{}};S.pmsg=''}
+  if(a==='pcancel')S.pform=null;
+  if(a==='pfsex')S.pform.v.sex=S.pform.v.sex===v?'':v;
+  if(a==='psave'){const f=S.pform,v2=f.v,er={};if(!v2.name.trim())er.name='Enter the patient\'s full name.';if(v2.phone.replace(/\D/g,'').length<6)er.phone='Enter a phone number with at least 6 digits.';if(v2.dob&&v2.dob>'2026-12-19')er.dob='Date of birth cannot be in the future.';if(v2.email&&!/^\S+@\S+\.\S+$/.test(v2.email))er.email='Enter a valid email address.';
+    if(Object.keys(er).length){f.err=er;say('Please fix the highlighted fields')}
+    else{let p;if(f.mode==='new'){p={id:'P-'+(12100+PAT.length),rx:null,date:'',pd:'',visits:[['19 Dec 26','Patient registered']],order:'',oid:'',valid:null,since:2026};PAT.push(p);S.pat=PAT.length-1}else p=PAT[S.pat];
+      Object.assign(p,{n:v2.name.trim(),dobI:v2.dob,dob:fdate(v2.dob),sex:v2.sex,phone:v2.phone.trim(),email:v2.email.trim(),address:v2.address.trim(),contact:v2.contact.trim(),note:v2.note.trim()});p.meta=metaOf(p);S.pmsg=f.mode==='new'?`${p.n} was added. The next step is an eye exam.`:'Patient details saved.';S.pform=null;say(S.pmsg)}}
+  if(a==='pexam'){S.ep=S.pat;S.exam.od=['','','','',''];S.exam.os=['','','','',''];S.exam.err='';S.exam.bad=[];S.exam.saved=false;return go('exam')}
+  if(a==='psale'){S.cust=S.pat;S.cart={};S.sold=false;return go('pos')}
   if(a==='recall'){S.recall=true;say('Recall message queued')}
   if(a==='rec'){S.exam.recs[v]=!S.exam.recs[v];S.exam.saved=false}
   if(a==='fu'){S.exam.fu=v;S.exam.saved=false}
-  if(a==='copyprev'){const p=PAT[3];S.exam.od=p.rx[0].slice(1).concat(['']);S.exam.os=p.rx[1].slice(1).concat(['']);S.exam.err='';S.exam.bad=[];S.exam.saved=false}
+  if(a==='copyprev'){const p=PAT[S.ep];if(!p.rx)return;S.exam.od=p.rx[0].slice(1).concat(['']);S.exam.os=p.rx[1].slice(1).concat(['']);S.exam.err='';S.exam.bad=[];S.exam.saved=false}
   if(a==='save'){const e2=S.exam,bad=[];['od','os'].forEach(k=>{[0,1,2,3].forEach(i=>{const x=e2[k][i].trim(),isN=/^[+-]?\d+(\.\d{1,2})?$/.test(x);if(i<2&&!isN)bad.push(k+i);if(i===2&&e2[k][1].trim()!==''&&!(+x>=1&&+x<=180))bad.push(k+i);if(i===3&&x!==''&&!isN)bad.push(k+i)})});
     if(bad.length){e2.bad=bad;e2.err=bad.some(x=>x.endsWith('2'))?'Axis must be a whole number from 1 to 180. Sphere and cylinder need a value such as +1.25 or 0.00.':'Sphere and cylinder need a value such as +1.25 or 0.00 for each eye.';e2.saved=false;say(e2.err)}
-    else{e2.bad=[];e2.err='';e2.saved=true;const p=PAT[3];p.rx=[['OD',...e2.od.slice(0,4)],['OS',...e2.os.slice(0,4)]];p.date='19 Dec 2026';p.valid=['p-ok','Valid until 19 Dec 2028'];p.recall=false;p.visits.unshift(['19 Dec 26','Eye exam, new prescription']);say('Exam saved')}}
-  if(a==='exsale'){S.cust=3;S.cart={};S.sold=false;if(!ROLES[S.role].nav.includes('pos'))S.role='counter';return go('pos')}
-  if(a==='exrec'){S.pat=3;return go('pat')}
+    else{e2.bad=[];e2.err='';e2.saved=true;const p=PAT[S.ep];p.rx=[['OD',...e2.od.slice(0,4)],['OS',...e2.os.slice(0,4)]];p.date='19 Dec 2026';p.valid=['p-ok','Valid until 19 Dec 2028'];p.recall=false;p.visits.unshift(['19 Dec 26','Eye exam, new prescription']);say('Exam saved')}}
+  if(a==='exsale'){S.cust=S.ep;S.cart={};S.sold=false;if(!ROLES[S.role].nav.includes('pos'))S.role='counter';return go('pos')}
+  if(a==='exrec'){S.pat=S.ep;return go('pat')}
   if(a==='pcat')S.pcat=v;
   if(a==='per')S.an.period=v;
   if(a==='abr'){S.an.on[+v]=!S.an.on[+v];if(!S.an.on.some(Boolean))S.an.on[+v]=true}
@@ -593,8 +631,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   if(a==='back'){const o=S.orders.find(x=>x[0]===v);if(o){o[4]--;o[5]=0}}
   if(a==='shiftdone')S.shift.done=S.shift.v!=='';
   render()});
-document.addEventListener('change',e=>{if(e.target.id==='role'){S.role=e.target.value;go(ROLES[S.role].home)}});
-document.addEventListener('input',e=>{const t=e.target;if(t.id==='q'){S.q=t.value;render()}else if(t.id==='pq'){S.pq=t.value;render()}else if(t.id==='scan'){S.scan=t.value}else if(t.id==='cnt'){S.shift.v=t.value;S.shift.done=false}else if(t.dataset&&t.dataset.in==='exam'){S.exam[t.dataset.eye][+t.dataset.i]=t.value;S.exam.saved=false}});
+document.addEventListener('change',e=>{if(e.target.id==='custsel'){S.cust=+e.target.value;S.sold=false;render();return}if(e.target.id==='role'){S.role=e.target.value;go(ROLES[S.role].home)}});
+document.addEventListener('input',e=>{const t=e.target;if(t.id&&t.id.startsWith('pf-')){S.pform.v[t.id.slice(3)]=t.value}else if(t.id==='q'){S.q=t.value;render()}else if(t.id==='pq'){S.pq=t.value;render()}else if(t.id==='scan'){S.scan=t.value}else if(t.id==='cnt'){S.shift.v=t.value;S.shift.done=false}else if(t.dataset&&t.dataset.in==='exam'){S.exam[t.dataset.eye][+t.dataset.i]=t.value;S.exam.saved=false}});
 document.addEventListener('keydown',e=>{if(e.target.id==='scan'&&e.key==='Enter'){const c=S.scan.trim().toLowerCase(),ix=ITEMS.findIndex(i=>i[0].toLowerCase()===c);if(ix>=0&&S.stock[ix][0]>(S.cart[ix]||0)){S.cart[ix]=(S.cart[ix]||0)+1;S.sold=false;S.scanMsg='Added '+ITEMS[ix][1]+'.'}else S.scanMsg=ix>=0?'Out of stock here: '+ITEMS[ix][1]+'.':'No item with code '+S.scan+'. Try AV-3025.';S.scan='';render()}});
 window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS[h]&&h!==S.screen)go(h)});
 window.addEventListener('resize',()=>{if(S.screen==='dash')render()});

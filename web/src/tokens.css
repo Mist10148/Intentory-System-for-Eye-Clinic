@@ -1,0 +1,16 @@
+/* The approved demo's palette and type. Every other colour in the app comes from here. */
+:root {
+  /* Surfaces and text */
+  --bg: #f4f6fa; --surface: #fff; --border: #e3e8f0; --border-strong: #d1d9e6; --board: #eaeef5; --hover: #f1f5fb; --lens: #eef2fb;
+  --ink: #18233f; --muted: #64708a; --label: #44506b;
+  /* Actions */
+  --navy: #101c3d; --navy-hover: #1a2a5c; --accent: #1d3f9e; --accent-soft: #e3edff; --accent-line: #9db8f0; --focus: #3461bf;
+  --stub: #e1eafa; --stub-line: #afc3e7; --step: #adc2ef; --bar: #3d5190; --dashed: #9ba9bf;
+  /* Status: text on its own soft background */
+  --good: #1d6b3a; --good-soft: #dff5e6;
+  --low: #7a5200; --low-soft: #fff4d6;
+  --late: #a12626; --late-soft: #ffe5e5;
+  --info: #27407c; --info-soft: #e8edf7;
+  --shadow: 0 1px 2px rgba(16,28,61,.04); --shadow-raised: 0 2px 9px rgba(16,28,61,.14);
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}

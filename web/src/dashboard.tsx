@@ -3,7 +3,6 @@ import { api, ApiError } from "./api";
 import { TargetsTable, type TargetRow } from "./report-performance";
 import { pesos, ReportContextLine, reportFilters, ReportLink, ReportTable, type ReportContext } from "./reporting";
 import type { ViewProps } from "./workspace";
-import "./dashboard.css";
 
 type DashboardData = ReportContext & {
   metrics: Record<string, Record<string, number>>;

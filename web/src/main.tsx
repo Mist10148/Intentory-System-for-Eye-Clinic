@@ -7,9 +7,8 @@ import { api, ApiError, useData, write } from "./api";
 import { Workspace } from "./workspace";
 import { Booking } from "./clinical-appointments";
 import { forgetActor, offlineSession, rememberActor, sessionEnded, sharedSignOut, signOutKey } from "./offline-store";
-import "./styles.css";
-import "./demo.css";
-import "./parity.css";
+import "./tokens.css";
+import "./app.css";
 
 const demoKey = "optical-demo-session";
 const supabaseKey = "optical-supabase-session";

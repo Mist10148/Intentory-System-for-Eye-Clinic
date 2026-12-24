@@ -215,12 +215,12 @@ function Trends({ visits }: { visits: Visit[] }) {
   const high = Math.max(1, ...readings);
   const x = (i: number) => 42 + i * 338 / Math.max(1, chronological.length - 1);
   const y = (n: number) => 133 - (n - low) * 113 / (high - low);
-  const palette = ["#08695a", "#005fb8", "#95490a", "#714688"];
+  const palette = ["#25468c", "#0c8177", "#d57833", "#7754be"];
   return <section className="panel item-detail"><h2>Sphere and cylinder over time</h2>
     {readings.length > 0 && <>
       <svg viewBox="0 0 410 158" role="img" aria-label="Sphere and cylinder by eye in diopters. All readings and dates are in the following table."
         className="clinical-chart">
-        <path d="M42 15V133H386" stroke="#859e98" fill="none" />
+        <path d="M42 15V133H386" stroke="var(--dashed)" fill="none" />
         <text x="4" y="22" fontSize="10">{high} D</text><text x="4" y="133" fontSize="10">{low} D</text>
         {trendFields.map((field, series) => <g key={field.key} fill={palette[series]} stroke={palette[series]}>
           {chronological.map((visit, index) => {

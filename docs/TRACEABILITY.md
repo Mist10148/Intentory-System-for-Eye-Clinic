@@ -8,7 +8,7 @@ Both HTML prototypes are included as source exhibits. This matrix maps their scr
 
 ## Optical branch system
 
-[Open optical-system-demo.html](../inventory_context/optical-system-demo.html)
+[Open optical-system-demo.html](../inventory_context/optical-system-demo.html). This is the approved version. Its owner navigation includes Patients and Eye exam.
 
 | Source surface | Observed interactions and presentation | Production requirement |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ Both HTML prototypes are included as source exhibits. This matrix maps their scr
 | Sales · `pos`, `sellDone` | Patient/Rx summary, scan to add, categories, price and elsewhere stock, cart quantity and undo, sticky summary and mobile Review order, tax and totals, full vs 50% deposit, cash/card/e-wallet, receipt feedback and follow-on sale. Made-to-order goods generate a job. | POS-01–03, JOB-01. Phase 4 uses approved branch discount rules and an internal print summary. The demo issues all cart lines at sale. The production flow issues ready-stock lines at sale and reserves job components until pickup. |
 | Inventory · `inv`, Fix action | SKU/name search, branch filtering, low-only mode, matrix and badge, branch stock, prefilled transfer from low cell. | INV-01–02, TR-01. Use available stock for recommendations. |
 | Transfers · `stock`, `go-tr` | Item/source/destination chips with quantities, best-stocked source, quantity stepper, before/after preview, validation, recent movements, success toast and immediate undo. | TR-01–02, INV-04. Preserve preview and feedback. Use dispatch and receipt. Posted reversals are traceable corrections. |
-| Patients · `pat` | Search by name, ID or DOB, identity and notes, spectacle prescription illustrated as two eyes, PD, expiry/recheck badge, recall queued, visit history and linked job progress. | CL-01, CL-04, CL-05, JOB-02. Phase 3 applies patient-specific branch grants and the PDF profile fields. Linked job progress belongs to Phase 4. |
+| Patients · `pat`, `pform` | Add and edit form with inline errors for every role that sees patients. Search by name, ID or DOB, identity and notes, spectacle prescription illustrated as two eyes, PD, expiry/recheck badge, recall queued, visit history and linked job progress. | CL-01, CL-04, CL-05, JOB-02. Phase 3 applies patient-specific branch grants and the PDF profile fields. Linked job progress belongs to Phase 4. |
 | Eye exams · `exam`, save and copy actions | Patient context, previous values, OD/OS sphere/cylinder/axis/add/acuity, recommendation chips, 6/12/24-month follow-up, inline validation, view record and start sale after save. | CL-02–03 and CL-06–07. Phase 3 adds complete visit sections, history, comparison and a role-scoped dispensing handoff. |
 | Job orders · `orders` | Branch filters, four-column board, oldest first, ticket ID/customer, promise date, balance, late indicators, send/ready/collect, move back and undo. | JOB-01–03. Phase 4 uses an attributed timeline, status checks, linked remake/warranty records and compensating corrections. |
 | Shift · `shift` | Cash count, hidden expected figure, payment and refund summary, amount short/over with manager alert. | SHIFT-01. Phase 4 calculates from posted tenders and freezes the submitted count. Managers see the variance queue and can add a review reason. |
