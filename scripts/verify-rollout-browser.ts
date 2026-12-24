@@ -84,10 +84,27 @@ export async function verifyRolloutBrowser(browser: Browser, origin: string, db:
       await page.goto(origin + "/inventory");
       await page.getByRole("region", { name: "Available stock by branch" }).waitFor();
       await reflows(page);
+      await page.getByText(/product.* at or below reorder level/).waitFor();
+      await page.getByRole("button", { name: "Total" }).click();
+      await page.getByRole("columnheader", { name: "Total" }).and(page.locator("[aria-sort=ascending]")).waitFor();
+      await page.getByText("Categories, detailed balances and products").click();
       await page.getByRole("button", { name: "Detailed balances" }).click();
       await page.getByRole("region", {name:"Stock by branch", exact:true}).waitFor();
       await page.getByRole("button", { name: "Stock matrix" }).click();
       await page.getByRole("button", {name:"Low stock only"}).click();
+      await reflows(page);
+
+      // Transfers: one step sends the stock, and the feed offers the receiving step.
+      const sentBefore = (await db.query("SELECT count(*)::int AS n FROM ops.transfer_events WHERE action='dispatch'")).rows[0].n;
+      await page.goto(origin + "/transfers");
+      await page.locator(".transfer-go:enabled").waitFor();
+      await reflows(page);
+      await page.getByRole("button", { name: "Transfer stock" }).click();
+      await page.getByText(/confirms the count when it arrives/).waitFor();
+      assert.equal((await db.query("SELECT count(*)::int AS n FROM ops.transfer_events WHERE action='dispatch'")).rows[0].n, sentBefore + 1);
+      await page.getByRole("button", { name: "Confirm receipt" }).first().click();
+      await page.getByRole("button", { name: "Confirm receipt" }).click();
+      await page.getByText("Transfer received.", { exact: true }).waitFor();
       await reflows(page);
 
       // Patients: the same search and form for every role, with errors beside the fields.

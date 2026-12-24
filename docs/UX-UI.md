@@ -113,3 +113,10 @@ Walk-in cash remains available offline on prepared devices. A card or e-wallet c
 - An empty cash field means the exact amount was received. Card and e-wallet payments need a reference.
 - After a sale the summary stays with **Start a new sale** and **Open receipt**. A sale saved on the device says so and links to the sync queue.
 - Differences from the demo: cash received, payment reference, lab, promised date and **Make to order** are added. The customer list is a search box because there are thousands of patients. The tax line shows only when a rate is set.
+
+### Inventory and transfers
+
+- The inventory line above the title counts products and the branch items at or below their reorder level. Every column except **Reorder at** sorts, and long catalogs show 50 products a page.
+- Categories, detailed balances and product entry sit under one disclosure below the table.
+- **Transfer stock** creates and dispatches in one step. Stock leaves the source at once and reaches the destination only when that branch confirms the count. The demo moved both at once, which the stock ledger rules do not allow.
+- **Save as a draft to send later** and **Send several items or add a note** keep the longer flow. Recent movements shows transfers and stock received, with **Confirm receipt** for shipments on the way to a branch the person manages. **See all transfers** is paged and filtered on the server.

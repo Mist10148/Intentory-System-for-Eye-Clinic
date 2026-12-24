@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { query, useData, type Stock } from "./api";
+import { query, useData, type Movement, type Stock } from "./api";
+import { manilaToday } from "./counter-forms";
+import { Pager } from "./reporting";
 import { BranchOptions, dataText, DraftLines, stockBranches, timestamp, useDraftLines,
   type Params, type PostedLine, type ProductLine } from "./procurement";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 
 type Transfer = { id: string; sourceId: string; destinationId: string; source: string; destination: string; notes: string;
-  status: "draft" | "in_transit" | "received"; version: number; units: number; discrepancy: boolean; createdAt: string; createdBy: string };
+  status: "draft" | "in_transit" | "received"; version: number; units: number; items: string; discrepancy: boolean; createdAt: string; createdBy: string };
 type Event = { id: string; action: "dispatch" | "receive" | "discrepancy"; reason: string; createdAt: string; actor: string; lines: PostedLine[] };
 type TransferDetail = Transfer & { lines: ProductLine[]; events: Event[] };
 const transferPath = (branch: string, extra: Record<string, string> = {}) => "/transfers?" + query({ branch, ...extra });
@@ -37,48 +39,64 @@ function TransferForm({ props, close }: { props: ViewProps & Params; close: () =
   const activeSource = sourceChoice ?? suggested?.branchId ?? (allowedSources.some((branch) => branch.id === props.branchId)
     && !routeDestination ? props.branchId : "");
   const sourceId = activeSource === destinationId ? "" : activeSource;
-  const target = destinationId || branches.find(b => b.id !== sourceId)?.id || "";
+  const [find, setFind] = useState("");
+  // Without a chosen destination, offer the branch that has the least of this item.
+  const target = destinationId || branches.filter(b => b.id !== sourceId).sort((a, b) => available(a.id) - available(b.id))[0]?.id || "";
   const products = stock?.data?.filter((row) => row.branchId === sourceId) ?? [];
   const destination = stock?.data?.filter((row) => row.branchId === destinationId) ?? [];
   const tooMany = draft.values().some((line) => line.productId &&
     line.quantity > (products.find((row) => row.productId === line.productId)?.available ?? 0));
-  if (!multiple) return <form className="transfer-quick" onSubmit={event => {
-    event.preventDefault();
-    void mutation.post<{id:string}>("/transfers", {sourceId, destinationId:target,notes:"",
-      lines:[{productId:chosen,quantity:units}]}, "Transfer draft created.", ({id}) => props.navigate(transferPath(props.branchId,{transfer:id})));
-  }}>
+  const nameOf = (id: string) => branches.find((branch) => branch.id === id)?.name ?? "";
+  const item = catalog.find((row) => row.productId === chosen);
+  const term = find.trim().toLowerCase();
+  const matches = catalog.filter((row) => !term || (row.name + " " + row.sku + " " + (row.barcode ?? "")).toLowerCase().includes(term));
+  const shown = matches.slice(0, 10);
+  if (!term && item && !shown.includes(item)) shown.unshift(item);
+  const best = stock?.data?.filter((row) => row.productId === chosen && row.available > 0 && row.branchId !== target
+    && branches.some((branch) => branch.id === row.branchId)).sort((a, b) => b.available - a.available)[0];
+  const valid = Boolean(item && sourceId && target && Number.isInteger(units) && units >= 1 && units <= available(sourceId));
+  const setUnits = (value: string) => { draft.change(first.id, { quantity: value }); props.setDirty(true); };
+  function send(dispatch: boolean) {
+    void mutation.post<{ id: string }>("/transfers", { sourceId, destinationId: target, notes: "", dispatch, lines: [{ productId: chosen, quantity: units }] },
+      dispatch ? `${units} × ${item!.name} left ${nameOf(sourceId)}. ${nameOf(target)} confirms the count when it arrives.` : "Transfer draft saved.",
+      ({ id }) => { if (dispatch) draft.change(first.id, { productId: chosen, quantity: "1" }); else props.navigate(transferPath(props.branchId, { transfer: id })); });
+  }
+  if (!multiple) return <form className="transfer-quick" onSubmit={(event) => { event.preventDefault(); if (valid) send(true); }}>
     <section className="panel">
       <h2>Item</h2>
-      <RequestMessage error={stock?.error} loading={!stock}/>
-      <div className="cats">{catalog.map(row => <button key={row.productId} type="button" className={chosen === row.productId ? "" : "secondary"}
+      <RequestMessage error={stock?.error} loading={!stock} />
+      {catalog.length > 10 && <input className="transfer-find" type="search" aria-label="Find an item" placeholder="Search item or code" value={find}
+        onChange={(event) => setFind(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} />}
+      <div className="cats">{shown.map((row) => <button key={row.productId} type="button" className={chosen === row.productId ? "" : "secondary"}
         aria-pressed={chosen === row.productId} onClick={() => {
-          draft.change(first.id,{productId:row.productId,quantity:"1"}); setSource(null); props.setDirty(true);
+          draft.change(first.id, { productId: row.productId, quantity: "1" }); setSource(null); props.setDirty(true);
         }}>{row.name}</button>)}</div>
-      {["From","To"].map(label => <div key={label}><h2>{label}</h2><div className="cats">{branches.map(b => {
+      {matches.length > shown.length && <p className="muted transfer-hint">{matches.length - shown.length} more items. Search to find them.</p>}
+      {stock?.data && !matches.length && <p className="muted transfer-hint">No item matches. Try another word or code.</p>}
+      {["From", "To"].map((label) => <div key={label}><h2>{label}</h2><div className="cats" role="group" aria-label={label}>{branches.map((branch) => {
         const from = label === "From";
-        const active = b.id === (from ? sourceId : target);
-        return <button key={b.id} type="button" disabled={from ? !available(b.id) : b.id===sourceId}
-          className={active ? "" : "secondary"} aria-pressed={active} onClick={()=>{
-            if (from) { setSource(b.id); if (target === b.id) setDestination(sourceId); }
-            else setDestination(b.id);
+        const active = branch.id === (from ? sourceId : target);
+        return <button key={branch.id} type="button" disabled={from ? !available(branch.id) || branch.id === target : branch.id === sourceId}
+          className={active ? "" : "secondary"} aria-pressed={active} onClick={() => {
+            if (from) { setDestination(target); setSource(branch.id); } else setDestination(branch.id);
             props.setDirty(true);
-          }}>{b.name} · {available(b.id)}</button>;
-      })}</div></div>)}
+          }}>{branch.name} · {available(branch.id)}</button>;
+      })}</div>{label === "From" && best && best.branchId !== sourceId && <p className="muted transfer-hint">Best-stocked branch: {best.branchName} ({best.available}).</p>}</div>)}
       <h2>Quantity</h2><div className="stepper">
-        <button type="button" className="secondary" disabled={units<=1} onClick={()=>{draft.change(first.id,{quantity:String(units-1)});props.setDirty(true)}}>−</button>
-        <input type="number" aria-label="Units" required min="1" max={available(sourceId)} value={first.quantity}
-          onChange={e=>{draft.change(first.id,{quantity:e.target.value});props.setDirty(true)}}/>
-        <button type="button" className="secondary" disabled={units>=available(sourceId)} onClick={()=>{draft.change(first.id,{quantity:String(units+1)});props.setDirty(true)}}>+</button>
+        <button type="button" className="secondary" aria-label="Decrease quantity" disabled={units <= 1} onClick={() => setUnits(String(units - 1))}>−</button>
+        <input type="number" aria-label="Units" required min="1" max={available(sourceId)} value={first.quantity} onChange={(event) => setUnits(event.target.value)} />
+        <button type="button" className="secondary" aria-label="Increase quantity" disabled={units >= available(sourceId)} onClick={() => setUnits(String(units + 1))}>+</button>
       </div>
-      <button type="button" className="link" onClick={()=>{draft.change(first.id,{productId:chosen});setSource(sourceId);setDestination(target);setMultiple(true)}}>Add lines or notes</button>
+      <button type="button" className="link" onClick={() => { draft.change(first.id, { productId: chosen }); setSource(sourceId); setDestination(target); setMultiple(true); }}>Send several items or add a note</button>
     </section>
     <section className="panel"><h2>Preview</h2>
-      <div className="forecast">{[sourceId,target].map((id,i)=><div key={i}>{branches.find(b=>b.id===id)?.name || "Choose branch"}
-        <strong>{available(id)} → {available(id)+(i ? units : -units)}</strong>{i ? "After receipt" : "After dispatch"}</div>)}</div>
-      <p>Move {units} × {catalog.find(row=>row.productId===chosen)?.name} from {branches.find(b=>b.id===sourceId)?.name} to {branches.find(b=>b.id===target)?.name}.</p>
-      {units>available(sourceId) && <p className="notice error">Not enough available stock.</p>}
-      <RequestMessage error={mutation.error}/>
-      <button disabled={!chosen || !sourceId || !target || units<1 || units>available(sourceId) || mutation.busy}>Save transfer draft</button>
+      <div className="flow">{[sourceId, target].map((id, index) => <div key={index}><span>{nameOf(id) || "Choose a branch"}</span>
+        <strong>{available(id)}{valid && <> <i aria-hidden="true">→</i><span className="sr-only"> becomes </span> {available(id) + (index ? units : -units)}</>}</strong></div>)}</div>
+      <p id="transfer-message">{!stock?.data ? "" : !sourceId ? "No other branch has this item in stock." : units > available(sourceId) ? `Only ${available(sourceId)} in stock at ${nameOf(sourceId)}.`
+        : valid ? `Move ${units} × ${item!.name} from ${nameOf(sourceId)} to ${nameOf(target)}.` : "Enter a whole number of units."}</p>
+      <RequestMessage error={mutation.error} />
+      <button className="transfer-go" aria-describedby="transfer-message" disabled={!valid || mutation.busy}>{mutation.busy ? "Sending…" : "Transfer stock"}</button>
+      <button type="button" className="link" disabled={!valid || mutation.busy} onClick={() => send(false)}>Save as a draft to send later</button>
     </section>
   </form>;
   return <section className="panel editor"><h2>New transfer draft</h2>
@@ -215,35 +233,63 @@ function TransferView({ props, id }: { props: ViewProps; id: string }) {
   </>;
 }
 
+const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Manila" });
+const dayOf = (value: string | number) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Manila" }).format(new Date(value));
+function moment(value: string) {
+  const day = dayOf(value);
+  if (day === manilaToday()) return "Today " + clock.format(new Date(value));
+  if (day === dayOf(Date.now() - 86400000)) return "Yesterday " + clock.format(new Date(value));
+  return timestamp(value);
+}
+
+function RecentMovements({ props, rows }: { props: ViewProps & Params; rows: Transfer[] }) {
+  const ledger = useData<{ entries: Movement[] }>("/ledger?" + query({ branchId: props.branchId }), props.token, props.revision);
+  const receivable = stockBranches(props.session).filter((branch) => branch.active).map((branch) => branch.id);
+  const feed = [
+    ...rows.map((row) => ({ key: row.id, at: row.createdAt, transfer: row, text: `Transfer: ${row.items} from ${row.source} to ${row.destination}` })),
+    ...(ledger?.data?.entries ?? []).filter((entry) => ["receipt", "purchase_receipt"].includes(entry.kind) && entry.delta > 0)
+      .map((entry) => ({ key: entry.id, at: entry.createdAt, transfer: null, text: `Stock in: ${entry.delta} × ${entry.name} at ${entry.branchName}` })),
+  ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);
+  if (!feed.length) return <p className="muted">No stock has moved yet.</p>;
+  return <ul className="movement-feed">{feed.map(({ key, at, transfer, text }) => <li key={key}><small>{moment(at)}</small><span>{text}</span>
+    {transfer && transfer.status !== "received" && <span className="movement-next"><span className={"badge " + (transfer.status === "in_transit" ? "low" : "neutral")}>{status(transfer)}</span>
+      <button className="link" onClick={() => props.navigate(transferPath(props.branchId, { transfer: transfer.id }))}>
+        {transfer.status === "in_transit" && receivable.includes(transfer.destinationId) ? "Confirm receipt" : "Open"}</button></span>}
+    {transfer?.status === "received" && <button className="link" onClick={() => props.navigate(transferPath(props.branchId, { transfer: transfer.id }))}>Open</button>}
+  </li>)}</ul>;
+}
+
 export function Transfers(props: ViewProps & Params) {
-  const [closed, setClosed] = useState(false);
-  const [adding, setAdding] = useState(false);
-  const [filter, setFilter] = useState("");
   const id = props.params.get("transfer");
-  const result = useData<Transfer[]>(id ? null : "/transfers?" + query({ branchId: props.branchId }), props.token, props.revision);
+  const all = props.params.get("view") === "all";
+  const filter = props.params.get("status") ?? "";
+  const page = Math.max(1, Number(props.params.get("page")) || 1);
+  const result = useData<{ rows: Transfer[]; total: number }>(id ? null : "/transfers?" + query({ branchId: props.branchId,
+    ...(all ? { status: filter, page: String(page) } : {}) }), props.token, props.revision);
   if (id) return <TransferView props={props} id={id} />;
   const canDraft = stockBranches(props.session).filter((branch) => branch.active).length > 1;
-  const editing = canDraft && (adding || !closed);
-  const rows = result?.data?.filter((transfer) => !filter || transfer.status === filter);
-  return <div className="transfer-page">
-    {editing && <TransferForm props={props} close={() => {
-      props.discard(() => { setAdding(false); setClosed(true); });
-    }} />}
-    <section className="panel transfer-history"><h2>Recent movements</h2>
+  const link = (extra: Record<string, string>) => transferPath(props.branchId, { view: "all", ...extra });
+  if (all || !canDraft) return <section className="panel transfer-history"><h2>All transfers</h2>
     <div className="toolbar">
-      <label>Status<select value={filter} onChange={(event) => setFilter(event.target.value)}>
+      <label>Status<select value={filter} onChange={(event) => props.navigate(link({ status: event.target.value }))}>
         <option value="">All transfers</option>{Object.entries(statusLabel).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select></label>
-      {!editing && canDraft && <button onClick={() => setAdding(true)}>New transfer</button>}
+      {canDraft && <button onClick={() => props.navigate(transferPath(props.branchId))}>New transfer</button>}
     </div>
     <RequestMessage error={result?.error} loading={!result} />
-    {rows?.length === 0 && <p className="notice">No transfers match this view.</p>}
-    <div className="cards">{rows?.map((transfer) => <article className="panel record-card" key={transfer.id}>
-      <div className="record-header"><h2>{transfer.source} → {transfer.destination}</h2>
-        <span className={`badge ${transfer.status === "in_transit" ? "low" : "neutral"}`}>{status(transfer)}</span></div>
-      <p>{transfer.units} units · {timestamp(transfer.createdAt)}</p>
-      <button className="link" onClick={() => props.navigate(transferPath(props.branchId, { transfer: transfer.id }))}>View transfer</button>
-    </article>)}</div>
+    {result?.data?.total === 0 && <p className="notice">No transfers match this view.</p>}
+    <ul className="movement-feed">{result?.data?.rows.map((transfer) => <li key={transfer.id}><small>{moment(transfer.createdAt)} · {transfer.createdBy}</small>
+      <span>{transfer.items} from {transfer.source} to {transfer.destination}</span>
+      <span className="movement-next"><span className={"badge " + (transfer.status === "in_transit" ? "low" : transfer.status === "draft" ? "neutral" : "")}>{status(transfer)}</span>
+        <button className="link" onClick={() => props.navigate(transferPath(props.branchId, { transfer: transfer.id }))}>Open</button></span></li>)}</ul>
+    {result?.data && <Pager page={page} total={result.data.total} navigate={props.navigate} href={(next) => link({ status: filter, page: String(next) })} />}
+  </section>;
+  return <div className="transfer-page">
+    <TransferForm props={props} close={() => props.discard(() => props.navigate(link({})))} />
+    <section className="panel transfer-history"><h2>Recent movements</h2>
+      <RequestMessage error={result?.error} loading={!result} />
+      {result?.data && <RecentMovements props={props} rows={result.data.rows} />}
+      <button className="link" onClick={() => props.navigate(link({}))}>See all transfers</button>
     </section>
   </div>;
 }
