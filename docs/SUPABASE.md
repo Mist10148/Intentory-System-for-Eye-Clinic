@@ -50,4 +50,6 @@ For an existing Supabase installation, run `npm run db:migrate` using the admini
 
 ## Verification
 
+The current 17-migration bootstrap passed a fresh local PostgreSQL install with simulated Supabase API roles and runtime inserts for access requests and staff identities. The generated file matches the migration checksums and runtime grants.
+
 The initial 15-migration bundle ran on clean PostgreSQL 17.12 with the three Supabase API roles and a non-superuser administrative role with role creation rights. The versioned runner verified the installed checksums. Catalog comparison against a separate migrated database matched relations, columns, constraints, indexes, routines and triggers. The check also exercised repeat-run refusal, direct role denial and RLS, API readiness and dashboard queries under the runtime role, clinical access denial and stock ledger immutability. Hosted Supabase SQL Editor execution and the hosted TLS connection remain to be verified.

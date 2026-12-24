@@ -58,7 +58,7 @@ See the [Phase 4 walkthrough and metric definitions](PHASE-4.md). P4.0a is the e
 
 | Task | Depends on | Completion evidence |
 | --- | --- | --- |
-| P4.0a Build phone and tablet layouts (UX-01) | P2.4, P3.5 | Implement role-aware phone navigation and a collapsible tablet rail. Verify branch switching, forms, filters and detail views on the implemented inventory, purchasing and clinical routes. See [mobile and tablet plan](MOBILE-TABLET.md). |
+| P4.0a Build phone and tablet layouts (UX-01) | P2.4, P3.5 | Implement role-aware phone navigation and a desktop rail above the 860 px breakpoint. Verify branch switching, forms, filters and detail views on the implemented inventory, purchasing and clinical routes. See [mobile and tablet plan](MOBILE-TABLET.md). |
 | P4.1 Build scan/search cart and customer context (POS-01, CL-07, UX-01) | P1.5, P3.3a, P4.0a | USB scanner or typed SKU works, cart respects availability, undo restores draft item, and phone and tablet layouts reach order review. The saved-exam link starts a sale using its canonical patient and Rx. |
 | P4.2 Post retail sale and internal payment record (POS-02–03) | P0.1, P4.1, P3.1a | Full payment flows work for each tender, eligible senior/PWD items follow approved rules, available goods decrement once and print output reconciles. |
 | P4.3 Create jobs with prescription and reservations (JOB-01) | P3.3, P4.1 | Standalone and sale-linked jobs show lab, due date and prescription where applicable. Concurrent attempts cannot reserve the same unit twice. |

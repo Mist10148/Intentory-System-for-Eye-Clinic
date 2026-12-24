@@ -5,21 +5,22 @@ Use [the demo](inventory_context/optical-system-demo.html) at the same viewport 
 ## P8.1 • Compare and document
 
 - [x] Map the demo handlers in [traceability](docs/TRACEABILITY.md) to the [PRD](docs/PRD.md), [UI](docs/UX-UI.md) and [architecture](docs/ARCHITECTURE.md). Keep the [additional requirements](docs/ADDITIONAL-FEATURES.md) and [release scenarios](docs/PHASES.md#joint-release-scenarios).
-- [ ] Verify the baseline against a disposable loopback database. Preserve the existing Supabase identity migration and local demo access.
+- [x] Verify the baseline against a disposable loopback database. Preserve the existing Supabase identity migration and local demo access.
 
 ## P8.2 • Shared presentation
 
-- [ ] Reproduce the final cascade in workspace.tsx and shared CSS. Check the logo, 232 px white rail, icons, active link, 64 px top bar, branch picker, alerts and sale action. Only show authorized destinations.
-- [ ] At 860 px and below switch to mobile navigation. Verify More, focus return, unsaved edits, offline status and sign out. At 600 px and below fit two KPI cards per row.
-- [ ] Apply Figtree, IBM Plex Mono, navy controls, white 14 px cards, rounded badges and tables to all screens. Check visible focus, errors, empty and loading states.
+- [x] Reproduce the final cascade in workspace.tsx and shared CSS. Check the logo, 232 px white rail, icons, active link, 64 px top bar, branch picker, alerts and sale action. Only show authorized destinations.
+- [x] At 860 px and below switch to mobile navigation. Verify More, focus return, unsaved edits, offline status and sign out. At 600 px and below fit two KPI cards per row.
+- [x] Apply Figtree, IBM Plex Mono, navy controls, white 14 px cards, rounded badges and tables to all screens. Check visible focus, errors, empty and loading states.
 
 ## P8.3 • Accounts
 
-- [ ] Add versioned SQL and bootstrap changes for requests, invitations and owner decisions. Bind verified identities to staff once. Reject archived branches and unauthorized approval.
-- [ ] Add sign in, create account, password confirmation, independent visibility toggles and pending status. Never accept role or branch claims from public forms.
-- [ ] Add owner access management for email invitations, branch and role selection, approval and rejection. Test a repeated decision and an ordinary staff caller.
-- [ ] Add recovery by link and code, password change and return to sign in. Check invalid, expired and reused credentials. Keep provider secrets off the client and out of logs.
-- [ ] Document email templates, configuration and upgrades in [Supabase setup](docs/SUPABASE.md). Verify actual delivery with a configured test mailbox before release.
+- [x] Add versioned SQL and bootstrap changes for requests, invitations and owner decisions. Bind verified identities to staff once. Reject archived branches and unauthorized approval.
+- [x] Add sign in, create account, password confirmation, independent visibility toggles and pending status. Never accept role or branch claims from public forms.
+- [x] Add owner access management for email invitations, branch and role selection, approval and rejection. Test a repeated decision and an ordinary staff caller.
+- [x] Add recovery by link and code, password change and return to sign in. Check invalid, expired and reused credentials. Keep provider secrets off the client and out of logs.
+- [x] Document email templates, configuration and upgrades in [Supabase setup](docs/SUPABASE.md).
+- [ ] Verify actual delivery with a configured test mailbox before release.
 
 ## P8.4 • Screens
 
@@ -34,6 +35,13 @@ Use [the demo](inventory_context/optical-system-demo.html) at the same viewport 
 
 ## P8.5 • Release checks
 
-- [ ] Repeat migrations and seed. Build API and web. Run the Phase 7 synthetic suite and account tests.
-- [ ] Compare desktop and mobile rendering at 320, 768, 1024 and 1280 px. Verify no page overflow, lost actions or obscured controls.
-- [ ] Review changes and links, make focused commits without co-author trailers and verify remote main.
+- [x] Repeat migrations and seed. Build API and web. Run the Phase 7 synthetic suite and account tests.
+- [x] Compare desktop and mobile rendering at 320, 768, 1024 and 1280 px. Verify no page overflow, lost actions or obscured controls.
+- [x] Review changes and links, make focused commits without co-author trailers and verify remote main.
+
+## Verification record
+
+- Local PostgreSQL accepted all 17 migrations, repeated seed and migration runs, and the generated bootstrap with simulated Supabase roles. Run `node scripts/generate-supabase-schema.mjs --check` after changing grants or migration files.
+- `npm run build`, `npm run check:phase7` and `npm run check:accounts` passed with synthetic data and Chromium. The account suite intercepts provider requests. It tests independent password toggles, mailed link handling, code reuse, login before and after approval, invitation permissions and owner-only requests.
+- Dashboard checks cover 320, 360, 390, 768, 1024, 1280 and 1440 CSS px. Booking, exam, receiving and stock view checks cover 320, 768, 1024 and 1280 px.
+- Before hosted rollout, apply the migration and runtime permissions, configure the email templates and API secret, and complete delivery and [physical device checks](docs/PHASE-7.md#p71a-device-acceptance). Use a test mailbox. The prototype role switch is replaced by verified access. Owners see balances in place of clinical reminders.

@@ -27,7 +27,9 @@ globalThis.fetch = async (url,options) => {
     return Response.json({});
   }
   if (path === "user") return Response.json(user(new Headers(options?.headers).get("authorization")!.slice(7)));
-  if (path === "token?grant_type=password") return Response.json({access_token:applicant,token_type:"bearer"});
+  if (path === "token?grant_type=password") return Response.json({
+    access_token:payload.email === "owner@example.invalid" ? owner : applicant, token_type:"bearer",
+  });
   if (path === "verify") {
     const key = payload.token_hash || payload.token;
     if (!key || used.has(key) || key === "000000") return Response.json({}, {status:400});
@@ -83,18 +85,34 @@ try {
   }
   for (const type of ["recovery","invite"]) {
     const payload = {type,hash:type+"-ticket",password:"synthetic-new"};
-    assert.equal((await call("auth/confirm","",payload)).statusCode,200);
+    await page.goto("http://localhost/?mail=" + type + "#type=" + type + "&token_hash=" + payload.hash);
+    await page.locator("#password").fill("synthetic-new");
+    assert.equal(new URL(page.url()).hash,"");
+    await page.locator("#repeat").fill("synthetic-new");
+    await click("Save password");
+    await page.getByText(/Password saved/).waitFor();
     assert.equal((await call("auth/confirm","",payload)).statusCode,401);
   }
   for (const hash of ["signup-ticket","decline-ticket"]) {
     assert.equal((await call("auth/confirm","",{type:"signup",hash})).statusCode,403);
   }
   assert.equal((await call("session",applicant)).statusCode,403);
+  assert.equal((await call("auth/supabase-session","",{email,password:"synthetic-new"})).statusCode,403);
+  await page.getByLabel("Email",{exact:true}).fill("owner@example.invalid");
+  await page.locator("#password").fill("synthetic-new");
+  await click("Sign in");
+  await page.locator("#phone-more").click();
+  await page.getByRole("link",{name:"Access management"}).click();
+  await page.getByText("Pending requests").waitFor();
+  await page.getByText("Invite staff").waitFor();
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
   const access = "auth/access";
   const grants = [{branch:branch.id,role:"stock"}];
   const approve = {action:"approve",subject:applicant,name:"Synthetic staff",grants};
   assert.equal((await call(access,owner,{...approve,grants:[{branch:branch.id,role:"owner"}]})).statusCode,400);
   assert.equal((await call(access,owner,approve)).statusCode,200);
+  assert.equal((await call("auth/supabase-session","",{email,password:"synthetic-new"})).statusCode,200);
   assert.equal((await call(access,owner,approve)).statusCode,409);
   assert.equal((await call(access,applicant)).statusCode,403);
   assert.equal((await call(access,applicant,approve)).statusCode,403);
