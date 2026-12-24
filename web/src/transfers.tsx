@@ -1,6 +1,7 @@
+import { branchColor } from "./charts";
 import { useState } from "react";
 import { query, useData, type Movement, type Stock } from "./api";
-import { manilaToday } from "./counter-forms";
+import { manilaToday, shortRef } from "./counter-forms";
 import { Pager } from "./reporting";
 import { BranchOptions, dataText, DraftLines, stockBranches, timestamp, useDraftLines,
   type Params, type PostedLine, type ProductLine } from "./procurement";
@@ -15,7 +16,7 @@ const eventLabel = { dispatch: "Dispatched", receive: "Received", discrepancy: "
 const statusLabel = { draft: "Draft", in_transit: "In transit", received: "Received" };
 function status(transfer: Transfer) {
   if (!transfer.discrepancy) return statusLabel[transfer.status];
-  return transfer.status === "in_transit" ? "In transit · needs review" : "Reconciled";
+  return transfer.status === "in_transit" ? "In transit, needs review" : "Reconciled";
 }
 
 function TransferForm({ props, close }: { props: ViewProps & Params; close: () => void }) {
@@ -80,7 +81,7 @@ function TransferForm({ props, close }: { props: ViewProps & Params; close: () =
           className={active ? "" : "secondary"} aria-pressed={active} onClick={() => {
             if (from) { setDestination(target); setSource(branch.id); } else setDestination(branch.id);
             props.setDirty(true);
-          }}>{branch.name} · {available(branch.id)}</button>;
+          }}><i className="dot" style={{ background: branchColor(props.session.branches, branch.id) }} />{branch.name}<b>{available(branch.id)}</b></button>;
       })}</div>{label === "From" && best && best.branchId !== sourceId && <p className="muted transfer-hint">Best-stocked branch: {best.branchName} ({best.available}).</p>}</div>)}
       <h2>Quantity</h2><div className="stepper">
         <button type="button" className="secondary" aria-label="Decrease quantity" disabled={units <= 1} onClick={() => setUnits(String(units - 1))}>−</button>
@@ -111,7 +112,7 @@ function TransferForm({ props, close }: { props: ViewProps & Params; close: () =
       <div className="field-grid">
         <label>Source branch<select value={sourceId} required onChange={(event) => setSource(event.target.value)}>
           <BranchOptions branches={allowedSources} /></select>
-          {suggested && <small>Suggested {suggested.branchName} · {suggested.available} available</small>}</label>
+          {suggested && <small>Suggested: {suggested.branchName}, {suggested.available} available</small>}</label>
         <label>Destination branch<select value={destinationId} required onChange={(event) => setDestination(event.target.value)}>
           <BranchOptions branches={branches.filter((branch) => branch.id !== sourceId)} /></select></label>
         <label className="full">Notes<input name="notes" maxLength={240} /></label>
@@ -168,8 +169,8 @@ function TransferReceipt({ props, transfer }: { props: ViewProps; transfer: Tran
         : transfer.discrepancy ? "Transfer reconciled." : "Transfer received.");
     }}>
       <div className="field-grid">
-        {transfer.lines.map((line) => <label key={line.productId}>{line.sku} · {line.name}
-          <small>{line.quantity} dispatched</small><input name={line.productId} type="number" required min={0} max={999999}
+        {transfer.lines.map((line) => <label key={line.productId}>{line.name}
+          <small>{line.sku}, {line.quantity} sent</small><input name={line.productId} type="number" required min={0} max={999999}
             value={counts[line.productId]} onChange={(event) => {
               const value = event.target.value;
               setCounts((current) => ({ ...current, [line.productId]: value }));
@@ -199,11 +200,17 @@ function TransferView({ props, id }: { props: ViewProps; id: string }) {
     <RequestMessage error={result?.error} loading={!result} />
     {transfer && <>
       <section className="panel item-detail">
-        <header className="record-header"><div><h2>{transfer.source} → {transfer.destination}</h2><p>Transfer {id}</p></div>
-          <span className={`badge ${transfer.status === "in_transit" ? "low" : "neutral"}`}>{status(transfer)}</span></header>
+        <header className="record-header"><div><h2>{transfer.source} to {transfer.destination}</h2><p className="muted">Transfer {shortRef(id)}</p></div>
+          <span className={`badge ${transfer.status === "in_transit" ? "low" : transfer.status === "draft" ? "neutral" : ""}`}>{status(transfer)}</span></header>
+        <ol className="steps">{(["draft", "in_transit", "received"] as const).map((step, index) => {
+          const at = ["draft", "in_transit", "received"].indexOf(transfer.status);
+          const time = index === 0 ? transfer.createdAt : transfer.events.find((event) => event.action === (index === 1 ? "dispatch" : "receive"))?.createdAt;
+          return <li key={step} data-done={index <= at || undefined} aria-current={index === at ? "step" : undefined}>
+            <b>{["Draft", "In transit", "Received"][index]}</b><small>{time ? timestamp(time) : "Not yet"}</small></li>;
+        })}</ol>
         {transfer.notes && <p>{transfer.notes}</p>}
         <div className="document-lines">{transfer.lines.map((line) => <div className="document-line" key={line.productId}>
-          <strong>{line.sku} · {line.name}</strong><p>{line.quantity} units</p>
+          <strong>{line.name}</strong><p>{line.quantity} {line.quantity === 1 ? "unit" : "units"}, {line.sku}</p>
         </div>)}</div>
       </section>
       {canDispatch && transfer.status === "draft" && <Dispatch props={props} transfer={transfer} />}
@@ -213,15 +220,15 @@ function TransferView({ props, id }: { props: ViewProps; id: string }) {
         <p className="notice">An owner must review the discrepancy before confirming receipt.</p>}
       <section className="panel"><h2>Transfer history</h2>
         <ol className="event-list">
-          <li><strong>Draft created</strong><p className="muted">{timestamp(transfer.createdAt)} · {transfer.createdBy}</p></li>
+          <li><strong>Draft created</strong><p className="muted">{timestamp(transfer.createdAt)}, {transfer.createdBy}</p></li>
           {transfer.events.map((event) => {
             const branchId = event.action === "dispatch" ? transfer.sourceId : transfer.destinationId;
             return <li key={event.id}>
               <strong>{event.action === "receive" && transfer.discrepancy ? "Reconciled" : eventLabel[event.action]}</strong>
-              <p className="muted">{timestamp(event.createdAt)} · {event.actor}</p>
+              <p className="muted">{timestamp(event.createdAt)}, {event.actor}</p>
               {event.reason && <p>{event.reason}</p>}
               <ul>{event.lines.map((line) => <li key={line.productId}>
-                {transfer.lines.find((product) => product.productId === line.productId)?.sku} · {line.quantity} units
+                {transfer.lines.find((product) => product.productId === line.productId)?.name}, {line.quantity} {line.quantity === 1 ? "unit" : "units"}
                 {line.movementId && allowed.some((branch) => branch.id === branchId) && <button className="link movement-link"
                   onClick={() => props.navigate("/ledger?" + query({ branch: branchId, search: line.movementId! }))}>View movement</button>}
               </li>)}</ul>
@@ -277,8 +284,8 @@ export function Transfers(props: ViewProps & Params) {
       {canDraft && <button onClick={() => props.navigate(transferPath(props.branchId))}>New transfer</button>}
     </div>
     <RequestMessage error={result?.error} loading={!result} />
-    {result?.data?.total === 0 && <p className="notice">No transfers match this view.</p>}
-    <ul className="movement-feed">{result?.data?.rows.map((transfer) => <li key={transfer.id}><small>{moment(transfer.createdAt)} · {transfer.createdBy}</small>
+    {result?.data?.total === 0 && <p className="empty">{filter ? "No transfers have this status." : "No transfers yet."}</p>}
+    <ul className="movement-feed">{result?.data?.rows.map((transfer) => <li key={transfer.id}><small>{moment(transfer.createdAt)}, {transfer.createdBy}</small>
       <span>{transfer.items} from {transfer.source} to {transfer.destination}</span>
       <span className="movement-next"><span className={"badge " + (transfer.status === "in_transit" ? "low" : transfer.status === "draft" ? "neutral" : "")}>{status(transfer)}</span>
         <button className="link" onClick={() => props.navigate(transferPath(props.branchId, { transfer: transfer.id }))}>Open</button></span></li>)}</ul>
@@ -289,8 +296,8 @@ export function Transfers(props: ViewProps & Params) {
     <section className="panel transfer-history"><h2>Recent movements</h2>
       <RequestMessage error={result?.error} loading={!result} />
       {result?.data && <RecentMovements props={props} rows={result.data.rows} />}
-      <button className="link" onClick={() => props.navigate(link({}))}>See all transfers</button>
-      <button className="link" onClick={() => props.navigate("/ledger?" + query({ branch: props.branchId }))}>See all stock movements</button>
+      <div className="actions"><button className="link" onClick={() => props.navigate(link({}))}>See all transfers</button>
+        <button className="link" onClick={() => props.navigate("/ledger?" + query({ branch: props.branchId }))}>See all stock movements</button></div>
     </section>
   </div>;
 }
