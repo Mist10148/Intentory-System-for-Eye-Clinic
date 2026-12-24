@@ -12,7 +12,7 @@ For AWS staging, confirm the restricted role passes API readiness after applying
 
 ## P7.1a Device acceptance
 
-The automated suite runs connected booking, exam save and purchase receipt, plus the Phase 6 offline checkout, stock count and sync scenarios. Use the [mobile and tablet matrix](MOBILE-TABLET.md#implementation-and-verification) for the physical run on iOS Safari and Android Chrome.
+The automated suite runs connected booking, exam save and purchase receipt, plus the Phase 6 offline checkout and sync scenarios. Use the [mobile and tablet matrix](MOBILE-TABLET.md#implementation-and-verification) for the physical run on iOS Safari and Android Chrome.
 
 Record device and OS, browser version, branch, scenario, portrait and landscape outcomes, zoom, touch and keyboard, safe areas, slow-network behavior, scanner input and physical printer output. Measure time to load, transferred bytes and long tasks on patient and catalog lists and review the budget with the clinic. Label browser emulation as such in the evidence log.
 

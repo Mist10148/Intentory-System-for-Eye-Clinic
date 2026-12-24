@@ -33,7 +33,7 @@ This is the record of the first redesign, kept for its screen comparisons. Work 
 | inv, stock | inventory, purchasing, transfers, branches | Check branch quantities, low badges, filters and movement detail. Receive purchase, dispatch and receive transfer once. |
 | pat, exam | clinical, clinical-patients, clinical-exams, clinical-appointments | Check patient selection, exam history, right and left eye fields, recalls, restricted handoffs, booking and guardian visibility. |
 | orders | optical-jobs | Compare status columns, latest ticket details, late flags and balances. Verify reservation, lab progression, pickup and linked corrections. |
-| Extensions | staff-records, owner-alerts, settings, sync and counts | Verify owner-only fields, masked reveals, branch configuration, offline replay and visible conflicts. |
+| Extensions | staff-records, owner-alerts, settings and sync | Verify owner-only fields, masked reveals, branch configuration, offline replay and visible conflicts. |
 
 ## P8.5 • Release checks
 

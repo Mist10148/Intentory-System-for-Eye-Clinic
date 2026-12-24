@@ -92,7 +92,6 @@ Distinguish input errors, denied access, missing records and concurrency conflic
 - Store lab/supplier, expected date, time at lab, remakes and warranty events against the job. Send daily owner summaries and instant owner alerts for cash difference, late job and low-stock events with recoverable delivery status and duplicate suppression.
 - Public booking submits requests to a slot-capacity check and creates the calendar record atomically. Show public scheduling information and keep calendar patient data behind staff access.
 - The [offline sync plan](OFFLINE-SYNC.md) stores confirmed sale intents in a durable local queue scoped by cashier, registered device, branch and original shift. Replay validates the current staff and device grants and keeps stock and cash posting in a PostgreSQL transaction. The same operation key can read back a committed result after shift close. The first post still requires an open original shift. Shell updates replace the cached app only after its assets are fetched, independently of the IndexedDB queue.
-- The same queue transports [offline count observations](OFFLINE-SYNC.md#physical-stock-counts) under an authorized stock role. Replay creates an attributed review record. A separate idempotent confirmation rechecks the position version and reservations under lock before posting a linked adjustment. The device reads review outcomes by count ID within the original branch scope.
 
 ## Reporting, recovery and pilot choices
 
