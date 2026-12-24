@@ -2,8 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, api, write } from "./api";
 import { currentDevice, forgetFinished, readIntents, updateIntent, type Intent } from "./offline-store";
 
-type CountStatus = { id: string; reviewedAt: string | null; reviewedQuantity: number | null; movementId: string | null };
-
 export function useOfflineSync(actorId: string, token: string, confirmed: () => void) {
   const [entries, setEntries] = useState<Intent[]>([]);
   const [connection, setConnection] = useState<"checking" | "online" | "offline" | "sign-in">("checking");
@@ -53,42 +51,23 @@ export function useOfflineSync(actorId: string, token: string, confirmed: () => 
       if (!queue) return;
       const byBranch = new Map<string, Intent[]>();
       for (const entry of queue) {
-        if (entry.status !== "pending" && entry.status !== "staged") continue;
+        if (entry.status !== "pending") continue;
         const branch = byBranch.get(entry.branchId) ?? [];
         branch.push(entry);
         byBranch.set(entry.branchId, branch);
       }
       async function replayBranch(branch: Intent[]) {
-        const staged = branch.filter((item) => item.status === "staged" && item.mode === "count" && item.resultId);
-        for (let offset = 0; offset < staged.length; offset += 50) {
-          if (!alive) return;
-          const page = staged.slice(offset, offset + 50);
-          const params = new URLSearchParams(page.map((item) => ["ids", item.resultId!]));
-          try {
-            const counts = await request<CountStatus[]>(`/operations/${page[0]!.branchId}/counts?${params}`);
-            const byId = new Map(counts.map((count) => [count.id, count]));
-            for (const item of page) {
-              const result = byId.get(item.resultId!);
-              if (!result?.reviewedAt) continue;
-              await updateIntent(item.key, { status: "reviewed", reviewedAt: result.reviewedAt,
-                reviewedQuantity: result.reviewedQuantity ?? undefined, movementId: result.movementId }, ["staged"]);
-            }
-            channel?.postMessage("refresh");
-          } catch (problem) {
-            if (!(problem instanceof ApiError) || problem.status !== 403) throw problem;
-          }
-        }
-        for (const entry of branch.filter((item) => item.status === "pending")) {
+        for (const entry of branch) {
           if (!alive) return;
           const attemptedAt = new Date().toISOString();
           try {
             if (!entry.payload.deviceId || entry.payload.deviceId !== currentDevice()) {
               throw new ApiError(409, "The original device registration is unavailable. Keep this record for reconciliation.");
             }
-            const result = await request<{ id: string }>(`/operations/${entry.branchId}/${entry.mode === "sale" ? "sales" : "counts"}`,
+            const result = await request<{ id: string }>(`/operations/${entry.branchId}/sales`,
               write("POST", { ...entry.payload, requestKey: entry.key }));
             if (!result?.id) throw new Error("The server did not confirm the result.");
-            await updateIntent(entry.key, { status: entry.mode === "sale" ? "synced" : "staged", resultId: result.id, attemptedAt },
+            await updateIntent(entry.key, { status: "synced", resultId: result.id, attemptedAt },
               ["pending", "review"]);
             callback.current();
           } catch (problem) {
