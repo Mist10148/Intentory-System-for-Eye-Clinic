@@ -85,7 +85,7 @@ npm run check:phase7
 
 The checks use a separate `optical_test` database, so your demo data is safe. They copy it, test the copy, then remove the copy. Set `PG_BIN` in `.env` to the PostgreSQL `bin` folder if `pg_dump` is not on your PATH, for example `PG_BIN="C:/Program Files/PostgreSQL/16/bin"`.
 
-`check:phase7` runs everything in one pass, including imports and a backup restore. `npm run check:api`, `npm run check:offline-browser` and `npm run check:screens` cover the same checks in three parts that can run at the same time in separate terminals.
+`check:phase7` runs everything in one pass, including a backup restore. `npm run check:api`, `npm run check:offline-browser` and `npm run check:screens` cover the same checks in three parts that can run at the same time in separate terminals.
 
 ## If something goes wrong
 

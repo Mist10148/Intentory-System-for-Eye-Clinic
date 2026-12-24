@@ -2,25 +2,15 @@
 
 Open one branch first. Add the next only after the first closes cleanly for two weeks.
 
-## Import the shop's records
+## Enter the shop's records
 
-The owner opens **More > Import records**. Counter staff see the patient import only.
+Records are typed in on their own screens. There is no spreadsheet import.
 
-1. Choose **Products**, download the template, and type in the paper records. The second sheet explains each column.
-2. Upload the file. The app checks every row and saves nothing yet.
-3. Correct rows marked **Has an error**. Look up each **Possible match** before adding it.
-4. Press **Add**. Check a few records on screen.
-5. Repeat with **Opening stock** for the branch, then **Patients**.
-
-| Question | Answer |
-| --- | --- |
-| Can the same file be used again? | Yes. Records already in the app are left alone. |
-| Does it change existing records? | Never. It only adds new ones. |
-| Can an import be undone? | Yes, under **Past imports**. Records opened, used or edited since then are kept. Opening stock is taken back with a linked correction, so the ledger stays complete. |
-| What about consent? | The import does not record it. Staff ask each patient at the next visit. Confirm with the privacy officer that the paper consent covers moving records into the app. |
-| Where does the file go? | It is read in the browser and is not kept. Delete the spreadsheet when the import is approved, because it holds personal details. |
-
-One file holds up to 1,000 rows. Import opening stock on a day when the branch is closed, straight after a physical count.
+1. The owner adds each product and its price in **Inventory**.
+2. On a day when the branch is closed, count the shelf. Enter the opening stock of each product as a **Manual receipt**, with the count sheet number as the reference.
+3. Counter staff add patients in **Patients**, starting with those who have open orders. If the app shows a possible match, open it before adding a new record.
+4. Ask each patient for consent at the next visit. Confirm with the privacy officer that the paper consent covers moving records into the app.
+5. Check a few records of each kind against paper.
 
 ## Backups
 
@@ -49,7 +39,7 @@ The AWS setup also keeps daily database snapshots. A hosted Supabase project has
 - [ ] `DATA_ENCRYPTION_KEYS` and `BACKUP_ENCRYPTION_KEY` are set and stored away from the server.
 - [ ] Every person has their own account with the right role and branch. Demo sign-in is off.
 - [ ] Last night's backup passed `db:backup:check`.
-- [ ] Products, prices, opening stock and patients are imported and spot-checked against paper.
+- [ ] Products, prices, opening stock and patients are entered and spot-checked against paper.
 - [ ] Opening stock total is signed by the owner.
 - [ ] Unfinished orders and unpaid balances from paper are listed, with a decision on each.
 - [ ] Sale, deposit, job, pickup, refund and shift close were practiced on the branch's own devices.
