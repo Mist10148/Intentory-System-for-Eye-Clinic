@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { api, query, write } from "./api";
+import { query } from "./api";
+import { findPatients } from "./clinical-patients";
 import { RequestMessage, type ViewProps } from "./workspace";
 import { money } from "./procurement";
 
@@ -10,7 +11,7 @@ export const counterRoute = (route: string, branch: string, params: Record<strin
 export const manilaToday = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 export const shortRef = (id: string) => id.slice(0, 8).toUpperCase();
 
-export type PatientChoice = { id: string; patientNumber: string; firstName: string; lastName: string; discountEligibility?: string };
+export type PatientChoice = { id: string; patientNumber: string; firstName: string; lastName: string; discountEligibility?: string | null };
 export type HandoffChoice = { id: string; patientId: string; patientName: string; patientNumber: string; version: number; valid: boolean };
 export type Tender = "cash" | "card" | "ewallet" | "company" | "hmo";
 export const tenderNames: Record<Tender, string> = { cash: "Cash", card: "Card", ewallet: "E-wallet", company: "Company", hmo: "HMO" };
@@ -27,7 +28,7 @@ export function PatientPicker({ props, label, selected, onSelect }: {
     setBusy(true);
     setError("");
     try {
-      setResults(await api<PatientChoice[]>("/clinical/" + props.branchId + "/patients/search", props.token, write("POST", { search })));
+      setResults((await findPatients("/clinical/" + props.branchId, props.token, search)).rows);
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "Could not find patients.");
     } finally { setBusy(false); }
@@ -38,7 +39,7 @@ export function PatientPicker({ props, label, selected, onSelect }: {
   </div>;
   return <div className="counter-selection">
     <form className="toolbar counter-search" onSubmit={(event) => { event.preventDefault(); void find(); }}>
-      <label>{label}<input type="search" placeholder="Name or patient number" value={search}
+      <label>{label}<input type="search" placeholder="Name, phone, ID or birth date" value={search}
         onChange={(event) => { setSearch(event.target.value); setResults(undefined); }} required /></label>
       <button className="secondary" disabled={busy}>Find</button>
     </form>

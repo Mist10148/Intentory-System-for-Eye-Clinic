@@ -3,7 +3,7 @@ import { examSections, newCorrection, type ExamData, type ExamDiagnosis, type Ex
 import { cylinderText, parseDiopter } from "../../src/api/ops/prescription-values";
 import { useData, query } from "./api";
 import { manilaTime } from "./clinical-appointments";
-import { patientRoute, type PatientProps } from "./clinical-patients";
+import { LensPair, patientRoute, type PatientProps } from "./clinical-patients";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 
 type Visit = { id: string; patientId: string; branchId: string; clinician: string; visitDate: string; version: number;
@@ -355,16 +355,7 @@ export function RxValues({ snapshot: recorded,compact }: { snapshot: ExamValues;
   const snapshot: ExamValues = { ...recorded, newODCylinder: cylinderText(recorded, "OD"), newOSCylinder: cylinderText(recorded, "OS") };
   const measurements = <dl className="profile-values">{newCorrection.filter(field=>Boolean(snapshot[field.key])).map(field=><div key={field.key}><dt>{field.label}</dt><dd>{snapshot[field.key]}</dd></div>)}</dl>;
   return <>
-    <div className="lenses" aria-hidden="true">
-      {["OD","OS"].map(eye => <div key={eye}>
-        <b>{eye === "OD" ? "Right eye" : "Left eye"} ({eye})</b>
-        <div className="lens"><strong>{snapshot["new"+eye+"Sphere"] || "—"}</strong>
-          <span>{snapshot["new"+eye+"Cylinder"] || "—"}{snapshot["new"+eye+"Axis"] ? ` × ${snapshot["new"+eye+"Axis"]}°` : ""}</span>
-          <span>Add {snapshot["new"+eye+"Add"] || "—"}</span>
-        </div>
-      </div>)}
-    </div>
-    <p className="lens-caption">Sphere on top, then cylinder × axis, then near add</p>
+    <LensPair snapshot={recorded} />
     {compact ? <details><summary>All measurements</summary>{measurements}</details> : measurements}</>;
 }
 

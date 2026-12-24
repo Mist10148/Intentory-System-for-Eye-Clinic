@@ -103,7 +103,7 @@ export function PriceSettings(props: ViewProps) {
   </>;
 }
 
-export function Checkout(props: OperationView & { handoffId?: string }) {
+export function Checkout(props: OperationView & { handoffId?: string; patientId?: string }) {
   const online = props.sync.connection === "online";
   const data = useData<CheckoutView>(props.branchId && online ? base(props) + "/checkout" : null, props.token, props.revision);
   const enrolled = useEnrollment(props, "sale");
@@ -117,7 +117,7 @@ export function Checkout(props: OperationView & { handoffId?: string }) {
   const [reloadPrices, setReloadPrices] = useState(false);
   const [lastCheckout, setLastCheckout] = useState<CheckoutView>();
   const [initialTender,setInitialTender] = useState<Tender>("cash");
-  const [advanced, setAdvanced] = useState(Boolean(props.handoffId));
+  const [advanced, setAdvanced] = useState(Boolean(props.handoffId || props.patientId));
   const [awaitingCheckout, setAwaitingCheckout] = useState(false);
   const scan = useRef<HTMLInputElement>(null);
   const cartHeading = useRef<HTMLHeadingElement>(null);
@@ -285,7 +285,7 @@ export function Checkout(props: OperationView & { handoffId?: string }) {
         }}>Undo remove</button></p>}
         <p><strong>{advanced ? "Cart subtotal" : "Total"} {money(total)}</strong></p>
         {advanced ? <CheckoutPayment initialTender={initialTender} props={props} settings={settings?.data} items={items} shift={shift}
-          handoffId={props.handoffId ?? ""} online={online} clear={clear} setAwaitingCheckout={setAwaitingCheckout} /> :
+          handoffId={props.handoffId ?? ""} patientId={props.patientId} online={online} clear={clear} setAwaitingCheckout={setAwaitingCheckout} /> :
           items.length > 0 && <form onSubmit={(event) => { event.preventDefault(); void pay(); }}>
           {online && settings?.data?.enabled && <>
             <b>Payment method</b>

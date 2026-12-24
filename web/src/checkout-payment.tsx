@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, useData, write } from "./api";
 import { centavos, counterPath, counterRoute, JobFields, jobFrom, PatientPicker, paymentFrom, pesosInput, TenderFields,
   type HandoffChoice, type PatientChoice, type Tender } from "./counter-forms";
+import { findPatients } from "./clinical-patients";
 import { money } from "./procurement";
 import type { CatalogItem, Shift } from "./offline-store";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
@@ -15,8 +16,8 @@ export type CounterSettings = {
   accounts: { id: string; kind: "company" | "hmo"; name: string }[];
 };
 
-export function CheckoutPayment({ initialTender, props, settings, items, shift, handoffId, online, clear, setAwaitingCheckout }: {
-  initialTender:Tender; props: ViewProps; settings?: CounterSettings; items: CheckoutLine[]; shift: Shift; handoffId: string; online: boolean; clear: () => void;
+export function CheckoutPayment({ initialTender, props, settings, items, shift, handoffId, patientId, online, clear, setAwaitingCheckout }: {
+  initialTender:Tender; props: ViewProps; settings?: CounterSettings; items: CheckoutLine[]; shift: Shift; handoffId: string; patientId?: string; online: boolean; clear: () => void;
   setAwaitingCheckout: (value: boolean) => void;
 }) {
   const [patient, setPatient] = useState<PatientChoice | null>(null);
@@ -30,6 +31,14 @@ export function CheckoutPayment({ initialTender, props, settings, items, shift, 
   const [quoteBusy, setQuoteBusy] = useState(false);
   const [error, setError] = useState("");
   const mutation = useSave(props);
+  useEffect(() => {
+    if (!patientId || handoffId) return;
+    const controller = new AbortController();
+    findPatients("/clinical/" + props.branchId, props.token, patientId, 1, controller.signal).then(({ rows }) => {
+      if (!controller.signal.aborted && rows[0]?.id === patientId) setPatient(rows[0]);
+    }, () => undefined);
+    return () => controller.abort();
+  }, [patientId, handoffId, props.branchId, props.token]);
   const pending = useRef<object | undefined>(undefined);
   useEffect(() => {
     setAwaitingCheckout(mutation.busy || mutation.uncertain);

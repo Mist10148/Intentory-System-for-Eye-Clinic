@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { downloadFile, fileUrl, query, useData } from "./api";
 import { manilaTime } from "./clinical-appointments";
 import { Checkups, PrescriptionList, RxValues } from "./clinical-exams";
-import { patientName, patientRoute, PatientOverview, PatientSearch, type Patient, type PatientProps } from "./clinical-patients";
+import { patientName, patientRoute, PatientDirectory, PatientHome, PatientOverview, ProfileForm, type Patient, type PatientProps } from "./clinical-patients";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 import { money } from "./procurement";
 import type { ExamValues } from "../../src/api/ops/exam-fields";
@@ -138,48 +138,63 @@ function PatientOrders({ props, patient }: { props: RouteProps; patient: Patient
 
 export function Patients(props: RouteProps) {
   const branch = props.session.branches.find((item) => item.id === props.branchId);
-  const clinical = branch?.roles.includes("optometrist") ?? false;
-  const editable = Boolean(branch?.active && (clinical || branch.roles.includes("counter")));
+  const owner = props.session.actor.owner;
+  const signs = branch?.roles.includes("optometrist") ?? false;
+  const sells = Boolean(branch?.active && branch.roles.includes("counter"));
+  const editable = Boolean(branch?.active && (owner || signs || sells));
   const id = props.params.get("patient") || "";
-  const tab = props.params.get("tab") || "overview";
+  const tab = props.params.get("tab") || "home";
   const visit = props.params.get("visit") || undefined;
   const base = `/clinical/${props.branchId}`;
   const record = useData<Patient>(props.branchId && id ? `${base}/patients/${id}` : null, props.token, props.revision);
-  if (!props.branchId) return <p className="notice">Select an assigned branch to open patient records.</p>;
-  const directory = <PatientSearch props={props} base={base} clinical={clinical} canEdit={editable}
-    selected={id} exam={clinical && tab === "checkups"} />;
-  if (!id) return <>{directory}</>;
-  const patient = record?.data;
-  const tabs = clinical ? [["overview", "Overview"], ["checkups", "Checkups"], ["prescriptions", "Prescriptions"],
-    ["orders", "Orders and payments"], ["documents", "Documents"], ["recalls", "Recalls"]] :
-    [["overview", "Overview"], ["orders", "Orders and payments"]];
-  return <>
-    <div className={tab === "checkups" ? "exam-record" : "patient-record"}>
-    {tab !== "checkups" && <aside>{directory}</aside>}
-    <div className="chart-content">
-    {tab === "checkups" && <button className="link back-search" onClick={() => props.navigate(patientRoute(props.branchId,{tab}))}>Back to search</button>}
-    <RequestMessage error={record?.error} loading={!record} />
-    {patient && <>
-      <section className="panel patient-heading">
-        <span className="avatar">{patient.firstName[0]}{patient.lastName[0]}</span>
-        <div><h2>{patientName(patient)}</h2><p>{patient.patientNumber} · {patient.birthDate} · Age {patient.age}</p>
-        {clinical && tab !== "checkups" && patient.profile.notes && <p>{patient.profile.notes}</p>}
-      </div><span className="badge neutral">Prescription {patient.prescriptionStatus === "none" ? "on file: none" : patient.prescriptionStatus}</span>
-        {patient.discountEligibility && <p>Discount eligibility on file · {patient.discountEligibility.toUpperCase()}</p>}
-      </section>
-      <div className="toolbar patient-tabs" role="group" aria-label="Patient profile views">{tabs.map(([key, label]) =>
-        <button key={key} aria-pressed={key === tab} className={key === tab ? "" : "secondary"}
-          onClick={() => props.navigate(patientRoute(props.branchId, { patient: patient.id, tab: key }))}>{label}</button>)}</div>
-      {tab === "overview" && <PatientOverview props={props} patient={patient} base={base} editable={editable} />}
-      {tab === "orders" && <PatientOrders props={props} patient={patient} />}
-      {clinical && tab === "checkups" && <Checkups args={{ props, patient, base }} visitId={visit} />}
-      {clinical && tab === "prescriptions" && <PrescriptionList props={props} patient={patient} base={base} />}
-      {clinical && tab === "documents" && <Documents args={{ props, patient, base }} visit={visit} />}
-      {clinical && tab === "recalls" && <Recalls props={props} patient={patient} base={base} />}
-      {!tabs.some(([key]) => key === tab) && <p role="alert" className="notice error">This section is unavailable for your role.</p>}
-    </>}
-    </div></div>
-  </>;
+  // A background refresh must not close a form someone is typing in, so the last copy stays until the new one arrives.
+  const held = useRef<{ id: string; data: Patient }>(undefined);
+  if (record?.data) held.current = { id, data: record.data };
+  const patient = record?.data ?? (!record && held.current?.id === id ? held.current.data : undefined);
+  const fallback = props.session.branches.find((item) => item.active && (owner || item.roles.length > 0))?.id;
+  useEffect(() => {
+    if (!props.branchId && fallback) props.navigate(patientRoute(fallback, tab === "home" ? {} : { tab }));
+  }, [props.branchId, fallback]);
+  if (!props.branchId) return fallback ? null : <p className="notice">Your account has no active branch. Ask the owner to assign one.</p>;
+  const clinical = signs || owner;
+  const tabs: [string, string][] = [["home", "Summary"], ["overview", "Full details"],
+    ...(clinical ? [["checkups", "Checkups"], ["prescriptions", "Prescriptions"]] as [string, string][] : []),
+    ["orders", "Orders and payments"], ...(signs ? [["documents", "Documents"], ["recalls", "Recalls"]] as [string, string][] : [])];
+  const open = (params: Record<string, string>) => props.navigate(patientRoute(props.branchId, params));
+  const writing = tab === "checkups" && (props.params.get("create") === "1" || visit);
+  const directory = <PatientDirectory key={props.branchId} props={props} base={base} canEdit={editable} selected={id} exam={clinical && tab === "checkups"} />;
+  const chart = props.params.get("new") === "1" && editable
+    ? <ProfileForm props={props} base={base} clinical={signs} close={() => open({})} />
+    : !id ? <section className="panel empty-state"><h2>Choose a patient</h2>
+      <p className="muted">{tab === "checkups" ? "Pick who the exam is for from the list." : "Pick a name from the list, or search by name, phone, ID or birth date."}</p></section>
+    : <>
+      <RequestMessage error={record?.error} loading={!patient && !record} />
+      {patient && (props.params.get("edit") === "1" && editable
+        ? <ProfileForm props={props} base={base} patient={patient} clinical={patient.signs} close={() => open({ patient: patient.id })} />
+        : <>
+          {tab !== "home" && <section className="panel patient-heading">
+            <span className="avatar" aria-hidden="true">{patient.firstName[0]}{patient.lastName[0]}</span>
+            <div><h2>{patientName(patient)}</h2><p className="muted">{patient.patientNumber} · Age {patient.age}</p></div></section>}
+          {tab === "home" && <PatientHome props={props} patient={patient} base={base} editable={editable} sells={sells} />}
+          {!writing && <div className="toolbar patient-tabs" role="group" aria-label="Patient record sections">{tabs.map(([key, label]) =>
+            <button key={key} aria-pressed={key === tab} className={key === tab ? "" : "secondary"}
+              onClick={() => open({ patient: patient.id, ...(key === "home" ? {} : { tab: key }) })}>{label}</button>)}</div>}
+          {tab === "overview" && <PatientOverview props={props} patient={patient} base={base} editable={editable} />}
+          {tab === "orders" && <PatientOrders props={props} patient={patient} />}
+          {clinical && tab === "checkups" && <Checkups args={{ props, patient, base }} visitId={visit} />}
+          {clinical && tab === "prescriptions" && <PrescriptionList props={props} patient={patient} base={base} />}
+          {signs && tab === "documents" && <Documents args={{ props, patient, base }} visit={visit} />}
+          {signs && tab === "recalls" && <Recalls props={props} patient={patient} base={base} />}
+          {!tabs.some(([key]) => key === tab) && <p role="alert" className="notice error">This section is unavailable for your role.</p>}
+        </>)}
+    </>;
+  return <div className={writing ? "exam-record" : "patient-record"}>
+    {!writing && directory}
+    <div className="chart-content" key={props.params.toString()}>
+      {writing && <button className="link back-search" onClick={() => open({ patient: id, tab: "checkups" })}>Back to checkups</button>}
+      {chart}
+    </div>
+  </div>;
 }
 
 export function Handoffs(props: RouteProps) {

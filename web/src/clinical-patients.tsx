@@ -1,28 +1,37 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { download, api, query, useData, write } from "./api";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { ApiError, download, api, query, useData, write } from "./api";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
+import type { ExamValues } from "../../src/api/ops/exam-fields";
+import { cylinderText } from "../../src/api/ops/prescription-values";
 
 export type PatientSummary = { id: string; patientNumber: string; firstName: string; lastName: string; middleName: string;
-  birthDate: string; age: number; homeBranchId: string; discountEligibility: string | null };
-export type Patient = PatientSummary & { profile: Record<string, string | number | boolean>; clinical: boolean; prescriptionStatus: string };
+  birthDate: string; age: number; homeBranchId: string; discountEligibility: string | null; mobile?: string | null };
+export type PatientPage = { rows: PatientSummary[]; total: number; registered: number; expired: number; page: number; pageSize: number };
+export type Patient = PatientSummary & { profile: Record<string, string | number | boolean>; clinical: boolean; signs: boolean; since: number;
+  prescriptionStatus: "none" | "valid" | "recheck" | "expired";
+  prescription: { id: string; snapshot: ExamValues; validUntil: string; followUpDue: string; issuedOn: string } | null;
+  visits: { id: string; date: string; type: string | null; status: string }[];
+  order: { id: string; reference: string; status: string; promisedOn: string; items: string[] } | null };
 export type PatientProps = { props: ViewProps; patient: Patient; base: string };
 export const patientName = (patient: PatientSummary) => [patient.firstName, patient.middleName, patient.lastName].filter(Boolean).join(" ");
 export const patientRoute = (branch: string, params: Record<string, string> = {}) => "/patients?" + query({ branch, ...params });
-const identityFields = [
-  ["firstName", "First name"], ["middleName", "Middle name"], ["lastName", "Last name"], ["birthDate", "Birth date"],
-];
+export const findPatients = (base: string, token: string, search: string, page = 1, signal?: AbortSignal) =>
+  api<PatientPage>(base + "/patients/search", token, { ...write("POST", { search, page }), signal });
+const dates = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
+export const shortDate = (iso: string) => dates.format(new Date(iso + "T00:00:00Z")).replace("Sept", "Sep");
 type Field = [key: string, label: string, type?: string, options?: string[]];
 const groups: [string, Field[], boolean?][] = [
   ["Identity and contact", [
-    ["sex", "Sex"], ["civilStatus", "Civil status"], ["mobile", "Mobile", "tel"], ["email", "Email", "email"],
-    ["street", "Street"], ["barangay", "Barangay"], ["city", "City"], ["province", "Province"],
+    ["sex", "Sex"], ["civilStatus", "Civil status"], ["mobile", "Phone", "tel"], ["email", "Email", "email"],
+    ["street", "Address"], ["barangay", "Barangay"], ["city", "City"], ["province", "Province"],
     ["contactMethod", "Preferred contact method", "select", ["sms", "email", "call"]],
   ]],
   ["Work and lifestyle", [
     ["occupation", "Occupation"], ["employer", "Employer or school"], ["screenHours", "Daily screen hours", "number"],
     ["nightDriving", "Drives at night", "checkbox"], ["sports", "Sports"],
   ], true],
-  ["Family and emergency contact", [["emergencyName", "Emergency contact"], ["emergencyPhone", "Emergency contact number", "tel"]]],
+  ["Family and emergency contact", [["emergencyName", "Guardian or emergency contact"], ["emergencyPhone", "Contact's phone", "tel"]]],
   ["Eye and medical history", [
     ["currentCorrection", "Current glasses or contacts"], ["diabetes", "Diabetes", "checkbox"],
     ["hypertension", "Hypertension", "checkbox"], ["allergies", "Allergies"], ["medicines", "Medicines"],
@@ -32,7 +41,8 @@ const groups: [string, Field[], boolean?][] = [
     ["discountType", "Discount type", "select", ["senior", "pwd"]], ["discountId", "Discount ID number"],
     ["discountExpiry", "Discount ID expiry", "date"], ["referral", "Referral source"],
   ]],
-  ["Notes", [["notes", "Clinical profile notes", "textarea"]], true],
+  ["Notes", [["deskNotes", "Notes", "textarea"]]],
+  ["Clinical notes", [["notes", "Clinical profile notes", "textarea"]], true],
 ];
 
 function ProfileInput({ field, value }: { field: Field; value?: string | number | boolean }) {
@@ -46,104 +56,157 @@ function ProfileInput({ field, value }: { field: Field; value?: string | number 
       <small>Enter a number to add or replace the recorded ID.</small>}</label>;
 }
 
-type ProfileInputData = Record<string, unknown>;
+const mainFields = new Set(["sex", "mobile", "email", "street", "city", "emergencyName", "emergencyPhone", "deskNotes"]);
+type Entry = { firstName: string; lastName: string; middleName: string; birthDate: string; profile: Record<string, string | number | boolean> };
+const manilaDate = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Manila" }).format(new Date());
+function problems({ firstName, lastName, birthDate, profile }: Entry) {
+  const found: Record<string, string> = {};
+  if (!firstName) found.firstName = "Enter the first name.";
+  if (!lastName) found.lastName = "Enter the last name.";
+  if (!profile.mobile) found.mobile = "Enter a phone number.";
+  else if (!/^[+\d\s().-]{7,25}$/.test(String(profile.mobile))) found.mobile = "Use digits only, for example 0917 123 4567.";
+  if (!birthDate) found.birthDate = "Enter the date of birth.";
+  else if (birthDate > manilaDate()) found.birthDate = "The date of birth cannot be in the future.";
+  if (profile.email && !/^\S+@\S+\.\S+$/.test(String(profile.email))) found.email = "Enter an email like name@example.com.";
+  return found;
+}
+
 export function ProfileForm({ props, base, patient, clinical, close }: {
   props: ViewProps; base: string; patient?: Patient; clinical: boolean; close: () => void;
 }) {
-  const [warning, setWarning] = useState<{ values: ProfileInputData; matches: PatientSummary[] }>();
+  const [warning, setWarning] = useState<{ values: Entry; matches: PatientSummary[] }>();
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [sex, setSex] = useState(String(patient?.profile.sex ?? ""));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const form = useRef<HTMLFormElement>(null);
+  const attempt = useRef({ body: "", key: "" });
   const selected = groups.filter((group) => clinical || !group[2]);
-  async function save(input: ProfileInputData, acknowledgeDuplicate = false) {
+  async function save(input: Entry, acknowledgeDuplicate = false) {
     setError("");
     setBusy(true);
     try {
+      const data = { ...input, acknowledgeDuplicate };
+      // The same form keeps its key, so trying again after a lost reply cannot add the patient twice.
+      const body = JSON.stringify(data);
+      if (attempt.current.body !== body) attempt.current = { body, key: crypto.randomUUID() };
       const result = await api<{ id?: string; matches?: PatientSummary[] }>(base + "/patients" + (patient ? `/${patient.id}` : ""), props.token,
-        write(patient ? "PUT" : "POST", { ...input, acknowledgeDuplicate }));
+        write(patient ? "PUT" : "POST", data, patient ? undefined : attempt.current.key));
       if (result.matches) return setWarning({ values: input, matches: result.matches });
       props.setDirty(false);
-      if (patient) { close(); props.refresh("Patient profile saved."); }
-      else props.navigate(patientRoute(props.branchId, { patient: result.id! }));
+      props.navigate(patientRoute(props.branchId, { patient: result.id! }));
+      props.refresh(patient ? "Patient details saved." : `${input.firstName} ${input.lastName} added.`);
     } catch (problem) {
-      setError(problem instanceof Error ? problem.message : "Patient profile could not be saved.");
+      setError(problem instanceof ApiError ? problem.message : "Could not reach the clinic server. Your entries are still here. Try saving again.");
     } finally { setBusy(false); }
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const profile: Record<string, string | number | boolean> = {};
+    const read = (key: string) => String(data.get(key) ?? "").trim();
+    const profile: Entry["profile"] = {};
     for (const [, fields] of selected) for (const [key, , type] of fields) {
-      const raw = String(data.get(key) ?? "").trim();
+      const raw = key === "sex" ? sex : read(key);
       if (key === "discountId" && !raw && !clinical) continue;
       if (type === "number" && raw === "") continue;
       profile[key] = type === "checkbox" ? data.has(key) : type === "number" ? Number(raw) : raw;
     }
-    void save({ ...Object.fromEntries(identityFields.map(([key]) => [key, String(data.get(key) ?? "").trim()])), profile });
+    const entry = { firstName: read("firstName"), lastName: read("lastName"), middleName: read("middleName"), birthDate: read("birthDate"), profile };
+    const found = problems(entry);
+    setErrors(found);
+    const first = Object.keys(found)[0];
+    if (first) form.current?.querySelector<HTMLInputElement>(`[name="${first}"]`)?.focus();
+    else void save(entry);
   }
-  return <section className="panel editor">
-    <h2>{patient ? "Edit patient profile" : "Add patient"}</h2>
-    <form onChange={() => { props.setDirty(true); setWarning(undefined); }} onSubmit={submit}>
-      <div className="field-grid">{identityFields.map(([key, label]) => <label key={key}>{label}
-        <input name={key} maxLength={100} type={key === "birthDate" ? "date" : "text"} required={key !== "middleName"}
-          defaultValue={patient?.[key as "firstName" | "middleName" | "lastName" | "birthDate"]} />
-      </label>)}</div>
-      {selected.map(([title, fields]) => <fieldset className="document-line clinical-group" key={title}>
-        <legend>{title}</legend><div className="field-grid">{fields.map((field) => <ProfileInput key={field[0]} field={field}
-          value={patient?.profile[field[0]]} />)}</div>
-      </fieldset>)}
-      {warning && <div className="notice">
-        <p><strong>Possible duplicate profiles</strong></p>
+  const main = (key: string, label: string, type = "text", placeholder = "", required = false) => <div className="field">
+    <label htmlFor={"patient-" + key}>{label}{required && <span className="required">required</span>}</label>
+    <input id={"patient-" + key} name={key} type={type} placeholder={placeholder} maxLength={type === "tel" ? 40 : key === "street" || key === "email" ? 160 : key === "city" ? 80 : 100}
+      required={required} aria-invalid={errors[key] ? true : undefined} aria-describedby={errors[key] ? `patient-${key}-error` : undefined}
+      defaultValue={String((patient && key in patient ? patient[key as "firstName"] : patient?.profile[key]) ?? "")} />
+    {errors[key] && <p className="field-error" id={`patient-${key}-error`}>{errors[key]}</p>}
+  </div>;
+  return <section className="panel patient-form">
+    <h2>{patient ? "Edit patient details" : "New patient"}</h2>
+    <p className="muted">{patient ? "Changes are saved to the patient record." : "Add the basics now. The prescription is added at the first eye exam."}</p>
+    <form ref={form} noValidate onChange={() => { props.setDirty(true); setWarning(undefined); }} onSubmit={submit}>
+      <div className="form-grid">
+        {main("firstName", "First name", "text", "For example, Maria", true)}
+        {main("lastName", "Last name", "text", "For example, Santos", true)}
+        {main("mobile", "Phone", "tel", "Mobile number", true)}
+        {main("birthDate", "Date of birth", "date", "", true)}
+        <div className="field"><span className="field-label" id="patient-sex">Sex</span>
+          <div className="segmented" role="group" aria-labelledby="patient-sex">{["Female", "Male", "Other"].map((choice) =>
+            <button key={choice} type="button" aria-pressed={sex === choice} onClick={() => { setSex(sex === choice ? "" : choice); props.setDirty(true); }}>{choice}</button>)}</div></div>
+        {main("email", "Email", "email", "name@example.com")}
+        {main("street", "Address", "text", "House number and street")}
+        {main("city", "City", "text", "For example, Iloilo City")}
+        {main("emergencyName", "Guardian or emergency contact", "text", "Name")}
+        {main("emergencyPhone", "Contact's phone", "tel", "Mobile number")}
+      </div>
+      <div className="field notes"><label htmlFor="patient-deskNotes">Notes</label>
+        <textarea id="patient-deskNotes" name="deskNotes" rows={3} maxLength={1000} placeholder="Preferences and reminders"
+          defaultValue={String(patient?.profile.deskNotes ?? "")} /></div>
+      <details className="more-fields"><summary>More details</summary>
+        <div className="field-grid"><label>Middle name<input name="middleName" maxLength={100} defaultValue={patient?.middleName} /></label></div>
+        {selected.map(([title, fields]) => [title, fields.filter(([key]) => !mainFields.has(key))] as const).filter(([, fields]) => fields.length > 0)
+          .map(([title, fields]) => <fieldset className="document-line clinical-group" key={title}>
+            <legend>{title}</legend><div className="field-grid">{fields.map((field) => <ProfileInput key={field[0]} field={field}
+              value={patient?.profile[field[0]]} />)}</div>
+          </fieldset>)}
+      </details>
+      {warning && <div className="notice" role="alert">
+        <p><strong>This may be the same person as an existing patient</strong></p>
         <ul>{warning.matches.map((match) => <li key={match.id}>
           <button type="button" className="link" onClick={() => props.navigate(patientRoute(props.branchId, { patient: match.id }))}>
-            {patientName(match)} · {match.patientNumber} · {match.birthDate}</button></li>)}</ul>
-        <button type="button" className="secondary" disabled={busy} onClick={() => void save(warning.values, true)}>Save separately</button>
+            {patientName(match)} · {match.patientNumber} · born {shortDate(match.birthDate)}</button></li>)}</ul>
+        <button type="button" className="secondary" disabled={busy} onClick={() => void save(warning.values, true)}>Save as a separate patient</button>
       </div>}
+      {Object.keys(errors).length > 0 && <p className="notice error" role="alert">Please fix the highlighted fields.</p>}
       <RequestMessage error={error} />
-      <div className="actions"><button disabled={busy}>Save profile</button>
+      <div className="actions"><button disabled={busy}>Save patient</button>
         <button type="button" className="secondary" onClick={close}>Cancel</button></div>
     </form>
   </section>;
 }
 
-export function PatientSearch({ props, base, clinical, canEdit, selected, exam }: { selected?:string; exam?:boolean; props: ViewProps; base: string; clinical: boolean; canEdit: boolean }) {
+export function PatientDirectory({ props, base, canEdit, selected, exam }: {
+  props: ViewProps; base: string; canEdit: boolean; selected: string; exam: boolean;
+}) {
   const [term, setTerm] = useState("");
-  const [rows, setRows] = useState<PatientSummary[]>();
+  const [page, setPage] = useState(1);
+  const [found, setFound] = useState<PatientPage>();
+  const [error, setError] = useState("");
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    api<PatientSummary[]>(base + "/patients/search", props.token, {...write("POST",{search:""}),signal:controller.signal})
-      .then(result=>{ if (!controller.signal.aborted) setRows(result); })
-      .catch(problem=>{if (!controller.signal.aborted) setError(problem.message);})
-      .finally(()=>{if (!controller.signal.aborted) setLoading(false);});
-    return () => controller.abort();
-  },[base,props.token]);
-  const [adding, setAdding] = useState(false);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-  return <>
-    <form className="toolbar patient-search" onSubmit={async (event) => {
-      event.preventDefault();
-      setLoading(true);
-      setError("");
-      try { setRows(await api(base + "/patients/search", props.token, write("POST", { search: term }))); }
-      catch (problem) { setRows(undefined); setError(problem instanceof Error ? problem.message : "Search failed."); }
-      finally { setLoading(false); }
-    }}>
-      <label><input type="search" aria-label="Search name, patient ID or birth date" placeholder="Name, ID or date of birth" value={term} maxLength={120} onChange={(event) => setTerm(event.target.value)} /></label>
-      <button disabled={loading}>Search</button>
-      {canEdit && !adding && <button type="button" className="secondary" onClick={() => setAdding(true)}>Add patient</button>}
-    </form>
-    <RequestMessage error={error} loading={loading} />
-    {adding && <ProfileForm props={props} base={base} clinical={clinical} close={() => {
-      props.discard(() => { setAdding(false); });
-    }} />}
-    {rows?.length === 0 && <p className="notice">No matching patients in this branch.</p>}
-    <div className="patient-list">{rows?.map(row => <button key={row.id} type="button" className="patient-choice"
-      aria-pressed={selected === row.id} onClick={()=>props.navigate(patientRoute(props.branchId,{patient:row.id,tab:exam?"checkups":clinical?"prescriptions":"overview"}))}>
+    const wait = window.setTimeout(() => {
+      findPatients(base, props.token, term.trim(), page, controller.signal).then((result) => {
+        if (controller.signal.aborted) return;
+        setFound(result); setError("");
+        props.setSubtitle(`${result.rows.length} of ${result.registered.toLocaleString("en-PH")} patients shown · ${result.expired.toLocaleString("en-PH")} with expired prescriptions`);
+      }, (problem) => {
+        if (!controller.signal.aborted) setError(problem instanceof ApiError ? problem.message : "Could not reach the clinic server. Check the connection, then search again.");
+      });
+    }, term ? 250 : 0);
+    return () => { window.clearTimeout(wait); controller.abort(); };
+  }, [base, props.token, props.revision, term, page]);
+  const search = <input className="page-search" type="search" aria-label="Search patients" placeholder="Name, phone, ID or birth date" value={term}
+    maxLength={120} onChange={(event) => { setTerm(event.target.value); setPage(1); }} />;
+  return <aside className="patient-directory">
+    {props.headingTools && createPortal(search, props.headingTools)}
+    {canEdit && <button type="button" onClick={() => props.navigate(patientRoute(props.branchId, { new: "1" }))}>+ New patient</button>}
+    <RequestMessage error={error} loading={!found && !error} />
+    {found?.rows.length === 0 && <p className="muted" role="status">No patients match.</p>}
+    <div className="patient-list">{found?.rows.map((row) => <button key={row.id} type="button" className="patient-choice"
+      aria-pressed={selected === row.id} onClick={() => props.navigate(patientRoute(props.branchId, { patient: row.id, ...(exam ? { tab: "checkups" } : {}) }))}>
       <span className="avatar" aria-hidden="true">{row.firstName[0]}{row.lastName[0]}</span>
-      <span><strong>{patientName(row)}</strong><small>{row.patientNumber} · born {row.birthDate}</small></span>
+      <span><strong>{patientName(row)}</strong><small>{row.patientNumber} · {row.mobile || "born " + shortDate(row.birthDate)}</small></span>
     </button>)}</div>
-  </>;
+    {found && found.total > found.pageSize && <nav className="pager" aria-label="Patient pages">
+      <span>{(page - 1) * found.pageSize + 1}–{Math.min(found.total, page * found.pageSize)} of {found.total.toLocaleString("en-PH")}</span>
+      <button type="button" className="secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
+      <button type="button" className="secondary" disabled={page * found.pageSize >= found.total} onClick={() => setPage(page + 1)}>Next</button>
+    </nav>}
+  </aside>;
 }
 
 type Consent = { date: string; storageAllowed: boolean; recallAllowed: boolean };
@@ -223,7 +286,7 @@ function PatientChoice({ props, base, exclude, label, children }: { props: ViewP
       event.preventDefault();
       setError(""); setChosen(""); setBusy(true);
       try {
-        const rows = await api<PatientSummary[]>(base + "/patients/search", props.token, write("POST", { search: q }));
+        const { rows } = await findPatients(base, props.token, q);
         setMatches(rows.filter((row) => row.id !== exclude));
         if (rows.every((row) => row.id === exclude)) setError("No other patients match.");
       } catch (problem) { setError(problem instanceof Error ? problem.message : "Search failed."); }
@@ -292,30 +355,97 @@ function GrantsPanel({ props, patient, base }: PatientProps) {
 
 export function PatientOverview(args: PatientProps & { editable: boolean }) {
   const { props, patient, base, editable } = args;
-  const [editing, setEditing] = useState(false);
   const [downloadError, setDownloadError] = useState("");
   const visibleGroups = groups.filter((group) => patient.clinical || !group[2]);
   return <>
     <div className="toolbar">
-      {editable && !editing && <button onClick={() => setEditing(true)}>Edit profile</button>}
-      {patient.clinical && <button className="secondary" onClick={() => {
+      {editable && <button onClick={() => props.navigate(patientRoute(props.branchId, { patient: patient.id, edit: "1" }))}>Edit details</button>}
+      {patient.signs && <button className="secondary" onClick={() => {
         setDownloadError("");
         void download(`${base}/patients/${patient.id}/export`, props.token, "patient-record.json").catch((error) => setDownloadError(error.message));
       }}>Export clinical record</button>}
     </div>
     <RequestMessage error={downloadError} />
-    {editing ? <ProfileForm props={props} base={base} patient={patient} clinical={patient.clinical}
-      close={() => { props.discard(() => { setEditing(false); }); }} /> :
-      <div className="cards">{visibleGroups.map(([name, fields]) => {
+    <div className="cards">{visibleGroups.map(([name, fields]) => {
         const present = fields.filter(([key]) => patient.profile[key] !== undefined && patient.profile[key] !== "");
         return present.length > 0 && <section className="panel record-card" key={name}><h2>{name}</h2>
           <dl className="profile-values">{present.map(([key, label]) => <div key={key}><dt>{label}</dt>
             <dd>{typeof patient.profile[key] === "boolean" ? patient.profile[key] ? "Yes" : "No" : patient.profile[key]}</dd></div>)}</dl>
         </section>;
-      })}</div>}
-    {(patient.clinical || props.session.branches.some((branch) => branch.id === props.branchId && branch.roles.includes("counter"))) &&
-      <ConsentPanel {...args} />}
-    {patient.clinical && editable && <RelationshipPanel {...args} />}
-    {patient.clinical && editable && patient.homeBranchId === props.branchId && <GrantsPanel {...args} />}
+      })}</div>
+    <ConsentPanel {...args} />
+    {patient.signs && editable && <RelationshipPanel {...args} />}
+    {patient.signs && editable && patient.homeBranchId === props.branchId && <GrantsPanel {...args} />}
+  </>;
+}
+
+const stages: Record<string, number> = { ordered: 0, at_lab: 1, ready: 2 };
+// What staff need when a patient walks in: who they are, their lenses, past visits and the open order.
+export function PatientHome({ props, patient, editable, sells }: PatientProps & { editable: boolean; sells: boolean }) {
+  const open = (params: Record<string, string>) => props.navigate(patientRoute(props.branchId, { patient: patient.id, ...params }));
+  const { profile, prescription: rx, order } = patient;
+  const text = (key: string) => String(profile[key] ?? "");
+  const address = ["street", "barangay", "city", "province"].map(text).filter(Boolean).join(", ");
+  const facts: [string, string][] = [["Phone", text("mobile")], ["Email", text("email")], ["Date of birth", shortDate(patient.birthDate)], ["Address", address]];
+  const contact = [text("emergencyName"), text("emergencyPhone")].filter(Boolean).join(" · ");
+  if (contact) facts.push(["Guardian or emergency contact", contact]);
+  const notes = [text("deskNotes"), text("notes")].filter(Boolean);
+  const pd = rx && (rx.snapshot.newTotalPd || [rx.snapshot.newODPd, rx.snapshot.newOSPd].filter(Boolean).join(" / "));
+  return <>
+    <section className="panel patient-card">
+      <div className="patient-heading"><span className="avatar large" aria-hidden="true">{patient.firstName[0]}{patient.lastName[0]}</span>
+        <div><h2>{patientName(patient)}</h2>
+          <p className="muted">{[patient.age, text("sex").toLowerCase(), "patient since " + patient.since].filter(Boolean).join(", ")} · {patient.patientNumber}</p></div></div>
+      <div className="actions">
+        {editable && <button className="secondary" onClick={() => open({ edit: "1" })}>Edit details</button>}
+        {patient.signs && editable && <button className="secondary" onClick={() => open({ tab: "checkups", create: "1" })}>New eye exam</button>}
+        {sells && <button className="secondary" onClick={() => props.navigate("/checkout?" + query({ branch: props.branchId, patient: patient.id }))}>Start a sale</button>}
+      </div>
+      <dl className="patient-facts">{facts.map(([label, value]) => <div key={label}><dt>{label}</dt>
+        <dd>{value || <span className="muted">Not added</span>}</dd></div>)}</dl>
+      {patient.discountEligibility && <p><span className="badge neutral">{patient.discountEligibility === "pwd" ? "PWD" : "Senior"} ID on file</span></p>}
+      {notes.length > 0 && <div className="patient-notes"><span className="muted">Notes</span>{notes.map((note) => <p key={note}>{note}</p>)}</div>}
+    </section>
+    <section className="panel"><div className="record-header"><h2>Spectacle prescription</h2>
+      {rx && <span className="muted">{shortDate(rx.issuedOn)}{pd && <> · <abbr title="Pupillary distance">PD</abbr> <span className="mono">{pd} mm</span></>}</span>}</div>
+      {rx ? <>
+        <p className="rx-status"><span className={"badge" + (patient.prescriptionStatus === "expired" ? " down" : patient.prescriptionStatus === "recheck" ? " neutral" : "")}>
+          {patient.prescriptionStatus === "expired" ? "Expired " + shortDate(rx.validUntil)
+            : patient.prescriptionStatus === "recheck" ? "Recheck due " + shortDate(rx.followUpDue) : "Valid until " + shortDate(rx.validUntil)}</span>
+          {patient.signs && editable && patient.prescriptionStatus !== "valid" && <button className="secondary" onClick={() => open({ tab: "recalls" })}>Send recall message</button>}</p>
+        <LensPair snapshot={rx.snapshot} />
+      </> : <><p className="muted">No prescription on file yet. Record the first eye exam to add one.</p>
+        {patient.signs && editable && <button onClick={() => open({ tab: "checkups", create: "1" })}>Start eye exam</button>}</>}
+    </section>
+    <div className="card-pair">
+      <section className="panel"><h2>Visit history</h2>
+        {patient.visits.length === 0 && <p className="muted">No visits recorded.</p>}
+        <ol className="visit-line">{patient.visits.map((visit) => {
+          const label = (visit.type || "Eye exam") + (visit.status === "draft" ? " (draft)" : "");
+          return <li key={visit.id}><time dateTime={visit.date}>{shortDate(visit.date)}</time><span>
+            {patient.clinical ? <button className="link" onClick={() => open({ tab: "checkups", visit: visit.id })}>{label}</button> : label}</span></li>;
+        })}</ol></section>
+      <section className="panel"><h2>Linked order</h2>
+        {order ? <><p><button className="link" onClick={() => props.navigate("/jobs?" + query({ branch: props.branchId, job: order.id }))}>{order.reference}</button>
+          {order.items.length > 0 && " · " + order.items.join(", ")}</p>
+          <div className="order-track" role="img" aria-label={`Order is ${["ordered", "at the lab", "ready"][stages[order.status] ?? 0]}`}>
+            {["Ordered", "At lab", "Ready"].map((stage, index) => <span key={stage} data-done={index <= (stages[order.status] ?? 0)}>{stage}</span>)}</div>
+        </> : <p className="muted">No open order.</p>}</section>
+    </div>
+  </>;
+}
+
+export function LensPair({ snapshot }: { snapshot: ExamValues }) {
+  return <>
+    <div className="lenses">
+      {["OD", "OS"].map((eye) => <div key={eye}>
+        <b>{eye === "OD" ? "Right" : "Left"} eye (<abbr title={eye === "OD" ? "Oculus dexter, right eye" : "Oculus sinister, left eye"}>{eye}</abbr>)</b>
+        <div className="lens"><strong>{snapshot["new" + eye + "Sphere"] || "—"}</strong>
+          <span>{cylinderText(snapshot, eye) || "—"}{snapshot["new" + eye + "Axis"] ? ` × ${snapshot["new" + eye + "Axis"]}` : ""}</span>
+          <span>add {snapshot["new" + eye + "Add"] || "-"}</span>
+        </div>
+      </div>)}
+    </div>
+    <p className="lens-caption">Sphere large, then cylinder × axis, then near add.</p>
   </>;
 }
