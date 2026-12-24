@@ -43,6 +43,7 @@ export async function verifyCreateOnce(connectionString: string) {
     await repeated("appointment_slots", clinical + "/appointments/slots", counter!, { localStart: "2031-02-03T09:15", capacity: 1 });
     await repeated("branches", "/branches", owner!, { code: "RETRY-ONCE", name: "Retry once", address: "" });
     await repeated("products", "/products", owner!, { sku: "RETRY-ONCE", barcode: null, name: "Retry once", category: "Frames", variant: "", reorderPoint: 0 });
+    await repeated("commission_rules", "/reports/performance/rules", owner!, { branchId: branch, name: "Retry once", effectiveOn: "2032-01-01", basisPoints: 100 });
     await repeated("diagnoses", "/clinical-admin/diagnoses", owner!, { name: "Retry once", active: true });
     const { result: employee } = await repeated("staff_records", "/staff-records", owner!, { employeeNo: "RETRY-ONCE", branchId: branch, staffId: null,
       profile: { name: "Retry Once", position: "Cashier", employment: "regular", hiredOn: "2024-03-01", birthDate: "1990-01-01", phone: "Demo",
@@ -56,5 +57,5 @@ export async function verifyCreateOnce(connectionString: string) {
   } finally {
     await app.close();
   }
-  console.log("Repeated creates kept one patient, consent, checkup, document, slot, branch, item, diagnosis and staff record.");
+  console.log("Repeated creates kept one patient, consent, checkup, document, slot, branch, item, commission rule, diagnosis and staff record.");
 }
