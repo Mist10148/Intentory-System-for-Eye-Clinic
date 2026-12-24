@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, downloadFile, fileUrl, query, useData, write } from "./api";
 import { shortDate } from "./clinical-patients";
 import { manilaTime, pesos, ReportLink, ReportTable } from "./reporting";
-import { attendanceNames, attendanceTone, clockText, SchedulePlan } from "./staff-time";
+import { attendanceNames, attendanceTone, clockText, MonthGrid, SchedulePlan } from "./staff-time";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 
 const base = "/staff-records";
@@ -45,16 +45,16 @@ const metricNames: Record<string, string> = { sale: "Net sales", saleCount: "Sal
 const flagKinds = { number: "Missing number", document: "Expired document", contribution: "Contribution unpaid", license: "License expiring" };
 function flagsOf(employee: Employee) {
   return [
-    employee.missingIdentifiers.length > 0 && ["number", "No " + employee.missingIdentifiers.join(", ") + " number"],
-    employee.expiredDocument && ["document", "Expired document"],
-    employee.unpaidContribution && ["contribution", "This month's contributions unpaid"],
+    employee.missingIdentifiers.length > 0 && ["number", "No " + employee.missingIdentifiers.join(", ") + " number", "low"],
+    employee.expiredDocument && ["document", "Expired document", "down"],
+    employee.unpaidContribution && ["contribution", "This month's contributions unpaid", "low"],
     employee.licenseDays !== null && employee.licenseDays <= 60 && ["license",
-      employee.licenseDays < 0 ? "PRC license expired" : employee.licenseDays === 0 ? "PRC license expires today" : `PRC license expires in ${employee.licenseDays} days`],
-  ].filter((flag) => flag !== false) as [keyof typeof flagKinds, string][];
+      employee.licenseDays < 0 ? "PRC license expired" : employee.licenseDays === 0 ? "PRC license expires today" : `PRC license expires in ${employee.licenseDays} days`, employee.licenseDays <= 0 ? "down" : "low"],
+  ].filter((flag) => flag !== false) as [keyof typeof flagKinds, string, string][];
 }
 function Flags({ employee }: { employee: Employee }) {
   const flags = flagsOf(employee);
-  return flags.length ? <ul className="staff-flags">{flags.map(([kind, flag]) => <li className="badge down" key={kind}>{flag}</li>)}</ul> : <span className="badge">Complete</span>;
+  return flags.length ? <ul className="staff-flags">{flags.map(([kind, flag, tone]) => <li className={"badge " + tone} key={kind}>{flag}</li>)}</ul> : <span className="badge">Complete</span>;
 }
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((part) => part[0]).filter((_, index, all) => index === 0 || index === all.length - 1).join("").toUpperCase();
 function StaffPhoto({ employee, token }: { employee: Employee; token: string }) {
@@ -114,7 +114,7 @@ function StaffIdentifiers({ employee, ...props }: ViewProps & { employee: Employ
   return <section className="panel item-detail">
     <h2>Government and license numbers</h2>
     <p className="muted">Numbers are stored encrypted. Showing one is logged with your name and the time.</p>
-    <ReportTable title="Recorded numbers" headings={["Agency", "Number", "Show"]} rows={identifiers.map((field) => {
+    <ReportTable fold title="Recorded numbers" headings={["Agency", "Number", "Show"]} rows={identifiers.map((field) => {
       const recorded = employee.identifiers?.find((item) => item.field === field);
       const showing = revealed?.field === field;
       return [field, showing ? revealed.value : recorded?.masked ?? (field === "GSIS" && !employee.profile.gsisApplicable ? "Does not apply" : field === "PRC" ? "Not recorded" : <span className="badge down">Missing</span>), recorded &&
@@ -171,7 +171,7 @@ function StaffDocuments({ employee, ...props }: ViewProps & { employee: Employee
   return <section className="panel item-detail"><h2>Documents</h2>
     <p className="muted">Only the owner can open these. Upload a new copy to replace an expired one.</p>
     <RequestMessage error={error || save.error || result?.error} loading={!result} />
-    {result?.data && <ReportTable title="Staff documents" headings={["Type", "File", "Expiry", "Added"]} rows={result.data.map((doc, index, all) => [
+    {result?.data && <ReportTable fold title="Staff documents" headings={["Type", "File", "Expiry", "Added"]} rows={result.data.map((doc, index, all) => [
       fileKinds[doc.kind], <button className="secondary" onClick={() => {
         setError(""); void downloadFile(path + "/" + doc.id, props.token, doc.name).catch((problem: Error) => setError(problem.message));
       }}>Download {doc.name}</button>,
@@ -225,7 +225,7 @@ function StaffOperations({ employee, tab, ...props }: ViewProps & { employee: Em
           const entry = recorded({ month: item, agency });
           return <td key={agency}><button className="link" aria-label={`${agency}, ${monthLabel(item)}: ${entry?.paid ? "paid" : "unpaid"}. Edit`} onClick={() => setDue({ month: item, agency })}>
             <span className={"badge " + (entry?.paid ? "" : item === manilaDay().slice(0, 7) ? "low" : "down")}>{entry?.paid ? "Paid" : "Unpaid"}</span></button>
-            {entry?.paid && <small>{shortDate(entry.paidOn!)} · {entry.reference}</small>}</td>;
+            {entry?.paid && <small>{shortDate(entry.paidOn!)}<br />{entry.reference}</small>}</td>;
         })}</tr>)}</tbody></table></div>
       {due ? <form className="report-form-grid" key={due.month + due.agency} onSubmit={submit("contributions", (form) => ({ ...due, paid: form.get("paid") === "true",
         reference: form.get("paid") === "true" ? form.get("reference") : "", paidOn: form.get("paid") === "true" ? form.get("paidOn") || null : null,
@@ -240,10 +240,11 @@ function StaffOperations({ employee, tab, ...props }: ViewProps & { employee: Em
     {data && tab === "attendance" && <>
       <dl className="stats staff-counts"><div><dt>Late</dt><dd>{data.late}</dd></div><div><dt>Absent</dt><dd>{data.absent}</dd></div>
         <div><dt>Leave left this year</dt><dd>{Number((data.leave / 480 - data.leaveTaken).toFixed(2))} days</dd></div></dl>
+      <MonthGrid month={data.month} days={data.attendance} />
       {data.unrecorded.length > 0 && <div className="notice"><p>Scheduled, but nothing recorded:</p><div className="actions">{data.unrecorded.map((item) =>
         <button className="link" key={item} onClick={() => setDay({ day: item, branch: "", branchId: "", schedule: "", status: "absent", timeIn: null, timeOut: null, corrected: false, reason: "" })}>{shortDate(item)}</button>)}</div></div>}
       {data.attendance.length === 0 ? <p className="muted">No attendance recorded in {monthLabel(data.month)}.</p>
-        : <ReportTable title={"Attendance in " + monthLabel(data.month)} headings={["Date", "Branch", "Schedule", "Status", "In", "Out", "Correct"]}
+        : <ReportTable fold title={"Attendance in " + monthLabel(data.month)} headings={["Date", "Branch", "Schedule", "Status", "In", "Out", "Correct"]}
           rows={data.attendance.map((row) => [shortDate(row.day), row.branch, row.schedule.split("–").map(clockText).join(" to "), <><span className={"badge " + attendanceTone(row.status)}>{attendanceNames[row.status]}</span>
             {row.corrected && row.reason && <small> Corrected: {row.reason}</small>}</>, clockText(row.timeIn), clockText(row.timeOut),
             <button className="link" aria-label={"Correct " + shortDate(row.day)} onClick={() => setDay(row)}>Correct</button>])} />}
@@ -266,11 +267,11 @@ function StaffOperations({ employee, tab, ...props }: ViewProps & { employee: Em
         <button disabled={save.busy}>Save allowance</button><p className="muted">Days marked as leave this year: {data.leaveTaken}. One day counts as 8 hours.</p>
       </form>
       {data.clock.length > 0 && <details className="document-action"><summary>Clock-in history</summary><ul className="plain-list">{data.clock.map((event) =>
-        <li key={event.id}>{manilaTime(event.at)} · Clocked {event.kind} at {event.branch}</li>)}</ul></details>}
+        <li key={event.id}>{manilaTime(event.at)}: clocked {event.kind} at {event.branch}</li>)}</ul></details>}
     </>}
     {data && tab === "performance" && (!employee.staffId ? <p className="notice">Link a sign-in account in the profile to see sales, exams and orders.</p>
       : data.performance.length === 0 ? <p className="muted">No sales, exams, orders or closed shifts in {monthLabel(data.month)}.</p>
-      : <><ReportTable title={"Work done in " + monthLabel(data.month)} headings={["Branch", ...performanceOrder.filter((metric) => data.performance.some((row) => row.metric === metric)).map((metric) => metricNames[metric]!)]}
+      : <><ReportTable fold title={"Work done in " + monthLabel(data.month)} headings={["Branch", ...performanceOrder.filter((metric) => data.performance.some((row) => row.metric === metric)).map((metric) => metricNames[metric]!)]}
           rows={[...new Set(data.performance.map((row) => row.branch))].map((branch) => [branch, ...performanceOrder.filter((metric) => data.performance.some((row) => row.metric === metric)).map((metric) => {
             const amount = data.performance.find((row) => row.branch === branch && row.metric === metric)?.amount ?? 0;
             return ["sale", "variance"].includes(metric) ? pesos(amount) : amount;
@@ -279,7 +280,7 @@ function StaffOperations({ employee, tab, ...props }: ViewProps & { employee: Em
     {data && tab === "notes" && <>
       <p className="muted">Only the owner can see these. Notes cannot be edited or removed.</p>
       {data.notes.length === 0 ? <p>No commendations or warnings yet.</p> : <ul className="plain-list note-list">{data.notes.map((note) => <li key={note.id}>
-        <span className={"badge " + (note.kind === "warning" ? "down" : "")}>{note.kind === "warning" ? "Warning" : "Commendation"}</span> <small>{manilaTime(note.createdAt)} · {note.branch}</small><p>{note.note}</p></li>)}</ul>}
+        <span className={"badge " + (note.kind === "warning" ? "down" : "")}>{note.kind === "warning" ? "Warning" : "Commendation"}</span> <small>{manilaTime(note.createdAt)}, {note.branch}</small><p>{note.note}</p></li>)}</ul>}
       <form className="report-form-grid" onSubmit={submit("notes", (form) => ({ kind: form.get("kind"), note: form.get("note") }), "Note added.")}>
         <label>Type<select name="kind"><option value="commendation">Commendation</option><option value="warning">Warning</option></select></label>
         <label className="full">Note<textarea name="note" required maxLength={1000} /></label><button disabled={save.busy}>Add note</button>
@@ -310,14 +311,14 @@ export function StaffRecords({ params, ...props }: ViewProps & { params: URLSear
   const shown = list?.filter((row) => (!flag || flagsOf(row).some(([kind]) => kind === flag))
     && (row.profile.name + " " + row.employeeNo + " " + row.profile.position).toLowerCase().includes(words)) ?? [];
   return <>
-    {(id || isNew) && <p><ReportLink to={link({})} navigate={props.navigate}>Back to all staff</ReportLink></p>}
+    {(id || isNew) && <p className="back-search"><ReportLink to={link({})} navigate={props.navigate}>Back to all staff</ReportLink></p>}
     {!isNew && <RequestMessage error={result?.error} loading={!result} />}
     {list && <section className="panel item-detail">
       <div className="toolbar staff-tools"><label>Find<input type="search" value={term} placeholder="Name, ID or position" onChange={(event) => setTerm(event.target.value)} /></label>
         <label>Needs attention<select value={flag} onChange={(event) => setFlag(event.target.value)}><option value="">Everyone</option>
           {Object.entries(flagKinds).map(([kind, label]) => <option key={kind} value={kind}>{label} ({list.filter((row) => flagsOf(row).some(([item]) => item === kind)).length})</option>)}</select></label>
-        <button onClick={() => props.navigate(link({ new: "1" }))}>+ New staff member</button></div>
-      {list.length === 0 ? <p className="notice">No staff records yet.</p> : <ReportTable title={`${shown.length} staff`} headings={["Name", "Position", "Branch", "Today", "Record"]} rows={shown.map((row) => [
+        <button onClick={() => props.navigate(link({ new: "1" }))}>New staff member</button></div>
+      {list.length === 0 ? <p className="empty">No staff records yet. Add the first person.</p> : <ReportTable fold title={`${shown.length} staff`} headings={["Name", "Position", "Branch", "Today", "Record"]} rows={shown.map((row) => [
         <><ReportLink to={link({ employee: row.id })} navigate={props.navigate}>{row.profile.name}</ReportLink><small> {row.employeeNo}</small></>,
         <>{row.profile.position}<small> {jobs[row.profile.employment]}</small></>, row.branch,
         row.today ? <><span className={"badge " + attendanceTone(row.today.status)}>{attendanceNames[row.today.status]}</span>{row.today.timeIn && <small> {row.today.timeOut ? clockText(row.today.timeIn) + " to " + clockText(row.today.timeOut) : "Since " + clockText(row.today.timeIn)}</small>}</> : <span className="muted">Not in</span>,
@@ -326,9 +327,9 @@ export function StaffRecords({ params, ...props }: ViewProps & { params: URLSear
     {isNew && <EmployeeForm {...props} />}
     {employee && <>
       <section className="panel patient-heading"><StaffPhoto employee={employee} token={props.token} /><div><h2>{employee.profile.name}</h2>
-        <p className="muted">{employee.employeeNo} · {employee.profile.position} · {employee.branch} · {jobs[employee.profile.employment]}</p><Flags employee={employee} /></div></section>
-      <div className="toolbar patient-tabs" role="group" aria-label="Staff record sections">{tabs.map(([key, label]) => <button key={key} aria-pressed={key === tab}
-        className={key === tab ? "" : "secondary"} onClick={() => props.navigate(link({ employee: employee.id, tab: key }))}>{label}</button>)}</div>
+        <p className="muted">{employee.profile.position}, {jobs[employee.profile.employment]?.toLowerCase()}<br />{employee.employeeNo}, {employee.branch}</p><Flags employee={employee} /></div></section>
+      <div className="segmented patient-tabs" role="group" aria-label="Staff record sections">{tabs.map(([key, label]) => <button key={key} aria-pressed={key === tab}
+        onClick={() => props.navigate(link({ employee: employee.id, tab: key }))}>{label}</button>)}</div>
       {tab === "profile" ? <EmployeeForm key={employee.version} {...props} employee={employee} />
         : tab === "numbers" ? <StaffIdentifiers {...props} employee={employee} />
         : tab === "documents" ? <StaffDocuments {...props} employee={employee} />

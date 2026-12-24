@@ -57,7 +57,7 @@ export function PatientPicker({ props, label, selected, onSelect }: {
     {results?.length === 0 && <p role="status">No matching patients at this branch.</p>}
     {results && results.length > 0 && <ul className="patient-options">
       {results.map((patient) => <li key={patient.id}><button className="link" type="button" onClick={() => onSelect(patient)}>
-        {patient.firstName} {patient.lastName} · {patient.patientNumber}
+        {patient.firstName} {patient.lastName}, {patient.patientNumber}
       </button></li>)}
     </ul>}
   </div>;
@@ -94,7 +94,7 @@ export function TenderFields({ tender, onTender, amount, showAmount = false, acc
     {tender === "cash"
       ? <><label>Cash received (PHP)<input name="received" {...pesosInput} required value={cashReceived}
         onChange={(event) => setCashReceived(event.target.value)} /></label>
-        {cashReceived && <p>Change · {money(Math.max(0, centavos(cashReceived) - (showAmount ? centavos(enteredAmount) : amount)))}</p>}</>
+        {cashReceived && <p>Change: {money(Math.max(0, centavos(cashReceived) - (showAmount ? centavos(enteredAmount) : amount)))}</p>}</>
       : <label>Confirmed payment reference<input name="paymentReference" required maxLength={80} autoComplete="off"
         aria-describedby="payment-reference-help" /><small id="payment-reference-help">Enter the confirmation reference from the external payment.</small></label>}
   </div>;

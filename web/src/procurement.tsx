@@ -54,7 +54,7 @@ export function DraftLines({ draft, products, cost, preview, onEdit }: {
           <option value="">Choose a product</option>
           {products.map((product) => <option key={product.productId} value={product.productId}
             disabled={draft.lines.some((entry) => entry.id !== line.id && entry.productId === product.productId)}>
-            {product.sku} · {product.name}
+            {product.name} ({product.sku})
           </option>)}
         </select></label>
         <div className="stepper">

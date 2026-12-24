@@ -141,7 +141,7 @@ export async function verifyOfflineBrowser(connectionString: string, rollout = f
               await context.setOffline(true);
               await wallet.getByText(/You are offline. A sale with a customer/).first().waitFor();
               await wallet.getByRole("button", { name: "Complete sale" }).click();
-              assert.equal(await wallet.getByText("Saved on this device · Pending sync.", { exact: true }).count(), 0);
+              assert.equal(await wallet.getByText("Saved on this device. Pending sync.", { exact: true }).count(), 0);
               assert.equal(await wallet.getByLabel("Units · " + sku).inputValue(), "1");
               await wallet.close();
               console.log("An e-wallet sale was not taken offline and its cart stayed.");
@@ -163,11 +163,11 @@ export async function verifyOfflineBrowser(connectionString: string, rollout = f
               await page.getByRole("button", { name: "Complete sale" }).click();
               await page.getByText("This sale could not be saved on the device. Keep the cart and retry.").first().waitFor();
               assert.equal(await page.getByLabel("Cash received (PHP)").inputValue(), "200");
-              assert.equal(await page.getByText("Saved on this device · Pending sync.", { exact: true }).count(), 0);
+              assert.equal(await page.getByText("Saved on this device. Pending sync.", { exact: true }).count(), 0);
               assert.equal(await page.getByLabel("Units · " + sku).inputValue(), "1");
             }
             await page.getByRole("button", { name: "Complete sale" }).click();
-            await page.getByText("Saved on this device · Pending sync.", { exact: true }).waitFor();
+            await page.getByText("Saved on this device. Pending sync.", { exact: true }).waitFor();
             await page.locator(".sync-indicator").getByText(/Offline · 1 waiting/).waitFor();
             if (width === 390) await page.getByRole("listitem").filter({ hasText: sku }).getByText(/9 in stock/).first().waitFor();
             await page.goto(origin + "/sync" + scope);
@@ -182,7 +182,7 @@ export async function verifyOfflineBrowser(connectionString: string, rollout = f
               await context.setOffline(false);
               await signIn(page, "Demo Counter Staff");
               await page.goto(origin + "/sync" + scope);
-              await page.getByText("No saved operations for this account and branch scope.", { exact: true }).waitFor();
+              await page.getByText("No held sales on this device for this account and branch.", { exact: true }).waitFor();
               assert.equal(await page.getByText(key, { exact: false }).count(), 0);
               await signOut(page);
               await secondTab.close();
@@ -332,7 +332,7 @@ export async function verifyOfflineBrowser(connectionString: string, rollout = f
           await page.getByRole("heading", { name: "Synthetic held sale" }).waitFor();
           assert.equal(await page.getByText("Synthetic held count").count(), 0);
           await page.getByLabel("Active branch", { exact: true }).selectOption(otherBranch.id);
-          await page.getByText("No saved operations for this account and branch scope.", { exact: true }).waitFor();
+          await page.getByText("No held sales on this device for this account and branch.", { exact: true }).waitFor();
           await page.getByLabel("Active branch", { exact: true }).selectOption(branch.id);
           await page.getByText(saleKey, { exact: false }).waitFor();
           await page.goto(origin + "/stock-counts" + scope);
@@ -357,7 +357,7 @@ export async function verifyOfflineBrowser(connectionString: string, rollout = f
           await page.getByRole("button", { name: "Add " + sku, exact: true }).click();
           await page.getByLabel("Cash received (PHP)").fill("200");
           await page.getByRole("button", { name: "Complete sale" }).click();
-          await page.getByText("Saved on this device · Pending sync.", { exact: true }).waitFor();
+          await page.getByText("Saved on this device. Pending sync.", { exact: true }).waitFor();
           await page.goto(origin + "/sync" + scope);
           const card = page.locator("article").filter({ hasText: "Pending sync" });
           const key = (await card.getByText(/Local reference/).innerText()).split(" ").at(-1);

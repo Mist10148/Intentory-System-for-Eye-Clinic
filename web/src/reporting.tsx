@@ -60,14 +60,15 @@ export function ReportContextLine({ report }: { report: ReportContext }) {
     {". "}{shortDate(report.from)} to {shortDate(report.to)}. Read {manilaTime(report.asOf)}, Manila time.</p>;
 }
 
-export function ReportTable({ title, headings, rows }: {
-  title: string; headings: string[]; rows: React.ReactNode[][];
+// On phones a folding table shows each row as a small list with its own labels.
+export function ReportTable({ title, headings, rows, fold = false }: {
+  title: string; headings: string[]; rows: React.ReactNode[][]; fold?: boolean;
 }) {
-  return <div className="report-table" role="region" aria-label={title} tabIndex={0}>
+  return <div className={fold ? "report-table folds" : "report-table"} role="region" aria-label={title} tabIndex={0}>
     <table><caption>{title}</caption><thead><tr>{headings.map((heading) => <th key={heading} scope="col">{heading}</th>)}</tr></thead>
       <tbody>{rows.map((row, index) => <tr key={index}>{row.map((cell, column) =>
-        column === 0 ? <th key={column} scope="row">{cell}</th> : <td key={column}>{cell}</td>)}</tr>)}</tbody>
-    </table>{!rows.length && <p>No matching records.</p>}
+        column === 0 ? <th key={column} scope="row">{cell}</th> : <td key={column} data-label={headings[column]}>{fold ? <div>{cell}</div> : cell}</td>)}</tr>)}</tbody>
+    </table>{!rows.length && <p className="empty">Nothing matches. Try another date or filter.</p>}
   </div>;
 }
 

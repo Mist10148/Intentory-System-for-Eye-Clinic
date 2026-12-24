@@ -43,10 +43,23 @@ export function MyAttendance(props: ViewProps) {
       <section className="panel item-detail"><h2>My week</h2>{data.schedule.length === 0 ? <p className="muted">No schedule set.</p>
         : <dl className="week-list">{data.schedule.map((day) => <div key={day.weekday}><dt>{weekdays[day.weekday]}</dt><dd>{clockText(day.startsAt)} to {clockText(day.endsAt)} · {day.branch}</dd></div>)}</dl>}</section>
       <section className="panel item-detail"><h2>Past 30 days</h2>{data.days.length === 0 ? <p className="muted">Nothing recorded yet.</p>
-        : <ReportTable title="My attendance" headings={["Date", "Branch", "Status", "In", "Out"]} rows={data.days.map((day) => [shortDate(day.day), day.branch,
+        : <ReportTable fold title="My attendance" headings={["Date", "Branch", "Status", "In", "Out"]} rows={data.days.map((day) => [shortDate(day.day), day.branch,
           <><span className={"badge " + attendanceTone(day.status)}>{attendanceNames[day.status]}</span>{day.corrected && <small> Entered by the owner</small>}</>, clockText(day.timeIn), clockText(day.timeOut)])} />}</section>
     </>}
   </>;
+}
+
+// The month at a glance. The table beside it gives the same days in words.
+export function MonthGrid({ month, days }: { month: string; days: { day: string; status: string }[] }) {
+  const first = new Date(month + "-01T00:00:00Z");
+  const length = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  const of = (date: number) => days.find((row) => Number(row.day.slice(8, 10)) === date)?.status;
+  const present = Object.entries(attendanceNames).map(([key, name]) => ({ key, name, count: days.filter((row) => row.status === key).length }));
+  if (!days.length) return null;
+  return <figure className="month"><div className="month-grid" role="img" aria-label={"Attendance by day: " + present.map(({ name, count }) => name + " " + count).join(", ")}>
+    {weekdays.map((name) => <b key={name}>{name.slice(0, 2)}</b>)}
+    {Array.from({ length }, (_, index) => <span key={index} data-status={of(index + 1)} style={index === 0 ? { gridColumnStart: first.getUTCDay() + 1 } : undefined}>{index + 1}</span>)}</div>
+    <ul className="month-key">{present.map(({ key, name, count }) => <li key={key}><i data-status={key} />{name} <b>{count}</b></li>)}</ul></figure>;
 }
 
 export function SchedulePlan({ props, path, schedule, home }: { props: ViewProps; path: string; schedule: Operations["schedule"]; home: string }) {

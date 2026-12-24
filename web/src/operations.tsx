@@ -60,14 +60,14 @@ export async function enqueue(props: OperationView, label: string, payload: Inte
   await saveIntent({ key, label, payload, details, actorId: props.session.actor.id, branchId: props.branchId,
     createdAt: new Date().toISOString(), status: "pending" });
   props.setDirty(false);
-  props.refresh("Saved on this device · Pending sync.");
+  props.refresh("Saved on this device. Pending sync.");
   props.sync.retry();
 }
 
 export function Setup({ enrolled, online }: { enrolled: ReturnType<typeof useEnrollment>; online: boolean }) {
   return <section className="panel item-detail">
     <div className="record-header"><div><h2>Offline checkout</h2>
-      {enrolled.scope ? <p>Snapshot {timestamp(enrolled.scope.capturedAt)} · Device access until {timestamp(enrolled.scope.expiresAt)}</p>
+      {enrolled.scope ? <p>Saved copy from {timestamp(enrolled.scope.capturedAt)}. Device access until {timestamp(enrolled.scope.expiresAt)}</p>
         : <p>Prepare this device while the branch API is online.</p>}
     </div><button className="secondary" disabled={!online || enrolled.busy} onClick={() => void enrolled.enroll()}>
       {enrolled.scope ? "Refresh snapshot" : "Prepare device"}
@@ -95,10 +95,10 @@ export function SyncQueue(props: OperationView & { shiftId?: string }) {
       <button type="button" className="link" onClick={() => props.navigate(counterRoute("/sync", props.branchId))}>Show branch queue</button></p>}
     <RequestMessage error={error || props.sync.error} />
     {props.session.actor.owner && props.sync.connection === "online" && <OfflineDevices {...props} />}
-    {!list.length && <p className="notice">No saved operations for this account and branch scope.</p>}
-    {oldest && <p className="notice">This device · {unresolved.length} unresolved · Oldest saved {oldestMinutes} minutes ago</p>}
+    {!list.length && <p className="notice">No held sales on this device for this account and branch.</p>}
+    {oldest && <p className="notice">This device has {unresolved.length} unresolved. The oldest was saved {oldestMinutes} minutes ago.</p>}
     <div className="cards">{list.map((item) => <article className="panel record-card" key={item.key}>
-      <h2>{item.label}</h2><p>{props.session.branches.find((branch) => branch.id === item.branchId)?.name ?? "Original branch access unavailable"} · {timestamp(item.createdAt)}</p>
+      <h2>{item.label}</h2><p>{props.session.branches.find((branch) => branch.id === item.branchId)?.name ?? "Original branch access unavailable"}, {timestamp(item.createdAt)}</p>
       <p><strong>{outcome(item)}</strong></p><p className="muted">Local reference {item.key}</p>
       {item.payload.shiftId && <p className="muted">Original shift {item.payload.shiftId.slice(0, 8)}</p>}
       {item.details?.length ? <details><summary>Original details</summary><ul>

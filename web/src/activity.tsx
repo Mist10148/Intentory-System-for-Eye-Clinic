@@ -39,7 +39,7 @@ export function ActivityLog({ params, ...props }: ViewProps & { params: URLSearc
     "/activity?" + query({ branch: props.branchId, area: area!, from: from!, to: to!, person: person!, page: "", ...changes });
   const log = result?.data;
   return <section className="panel">
-    <p>Every change to items, prices, branches, settings, staff and patients. Entries cannot be edited or deleted.</p>
+    <p className="muted">Every change to items, prices, branches, settings, staff and patients. Entries cannot be edited or deleted.</p>
     <div className="report-filters">
       <label>Show<select value={area} onChange={(event) => props.navigate(local({ area: event.target.value }))}>
         {Object.entries(areas).map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></label>
@@ -49,14 +49,14 @@ export function ActivityLog({ params, ...props }: ViewProps & { params: URLSearc
     {person && <p className="notice">Changes made by one person. <button className="link" onClick={() => props.navigate(local({ person: "" }))}>Show everyone</button></p>}
     <RequestMessage error={result?.error} loading={!result} />
     {log && <>
-      <ReportTable title="Activity log" headings={["What", "Change", "By", "Branch", "When"]} rows={log.rows.map((row) => {
+      <ReportTable fold title="Activity log" headings={["What", "Change", "By", "Branch", "When"]} rows={log.rows.map((row) => {
         const fields = [...new Set([...Object.keys(row.oldValues), ...Object.keys(row.newValues)])]
           .filter((field) => !/(^|_)id$|^(version|updated_at|created_at)$/.test(field));
         return [
           <><strong>{records[row.entity] ?? label(row.entity)}</strong>{row.subject && <p>{row.subject}</p>}</>,
           row.entity.startsWith("patient") ? `${label(row.action)}: ${fields.map(label).join(", ")}`
             : row.action === "changed" ? <ul className="plain-list">{fields.map((field) =>
-              <li key={field}>{label(field)}: {shown(field, row.oldValues[field])} → {shown(field, row.newValues[field])}</li>)}</ul>
+              <li key={field}>{label(field)}: {shown(field, row.oldValues[field])} changed to {shown(field, row.newValues[field])}</li>)}</ul>
               : <>{label(row.action)}{fields.length > 0 && <details><summary>Details</summary><ul className="plain-list">{fields.map((field) =>
                 <li key={field}>{label(field)}: {shown(field, (row.action === "removed" ? row.oldValues : row.newValues)[field])}</li>)}</ul></details>}</>,
           row.actor ?? "System setup", row.branch ?? "All branches", manilaTime(row.createdAt),
