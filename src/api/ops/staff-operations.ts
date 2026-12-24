@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { inTransaction, requireOwner } from "./access.ts";
 import { dateField, validDate } from "./clinical-access.ts";
+import { createOnce } from "./create-once.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
 import { manila } from "./reporting.ts";
 import { staffBase } from "./staff-register.ts";
@@ -76,7 +77,7 @@ export function registerStaffOperations(app: FastifyInstance, pool: Pool, curren
         const actor = await currentActor(request);
         requireOwner(actor);
         const data = request.body;
-        await inTransaction(pool, async (db) => {
+        await createOnce(pool, request, actor, async (db) => {
           const { rows: [person] } = await db.query("SELECT branch_id FROM ops.staff_records WHERE id=$1 FOR SHARE", [request.params.id]);
           if (!person) throw new OperationError(404, "Employee record not found.");
           const scope = [request.params.id, person.branch_id, actor.id];
@@ -107,6 +108,7 @@ export function registerStaffOperations(app: FastifyInstance, pool: Pool, curren
             await db.query("INSERT INTO ops.staff_notes(employee_id,branch_id,actor_id,kind,note) VALUES ($1,$2,$3,$4,$5)",
               [...scope, data.kind, note]);
           }
+          return { saved: true };
         });
         return reply.code(204).send();
       },

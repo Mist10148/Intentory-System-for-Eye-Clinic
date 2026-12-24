@@ -39,16 +39,18 @@ export function useSave(props: ViewProps) {
     setError("");
     setUncertain(false);
     let pendingKey: string | undefined;
+    let requestKey: string | undefined;
+    const creating = method === "POST";
     try {
-      if (keyed) {
+      if (creating) {
         const fingerprint = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([path, data])));
         pendingKey = `optical.pending.${props.session.actor.id}.${Array.from(new Uint8Array(fingerprint), (byte) =>
           byte.toString(16).padStart(2, "0")).join("")}`;
-        const requestKey = sessionStorage.getItem(pendingKey) ?? crypto.randomUUID();
+        requestKey = sessionStorage.getItem(pendingKey) ?? crypto.randomUUID();
         sessionStorage.setItem(pendingKey, requestKey);
-        data = { ...data, requestKey };
+        if (keyed) data = { ...data, requestKey };
       }
-      const result = await api<T>(path, props.token, write(method, data));
+      const result = await api<T>(path, props.token, write(method, data, requestKey));
       if (pendingKey) sessionStorage.removeItem(pendingKey);
       props.setDirty(false);
       props.refresh(typeof message === "function" ? message(result) : message);
@@ -57,7 +59,7 @@ export function useSave(props: ViewProps) {
       const rejected = problem instanceof ApiError && problem.status < 500 && problem.status !== 408;
       if (pendingKey && rejected) sessionStorage.removeItem(pendingKey);
       setUncertain(Boolean(pendingKey && !rejected));
-      setError(keyed && !rejected
+      setError(creating && !rejected
         ? "Could not confirm the result. Retry this submission with the same values."
         : problem instanceof Error ? problem.message : "Could not save the change.");
     } finally {

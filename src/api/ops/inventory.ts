@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { inTransaction, lockBranch, lockPosition, requireOwner, scopeStock, writeQuery } from "./access.ts";
+import { createOnce } from "./create-once.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
 import { body, categories, idParams, object, quantity, text, uuid } from "./validation.ts";
 
@@ -66,12 +67,14 @@ export function registerInventory(app: FastifyInstance, pool: Pool, currentActor
   });
 
   app.post<{ Body: Product }>("/api/products", { schema: body(productFields) }, async (request, reply) => {
-    requireOwner(await currentActor(request));
-    const { rows } = await writeQuery(pool,
-      "INSERT INTO ops.products (sku, barcode, name, category, variant, reorder_point) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
-      productValues(request.body),
-    );
-    return reply.code(201).send(rows[0]);
+    const actor = await currentActor(request);
+    requireOwner(actor);
+    const created = await createOnce(pool, request, actor, async (db) => {
+      const { rows } = await db.query("INSERT INTO ops.products (sku, barcode, name, category, variant, reorder_point) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
+      productValues(request.body),);
+      return rows[0];
+    });
+    return reply.code(201).send(created);
   });
 
   app.put<{ Params: { id: string }; Body: Product }>("/api/products/:id",

@@ -52,8 +52,9 @@ export function useData<T>(path: string | null, token = "", revision = 0) {
   return result?.key === key ? result : undefined;
 }
 
-export function write(method: string, data?: object): RequestInit {
-  return { method, body: data && JSON.stringify(data) };
+// The retry key lets the server recognise a repeated create after a lost reply.
+export function write(method: string, data?: object, retryKey?: string): RequestInit {
+  return { method, body: data && JSON.stringify(data), headers: retryKey ? { "Idempotency-Key": retryKey } : undefined };
 }
 
 export type Branch = { id: string; code: string; name: string; active: boolean; roles: string[] };

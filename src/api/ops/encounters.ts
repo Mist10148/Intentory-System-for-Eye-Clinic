@@ -4,6 +4,7 @@ import { inTransaction, requireOwner, writeQuery } from "./access.ts";
 import { auditPatient, branchParams, branchRole, clinicalParams, clinicalRoles, dateField, patientFor, validDate,
   type ClinicalParams, type Db } from "./clinical-access.ts";
 import { examSections, newCorrection, type ExamData } from "./exam-fields.ts";
+import { createOnce } from "./create-once.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
 import { requiredText } from "./procurement.ts";
 import { body, idParams, object, text, uuid } from "./validation.ts";
@@ -109,13 +110,15 @@ export function registerEncounters(app: FastifyInstance, pool: Pool, currentActo
   });
   const diagnosisFields = { name: text(120, 1), active: { type: "boolean" } };
   app.post<{ Body: { name: string; active: boolean } }>("/api/clinical-admin/diagnoses", { schema: body(diagnosisFields) }, async (request) => {
-    requireOwner(await currentActor(request));
-    const { rows } = await writeQuery(pool,
-      "INSERT INTO ops.diagnoses (name,active) VALUES ($1,$2) ON CONFLICT (lower(name)) DO NOTHING RETURNING id",
-      [requiredText(request.body.name, "Diagnosis"), request.body.active],
-    );
-    if (!rows[0]) throw new OperationError(409, "This diagnosis name is already in use.");
-    return rows[0];
+    const actor = await currentActor(request);
+    requireOwner(actor);
+    const created = await createOnce(pool, request, actor, async (db) => {
+      const { rows } = await db.query("INSERT INTO ops.diagnoses (name,active) VALUES ($1,$2) ON CONFLICT (lower(name)) DO NOTHING RETURNING id",
+      [requiredText(request.body.name, "Diagnosis"), request.body.active],);
+      if (!rows[0]) throw new OperationError(409, "This diagnosis name is already in use.");
+      return rows[0];
+    });
+    return created;
   });
   app.put<{ Params: { id: string }; Body: { name: string; active: boolean } }>("/api/clinical-admin/diagnoses/:id",
     { schema: { ...idParams, ...body(diagnosisFields) } }, async (request) => {
@@ -200,7 +203,7 @@ export function registerEncounters(app: FastifyInstance, pool: Pool, currentActo
     { schema: { ...clinicalParams, ...body(visitFields) } }, async (request) => {
       const actor = await currentActor(request);
       const { branchId, id } = request.params;
-      return inTransaction(pool, async (db) => {
+      return createOnce(pool, request, actor, async (db) => {
         await branchRole(db, actor, branchId, clinicalRoles, true);
         const patient = await patientFor(db, id, branchId, true);
         const data = await prepareData(db, request.body.data);

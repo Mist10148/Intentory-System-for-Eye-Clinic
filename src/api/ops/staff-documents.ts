@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { requireOwner } from "./access.ts";
 import { dateField, validDate } from "./clinical-access.ts";
+import { createOnce } from "./create-once.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
 import { staffBase } from "./staff-register.ts";
 import { body, idParams, object, text, uuid } from "./validation.ts";
@@ -37,11 +38,14 @@ export function registerStaffDocuments(app: FastifyInstance, pool: Pool, current
       (kind === "photo" && mime === "application/pdf")) {
       throw new OperationError(400, "Choose a valid PDF, PNG or JPEG up to 2 MiB. Staff photos must be images.");
     }
-    const { rows: [saved] } = await pool.query(`INSERT INTO ops.staff_documents(employee_id,branch_id,actor_id,kind,name,mime,expires_on,content)
+    const created = await createOnce(pool, request, actor, async (db) => {
+      const { rows: [saved] } = await db.query(`INSERT INTO ops.staff_documents(employee_id,branch_id,actor_id,kind,name,mime,expires_on,content)
       SELECT id,branch_id,$2,$3,$4,$5,$6,$7 FROM ops.staff_records WHERE id=$1 RETURNING id`,
     [request.params.id, actor.id, kind, name.trim(), mime, expiresOn ? validDate(expiresOn) : null, bytes]);
-    if (!saved) throw new OperationError(404, "Employee record not found.");
-    return reply.code(201).send(saved);
+      if (!saved) throw new OperationError(404, "Employee record not found.");
+      return saved;
+    });
+    return reply.code(201).send(created);
   });
   app.get<{ Params: { id: string; docId: string } }>(path + "/:docId", {
     schema: { params: object({ id: uuid, docId: uuid }) },

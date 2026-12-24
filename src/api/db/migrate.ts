@@ -14,6 +14,8 @@ try {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    // The pool limits each statement to a few seconds for web requests. A migration may take longer.
+    await client.query("SET LOCAL statement_timeout = '10min'");
     await client.query("SELECT pg_advisory_xact_lock(653427041)");
     await client.query(`
       CREATE SCHEMA IF NOT EXISTS phase0;

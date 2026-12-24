@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { inTransaction } from "./access.ts";
 import { branchParams, branchRole, validDate, type Db } from "./clinical-access.ts";
+import { createOnce } from "./create-once.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
 import { requiredText } from "./procurement.ts";
 import { body, object, text, uuid } from "./validation.ts";
@@ -88,13 +89,14 @@ export function registerAppointments(app: FastifyInstance, pool: Pool, currentAc
       const hour = Number(localStart.slice(11, 13));
       const minute = Number(localStart.slice(14, 16));
       if (hour > 23 || minute > 59) throw new OperationError(400, "Enter a valid Manila time.");
-      const result = await pool.query(
-        `INSERT INTO ops.appointment_slots (branch_id,starts_at,capacity,created_by)
+      const created = await createOnce(pool, request, actor, async (db) => {
+        const result = await db.query(`INSERT INTO ops.appointment_slots (branch_id,starts_at,capacity,created_by)
          SELECT id,$2::timestamp AT TIME ZONE 'Asia/Manila',$3,$4 FROM ops.branches
          WHERE id=$1 AND active AND ($2::timestamp AT TIME ZONE 'Asia/Manila')>now()
-         ON CONFLICT (branch_id,starts_at) DO NOTHING RETURNING id`, [branchId, localStart, capacity, actor.id],
-      );
-      if (!result.rows[0]) throw new OperationError(409, "Choose a future time without an existing appointment slot.");
-      return result.rows[0];
+         ON CONFLICT (branch_id,starts_at) DO NOTHING RETURNING id`, [branchId, localStart, capacity, actor.id],);
+        if (!result.rows[0]) throw new OperationError(409, "Choose a future time without an existing appointment slot.");
+        return result.rows[0];
+      });
+      return created;
     });
 }

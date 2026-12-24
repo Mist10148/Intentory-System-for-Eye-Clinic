@@ -9,6 +9,7 @@ import pg from "pg";
 import { buildApp } from "../src/api/app.ts";
 import { createPool, requireSyntheticDatabase } from "../src/api/db/pool.ts";
 import { verifyActivity } from "./verify-activity.ts";
+import { verifyCreateOnce } from "./verify-create-once.ts";
 import { verifyPhase1 } from "./verify-phase1.ts";
 import { verifyPhase2 } from "./verify-phase2.ts";
 import { verifyPhase3 } from "./verify-phase3.ts";
@@ -162,6 +163,7 @@ try {
   }
   if (process.argv.includes("--phase5")) await verifyPhase5(restoredUrl.href);
   if (process.argv.includes("--activity")) await verifyActivity(restoredUrl.href);
+  if (process.argv.includes("--activity")) await verifyCreateOnce(restoredUrl.href);
   if (process.argv.includes("--offline-browser") || process.argv.includes("--screens")) {
     const { verifyOfflineBrowser } = await import("./verify-offline-browser.ts");
     await verifyOfflineBrowser(restoredUrl.href,
