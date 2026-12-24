@@ -667,7 +667,7 @@ button.sort:hover { color: var(--ink); text-decoration: underline; }
 @media (max-width: 760px) { .phone-only { display: inline-flex; } }
 @media (max-width: 600px) {
   .phone-sort { display: grid; margin-bottom: 12px; }
-  .stock-matrix thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .stock-matrix thead { display: none; }
   .stock-matrix :is(table, tbody) { display: block; }
   .stock-matrix tr { display: flex; flex-wrap: wrap; gap: 8px 6px; padding: 12px var(--pad); border-bottom: 1px solid var(--border); }
   .stock-matrix tr:last-child { border-bottom: 0; }

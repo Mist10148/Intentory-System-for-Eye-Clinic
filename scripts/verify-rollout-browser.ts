@@ -103,8 +103,13 @@ export async function verifyRolloutBrowser(browser: Browser, origin: string, db:
       await page.getByRole("region", { name: "Available stock by branch" }).waitFor();
       await reflows(page);
       await page.getByText(/product.* at or below reorder level/).waitFor();
-      await page.getByRole("button", { name: "Total" }).click();
-      await page.getByRole("columnheader", { name: "Total" }).and(page.locator("[aria-sort=ascending]")).waitFor();
+      if (await page.getByLabel("Sort by").isVisible()) await page.getByLabel("Sort by").selectOption({ label: "Fewest in total" });
+      else {
+        await page.getByRole("button", { name: "Total" }).click();
+        await page.getByRole("columnheader", { name: "Total" }).and(page.locator("[aria-sort=ascending]")).waitFor();
+      }
+      const totals = (await page.locator(".stock-matrix td[data-label=Total]").allTextContents()).map((text) => Number(text.replace(/,/g, "")));
+      assert(totals.length > 0 && totals.every((total, index) => index === 0 || total >= totals[index - 1]!), "Stock sorts by total");
       await page.getByText("Categories, detailed balances and products").click();
       await page.getByRole("button", { name: "Detailed balances" }).click();
       await page.getByRole("region", {name:"Stock by branch", exact:true}).waitFor();
