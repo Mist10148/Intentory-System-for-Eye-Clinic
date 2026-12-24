@@ -173,7 +173,7 @@ export function CounterSales(props: ViewProps & { params: URLSearchParams }) {
           <tbody>{rows?.map((row) => <tr key={row.id}><th scope="row"><button className="link"
             onClick={() => props.navigate(counterRoute("/sales", props.branchId, { sale: row.id }))}>{shortRef(row.id)}</button>
             {row.corrected && <small>Corrected</small>}</th><td>{timestamp(row.createdAt)}</td><td>{row.payer || "Customer"}</td>
-            <td className="number" data-label={mode === "balances" ? "Age" : "Total"}>{mode === "balances" ? <span className={(row.age ?? 0) > 30 ? "badge late" : ""}>{row.age} {row.age === 1 ? "day" : "days"}</span> : money(row.total)}</td>
+            <td className="number" data-label={mode === "balances" ? "Age" : "Total"}>{mode === "balances" ? <span className={(row.age ?? 0) > 30 ? "badge down" : ""}>{row.age} {row.age === 1 ? "day" : "days"}</span> : money(row.total)}</td>
             <td className="number" data-label="Balance">{row.balance === 0 ? <span className="muted">Paid</span> : money(row.balance)}</td></tr>)}</tbody></table>
       </div>}
     </>}

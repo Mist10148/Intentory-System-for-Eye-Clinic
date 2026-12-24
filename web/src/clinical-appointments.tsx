@@ -46,6 +46,7 @@ export function Booking() {
       {Boolean(slots?.data?.length) && <form onSubmit={async (event) => {
         event.preventDefault();
         if (submitting.current) return;
+        if (!slot) { setError("Choose an appointment time first."); return; }
         const form = new FormData(event.currentTarget);
         const input = { slotId: slot, name: String(form.get("name")).trim(), phone: String(form.get("phone")).trim() };
         const storageKey = "optical.pending-booking." + slot;
@@ -76,7 +77,7 @@ export function Booking() {
             <option value="">All branches</option>{branches.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>}
           <fieldset className="full times"><legend>Appointment time</legend>
             {days.map(([day, times], index) => <details key={day} open={index === 0 || undefined}><summary>{dayName.format(new Date(day + "T00:00:00Z"))}<small>{times.length === 1 ? "1 time" : times.length + " times"}</small></summary>
-              <div className="time-choices">{[...times].sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.branch.localeCompare(b.branch)).map((item) => <label key={item.id}><input type="radio" name="slot" value={item.id} required checked={slot === item.id} onChange={() => setSlot(item.id)} />
+              <div className="time-choices">{[...times].sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.branch.localeCompare(b.branch)).map((item) => <label key={item.id}><input type="radio" name="slot" value={item.id} checked={slot === item.id} onChange={() => setSlot(item.id)} />
                 <span>{slotTime.format(new Date(item.startsAt))}{branches.length > 1 && !branches.some(([id]) => id === branch) && <small>{item.branch}</small>}</span></label>)}</div></details>)}
             <small>Times are in Philippine time.</small></fieldset>
           <label>Name<input name="name" autoComplete="name" maxLength={120} required /></label>

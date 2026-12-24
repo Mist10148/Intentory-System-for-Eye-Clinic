@@ -73,7 +73,7 @@ export function OwnerAlerts({ params, ...props }: ViewProps & { params: URLSearc
       <ul className="alert-list">{list.data.rows.map((alert) => {
         const email = emailText(alert, demo);
         return <li key={alert.id} data-seen={alert.seen}>
-          <div><a href={alert.link} onClick={(event) => {
+          <div className="alert-text"><a href={alert.link} onClick={(event) => {
             const seen = alert.seen ? Promise.resolve() : api(path + "/seen", props.token, write("POST", { ids: [alert.id] })).catch(() => undefined);
             if (!event.ctrlKey && !event.metaKey && !event.shiftKey) { event.preventDefault(); void seen.then(() => props.navigate(alert.link)); }
           }}>{alert.title}</a>{!alert.seen && <span className="badge neutral">New</span>}

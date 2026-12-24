@@ -80,7 +80,7 @@ function Login({ onSignIn, message }: { onSignIn: (token: string) => Promise<voi
   return <main className="login-wrap sign-in">
     <div className="sign-in-art"><Brand /><Art name="counter" /></div>
     <section className="panel">
-      {options?.data?.mode !== "supabase" && <h2>Staff sign-in</h2>}
+      {options?.data?.mode !== "supabase" && <h1>Staff sign-in</h1>}
       {(error || message || demos?.error || options?.error) && <p role="alert" className="notice error">{error || message || demos?.error || options?.error}</p>}
       {!options && <p role="status">Checking sign-in availability…</p>}
       {options && (!options.data?.mode || demos?.error) && <button type="button" className="secondary"

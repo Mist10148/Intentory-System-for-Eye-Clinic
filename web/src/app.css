@@ -30,6 +30,9 @@ button:disabled { opacity: .55; cursor: default; }
 button.secondary, .button-link, .menu > summary { color: var(--ink); background: var(--surface); border-color: var(--control); text-decoration: none; }
 button.secondary:not(:disabled):hover, .button-link:hover, .menu > summary:hover { background: var(--hover); border-color: var(--primary); }
 button.link { min-height: 44px; padding: 0; justify-content: flex-start; text-align: left; color: var(--link); background: none; text-decoration: underline; text-underline-offset: .2em; font-size: inherit; }
+button.link { min-width: 44px; }
+/* A link that stands alone gets a full-size target without pushing its neighbors apart. */
+#content :is(th, td, main, td > div, .back-search, .owner-alerts div, .item-detail) > a:not([class]):only-child, #content > a:not([class]), #content .panel > a:not([class]), .back-search > a, #content th > div > a, #content th > a:first-child, .alert-text > a { display: inline-block; padding-block: 12px; margin-block: -12px; }
 button.link:hover, a:hover { text-decoration-thickness: 2px; }
 
 /* Fields */
@@ -215,7 +218,7 @@ main > label { margin-bottom: 16px; }
 .login-wrap { width: min(100%, 490px); margin: clamp(18px, 10vh, 104px) auto; padding: 16px; }
 .login-wrap .mark { justify-content: center; margin-bottom: 24px; }
 .login-wrap .panel { padding: clamp(20px, 4vw, 34px); }
-.login-wrap h2 { font-size: var(--t6); }
+.login-wrap section :is(h1, h2) { font-size: var(--t6); }
 .login-wrap form, .auth-fields { display: grid; gap: 16px; }
 .auth-fields + .auth-fields, .login-wrap form, .demo-grid { margin-top: 16px; }
 .auth-fields fieldset { border: 1px solid var(--border); border-radius: var(--rc); }
@@ -545,7 +548,7 @@ button.counter-metric:hover { background: var(--hover); }
 .stock-matrix { margin-bottom: 16px; }
 .stock-matrix :is(th, td):nth-child(n+3) { text-align: right; }
 .stock-matrix td { white-space: nowrap; }
-.stock-matrix th button { min-height: 28px; font-weight: 600; text-decoration: none; }
+.stock-matrix th button { min-height: 44px; margin-block: -8px; font-weight: 600; text-decoration: none; }
 .stock-matrix th button:hover { text-decoration: underline; }
 .cell { min-width: 44px; min-height: 44px; padding: 0 12px; justify-content: flex-end; color: var(--ink); background: none; font-variant-numeric: tabular-nums; }
 .cell:not(:disabled):hover { background: var(--track); }

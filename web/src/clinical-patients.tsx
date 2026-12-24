@@ -366,7 +366,7 @@ function GrantsPanel({ props, patient, base }: PatientProps) {
       {grants.data.history.length > 0 && <ul>{grants.data.history.map((entry, index) => <li key={index}>
         {(entry.action === "branch_granted" ? "Granted to " : "Removed from ") +
             (grants.data!.branches.find((branch) => branch.id === entry.detail.receivingBranchId)?.name ?? "Branch")}
-         by {entry.actor}: {entry.detail.reason}
+        {" by "}{entry.actor}: {entry.detail.reason}
       </li>)}</ul>}
     </details>}
   </section>;
