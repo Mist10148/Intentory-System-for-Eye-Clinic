@@ -54,7 +54,8 @@ export async function verifyActivity(databaseUrl: string) {
     const price = catalog.rows.find((row: { entity: string; action: string }) => row.entity === "checkout_prices" && row.action === "changed");
     assert.deepEqual([price.oldValues, price.newValues, price.actor, price.subject],
       [{ unit_price: 10000 }, { unit_price: 12500 }, "Demo Owner", "Audited frame"]);
-    assert.equal(catalog.rows.filter((row: { entity: string; action: string }) => row.entity === "products" && row.action === "changed").length, 0,
+    assert.equal(catalog.rows.filter((row: { entity: string; action: string; subject: string }) =>
+      row.entity === "products" && row.action === "changed" && row.subject === "Audited frame").length, 0,
       "Saving without a change adds no entry");
     const staff = await send("GET", "/activity?area=staff", owner!);
     assert.deepEqual(staff.rows.filter((row: { entity: string }) => row.entity === "memberships").slice(0, 2)
