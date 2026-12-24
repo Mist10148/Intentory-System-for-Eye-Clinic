@@ -37,6 +37,19 @@ export async function download(path: string, token: string, filename: string, in
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// Private files open through a link that stops working after two minutes.
+export async function fileUrl(path: string, token: string) {
+  const { url } = await api<{ url: string }>(path + "/link", token, { method: "POST" });
+  return origin + "/api" + url;
+}
+
+export async function downloadFile(path: string, token: string, filename: string) {
+  const link = document.createElement("a");
+  link.href = await fileUrl(path, token);
+  link.download = filename;
+  link.click();
+}
+
 export function useData<T>(path: string | null, token = "", revision = 0) {
   const key = JSON.stringify([path, token, revision]);
   const [result, setResult] = useState<{ key: string; data?: T; error?: string }>();

@@ -1,9 +1,12 @@
+import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { inTransaction } from "./access.ts";
 import { auditPatient, branchParams, branchRole, clinicalParams, clinicalRoles, patientFor, type ClinicalParams, type Db } from "./clinical-access.ts";
 import { visitFor } from "./encounters.ts";
 import { createOnce } from "./create-once.ts";
+import { fileLink } from "./file-links.ts";
+import { seal, sealPurpose } from "./sealing.ts";
 import { OperationError, type CurrentActor, type Identity } from "./identity.ts";
 import { requiredText } from "./procurement.ts";
 import { body, text, uuid } from "./validation.ts";
@@ -172,19 +175,21 @@ export function registerClinicalOutput(app: FastifyInstance, pool: Pool, current
             throw new OperationError(400, "Attach to a checkup for this patient and branch.");
           }
         }
+        const documentId = randomUUID();
+        const { sealed, version } = seal(bytes, sealPurpose.clinicalFile(documentId));
         const { rows } = await db.query<{ id: string }>(
-          `INSERT INTO ops.clinical_documents (patient_id,encounter_id,branch_id,actor_id,name,category,media_type,content)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`, [patient.id, encounterId, branchId, actor.id,
-            requiredText(name, "File name"), category, type, bytes],
+          `INSERT INTO ops.clinical_documents (id,patient_id,encounter_id,branch_id,actor_id,name,category,media_type,content,key_version)
+           VALUES ($9,$1,$2,$3,$4,$5,$6,$7,$8,$10) RETURNING id`, [patient.id, encounterId, branchId, actor.id,
+            requiredText(name, "File name"), category, type, sealed, documentId, version],
         );
         await auditPatient(db, patient.id, branchId, actor, "document_added", { documentId: rows[0]!.id, encounterId });
         return rows[0];
       });
     });
-  app.get<{ Params: ClinicalParams }>("/api/clinical/:branchId/documents/:id", { schema: clinicalParams }, async (request, reply) => {
+  app.post<{ Params: ClinicalParams }>("/api/clinical/:branchId/documents/:id/link", { schema: clinicalParams }, async (request) => {
     const actor = await currentActor(request);
     const { branchId, id } = request.params;
-    const file = await inTransaction(pool, async (db) => {
+    await inTransaction(pool, async (db) => {
       await branchRole(db, actor, branchId, clinicalRoles);
       const { rows } = await db.query<{ patientId: string; encounterId: string | null }>(
         `SELECT d.patient_id AS "patientId",d.encounter_id AS "encounterId" FROM ops.clinical_documents d
@@ -193,14 +198,9 @@ export function registerClinicalOutput(app: FastifyInstance, pool: Pool, current
       );
       if (!rows[0]) throw new OperationError(404, "Document not found.");
       const patient = await patientFor(db, rows[0].patientId, branchId, true, "Document not found.");
-      const result = await db.query<{ content: Buffer; mediaType: string }>(
-        `SELECT content,media_type AS "mediaType" FROM ops.clinical_documents WHERE id=$1`, [id],
-      );
       await auditPatient(db, patient.id, branchId, actor, "document_downloaded", { documentId: id });
-      return result.rows[0]!;
     });
-    return reply.type(file.mediaType).header("X-Content-Type-Options", "nosniff")
-      .header("Content-Disposition", 'attachment; filename="clinical-document"').send(file.content);
+    return fileLink({ kind: "clinical", id, actorId: actor.id });
   });
   app.get<{ Params: ClinicalParams }>("/api/clinical/:branchId/patients/:id/export", { schema: clinicalParams }, async (request, reply) => {
     const actor = await currentActor(request);
