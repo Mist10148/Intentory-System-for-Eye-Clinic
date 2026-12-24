@@ -8,7 +8,7 @@ const relations = [
   "counter_sales", "retail_sales", "counter_posted_payments", "counter_sale_corrections", "counter_shifts", "shift_reviews",
   "optical_jobs", "optical_job_components", "optical_job_events", "prescriptions",
   "patient_grants", "patient_audit", "clinical_documents", "staff_identifier_audit", "report_export_events",
-  "offline_commands", "offline_counts", "count_reviews",
+  "offline_commands",
 ] as const;
 
 export async function rolloutEvidence(connectionString: string) {

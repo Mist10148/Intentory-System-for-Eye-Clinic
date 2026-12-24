@@ -17,7 +17,7 @@ Set `AUTH_MODE=supabase`, `SUPABASE_URL=https://<project-ref>.supabase.co`, and 
 
 Create or invite an approved user under **Authentication → Users**. As a database operator, add an `ops.staff` row with `provider='supabase'` and the Auth user's UUID in `subject`. Set membership only for the branches and roles the user needs. For a preview, use a synthetic branch and an owner account to test dashboard access. Sign-in requires an active staff mapping even if a user can create an account through Supabase Auth. The browser retains the short-lived access token for the current tab. Sign in again after it expires.
 
-On an existing bootstrap, run `npm run db:migrate` so every file in [db/migrations](../db/migrations) is applied before provisioning Supabase staff. The latest is `0028_imports.sql`.
+On an existing bootstrap, run `npm run db:migrate` so every file in [db/migrations](../db/migrations) is applied before provisioning Supabase staff. The latest is `0029_drop_unused_features.sql`. It permanently deletes import history and offline stock counts, so take a backup and update the API and web app first.
 
 ## Registration, invitations and recovery
 

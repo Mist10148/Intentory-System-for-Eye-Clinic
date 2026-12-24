@@ -1513,6 +1513,27 @@ REVOKE ALL ON FUNCTION ops.undo_import_row(uuid,integer) FROM PUBLIC;
 INSERT INTO phase0.schema_migrations (name, checksum)
 VALUES ('0028_imports.sql', '622d0ea122e3c8a93888fed12950f8aeb57f7225f90c5e21d1fa467ca6d26015');
 
+-- 0029_drop_unused_features.sql
+-- Removes storage for features outside V1: spreadsheet imports, offline stock counts, and discount and refund alerts.
+-- This deletes the rows in these tables. Take a backup first if they are still wanted.
+-- Stock movements, products, patients, audit entries and alerts already raised all stay.
+DROP FUNCTION ops.undo_import_row(uuid,integer);
+DROP TABLE ops.import_rows;
+DROP TABLE ops.import_batches;
+
+DROP TABLE ops.count_reviews;
+DROP TABLE ops.offline_counts;
+
+ALTER TABLE ops.alert_settings
+  DROP COLUMN discount_over,
+  DROP COLUMN refund_over,
+  ALTER COLUMN email_kinds SET DEFAULT ARRAY['daily','variance','late_job','low_stock','prc'];
+UPDATE ops.alert_settings SET email_kinds=array_remove(array_remove(email_kinds,'discount'),'refund')
+  WHERE email_kinds && ARRAY['discount','refund'];
+
+INSERT INTO phase0.schema_migrations (name, checksum)
+VALUES ('0029_drop_unused_features.sql', '1b1b1e249d551c49e32a61b9b6393b6e412bfdfde778ab8219870ddf0f84853c');
+
 -- Start of Supabase access controls. Application identities are checked by Fastify.
 CREATE ROLE optical_runtime NOLOGIN NOINHERIT;
 DO $runtime_connect$
@@ -1584,7 +1605,7 @@ GRANT UPDATE (cancelled_at, cancelled_by, cancel_reason) ON ops.appointments TO 
 GRANT SELECT, INSERT, DELETE ON ops.exam_drafts TO optical_runtime;
 GRANT SELECT, INSERT ON ops.checkout_prices, ops.counter_shifts,
   ops.offline_leases, ops.retail_sales, ops.retail_sale_lines, ops.retail_cash_payments,
-  ops.offline_counts, ops.count_reviews, ops.offline_commands, ops.offline_resolutions TO optical_runtime;
+  ops.offline_commands, ops.offline_resolutions TO optical_runtime;
 GRANT UPDATE (unit_price) ON ops.checkout_prices TO optical_runtime;
 GRANT UPDATE (closed_at, cash_count, expected_cash, close_summary) ON ops.counter_shifts TO optical_runtime;
 GRANT UPDATE (revoked_at) ON ops.offline_leases TO optical_runtime;
@@ -1619,10 +1640,6 @@ GRANT SELECT, INSERT ON ops.alert_email_attempts TO optical_runtime;
 GRANT DELETE ON ops.report_snapshots TO optical_runtime;
 GRANT SELECT, INSERT ON ops.audit_log TO optical_runtime;
 GRANT SELECT, INSERT ON ops.request_keys TO optical_runtime;
-GRANT SELECT, INSERT ON ops.import_batches, ops.import_rows TO optical_runtime;
-GRANT UPDATE (undone_at, undone_by) ON ops.import_batches TO optical_runtime;
-GRANT UPDATE (undone_at) ON ops.import_rows TO optical_runtime;
-GRANT EXECUTE ON FUNCTION ops.undo_import_row(uuid,integer) TO optical_runtime;
 GRANT EXECUTE ON FUNCTION ops.patient_identity_ids(uuid) TO optical_runtime;
 
 COMMIT;
