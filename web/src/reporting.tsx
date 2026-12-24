@@ -124,8 +124,7 @@ export function Trend({ title, values, summary }: { title: string; values: numbe
 
 export function ReportRecords({ params, ...props }: ViewProps & { params: URLSearchParams }) {
   const kind = params.get("kind") ?? "sales";
-  const positionBranch = kind === "stock" && params.has("record") ? params.get("positionBranch") : null;
-  const filters = reportFilters(positionBranch || props.branchId, params, "14d");
+  const filters = reportFilters(props.branchId, params, "14d");
   for (const key of ["page", "exception", "record", "status"]) {
     const value = params.get(key);
     if (value) filters.set(key, value);
@@ -137,7 +136,7 @@ export function ReportRecords({ params, ...props }: ViewProps & { params: URLSea
     back.delete("from");
     back.delete("to");
   }
-  for (const key of ["kind", "page", "exception", "record", "status", "positionBranch", "dashboardPreset"]) back.delete(key);
+  for (const key of ["kind", "page", "exception", "record", "status", "dashboardPreset"]) back.delete(key);
   function page(number: number) {
     const next = new URLSearchParams(params);
     next.set("page", String(number));
