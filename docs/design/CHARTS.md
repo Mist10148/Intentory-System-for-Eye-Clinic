@@ -83,9 +83,9 @@ Counter staff still never see expected cash before they count. A chart must not 
 
 ## Data the app does not have
 
-These are suggestions. Nothing here is built unless the owner says yes.
+The owner approved both on 2026-12-24 (D-24).
 
-| Suggestion | What it would show | What it needs |
+| Addition | What it would show | What it needs |
 | --- | --- | --- |
 | Previous period as a faint line | Whether each day beat the same day before | A read-only change to the report. No database change |
 | Sales by this time yesterday | A fair "today so far" comparison | A read-only change to the report. No database change |

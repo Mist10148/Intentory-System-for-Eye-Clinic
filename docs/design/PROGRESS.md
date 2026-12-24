@@ -4,10 +4,10 @@ Read this first when a session starts or restarts. Update it after every branch.
 
 ## Now
 
-- **Stage:** 2, branch plan. Written, waiting for approval
+- **Stage:** 3, build
 - **Current branch:** `design_prototype`
-- **Next step:** after approval, start `design/foundation`
-- **Waiting for the owner:** approval of the [branch plan](BRANCH-PLAN.md), and yes or no to the two data suggestions in [CHARTS.md](CHARTS.md#data-the-app-does-not-have)
+- **Next step:** build in the order of the [branch plan](BRANCH-PLAN.md)
+- **Waiting for the owner:** nothing
 
 ## Stages
 
@@ -18,8 +18,8 @@ Read this first when a session starts or restarts. Update it after every branch.
 | Take before screenshots | Done | 288 images in `.local/`. Still missing: New sale with no open shift |
 | Review the current app | Done | Findings below |
 | Show three directions | Done | The owner chose A, warm and premium |
-| Propose the branch plan | Shown | Stop for the owner's approval |
-| Build | Not started | |
+| Propose the branch plan | Done | Approved |
+| Build | Started | |
 | Final checks and handover | Not started | |
 
 ## Branches

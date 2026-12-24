@@ -1,6 +1,6 @@
 # Branch plan
 
-The order for building direction A, warm and premium. **Waiting for the owner's approval.** Every screen is matched to a branch in [SCREENS.md](SCREENS.md), and every chart is described in [CHARTS.md](CHARTS.md).
+The order for building direction A, warm and premium. Approved by the owner on 2026-12-24. Every screen is matched to a branch in [SCREENS.md](SCREENS.md), and every chart is described in [CHARTS.md](CHARTS.md).
 
 Each branch starts from `design_prototype`, is tested, and is merged back before the next one starts. `main` does not change.
 
@@ -25,8 +25,8 @@ Each branch starts from `design_prototype`, is tested, and is merged back before
 - **Every branch:** `npm run build`, the related checks, and a look at each changed screen on phone, tablet and desktop in light and dark.
 - **At the end:** all repository checks, all three roles at 320, 390, 768, 1024 and 1280 px, and an offline test with a held sale.
 
-## Choices to confirm with this plan
+## Choices confirmed with this plan
 
 - The Light, Dark or Match device choice goes in the **More** menu, just above the signed-in person's name. No new menu page is added.
 - Text and buttons follow the A preview. Buttons are 46 px high, and 56 px for the main button in New sale.
-- The two data suggestions in [CHARTS.md](CHARTS.md#data-the-app-does-not-have) are left out unless the owner says yes.
+- The two data suggestions in [CHARTS.md](CHARTS.md#data-the-app-does-not-have) were approved and are built with the Dashboard and Analytics.
