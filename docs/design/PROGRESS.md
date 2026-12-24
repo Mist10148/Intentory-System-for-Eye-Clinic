@@ -5,7 +5,7 @@ Read this first when a session starts or restarts. Update it after every branch.
 ## Now
 
 - **Stage:** 3, build
-- **Current branch:** `design_prototype`
+- **Current branch:** `design/charts`
 - **Next step:** build in the order of the [branch plan](BRANCH-PLAN.md)
 - **Waiting for the owner:** nothing
 
@@ -26,6 +26,7 @@ Read this first when a session starts or restarts. Update it after every branch.
 
 | Branch | What it changes | Checks | Merged into `design_prototype` |
 | --- | --- | --- | --- |
+| `design/foundation` | Fonts, color and size tokens, one ordered stylesheet, theme set before first paint | Build, screens, offline browser | Yes |
 
 ## Problems and things not verified
 
@@ -46,8 +47,8 @@ Measured on the demo data on 2026-12-24.
 
 ### Not verified yet
 
-- No repository test suite has run for the redesign, because no app code has changed.
-- The previews are fixed pages with demo figures. They are not the app, and their buttons do nothing.
+- Each branch lists the checks that ran in the table above. The full set runs on the last branch.
+- The previews in `.local/` are fixed pages with demo figures. They are not the app.
 
 ## Session log
 

@@ -36,6 +36,9 @@ This file records what has been decided for the redesign and why. Read it before
 | D-22 | 2026-12-24 | Build direction A, warm and premium. | Chosen from three previews. Claude had recommended B. | Owner | Active |
 | D-23 | 2026-12-24 | Follow the [branch plan](BRANCH-PLAN.md), including the theme choice in the More menu and the button sizes. | Approved after direction A was chosen. | Owner | Active |
 | D-24 | 2026-12-24 | Add the previous period line and "sales by this time yesterday". | Read-only report changes. No database change. This widens D-12. | Owner | Active |
+| D-25 | 2026-12-24 | Use Hanken Grotesk for text and numbers, and Ysabeau Office for headings. | Both use the Open Font License. The old code font is gone, because Hanken Grotesk lines up numbers well. | Claude | Active |
+| D-26 | 2026-12-24 | Rewrite `app.css` as one ordered file, with eight text sizes and all colors in `tokens.css`. | The old file had layers that overrode each other and 26 font sizes. | Claude | Active |
+| D-27 | 2026-12-24 | Use the dark theme on screens only. | Printouts stay light without extra rules. | Claude | Active |
 
 The current [DESIGN.md](../../DESIGN.md) records the look before the redesign. It is a reference, not a rule. Replace it once a direction is chosen.
 
