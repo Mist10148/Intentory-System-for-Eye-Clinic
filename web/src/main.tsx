@@ -1,6 +1,6 @@
 import { AccountForm, mailAction } from "./accounts";
 import { Brand } from "./brand";
-import { useEffect, useState } from "react";
+import { Component, useEffect, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { UserManager, WebStorageStateStore } from "oidc-client-ts";
 import { api, ApiError, useData, write } from "./api";
@@ -180,9 +180,25 @@ function App() {
   return <Workspace key={access.session.actor.id} token={access.token} seedSession={access.session} signOut={() => void signOut()} />;
 }
 
+class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return <main className="login-wrap">
+      <Brand />
+      <section className="panel" role="alert">
+        <h2>This screen stopped working</h2>
+        <p>Saved records are not affected. Reload to continue. Anything you had not saved needs to be entered again.</p>
+        <button type="button" onClick={() => window.location.reload()}>Reload</button>
+      </section>
+    </main>;
+  }
+}
+
 const root = document.getElementById("root");
 if (!root) throw new Error("Application root is missing.");
-createRoot(root).render(window.location.pathname === "/booking" ? <Booking /> : <App />);
+createRoot(root).render(<ErrorBoundary>{window.location.pathname === "/booking" ? <Booking /> : <App />}</ErrorBoundary>);
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   void navigator.serviceWorker.register("/offline-worker.js").catch(() => {});
 }
