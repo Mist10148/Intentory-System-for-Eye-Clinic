@@ -98,6 +98,7 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
   const [cash, setCash] = useState("");
   const [quoted, setQuoted] = useState<{ key: string; quote?: Totals; error?: string }>();
   const [error, setError] = useState("");
+  const [productError, setProductError] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ message: string; saleId?: string; lines: Line[]; totals: Totals; due: number }>();
   const [reviewing, setReviewing] = useState(false);
@@ -168,12 +169,12 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
     <div className="cats">{props.session.branches.filter((row) => row.active && row.roles.includes("counter")).map((row) =>
       <button key={row.id} className="secondary" onClick={() => props.navigate(counterRoute("/checkout", row.id))}>{row.name}</button>)}</div></section>;
 
-  function setQuantity(product: Product, amount: number) {
+  function setQuantity(product: Product, amount: number, report = setError) {
     if (frozen) return false;
     const current = fresh.get(product.id);
     const free = current ? current.onHand - current.reserved : 0;
-    if (amount && amount > free) { setError(`Only ${free} of ${product.name} available at this branch.`); setScanned(""); return false; }
-    setError("");
+    if (amount && amount > free) { report(`Only ${free} of ${product.name} available at this branch.`); setScanned(""); return false; }
+    setError(""); setProductError("");
     setCart((before) => {
       const next = { ...before };
       if (amount > 0) next[product.id] = { product: current ?? product, quantity: amount, reserved: before[product.id]?.reserved };
@@ -183,10 +184,10 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
     props.setDirty(true);
     return true;
   }
-  const add = (product: Product) => { if (setQuantity(product, (cart[product.id]?.quantity ?? 0) + 1)) { setScanned(`Added ${product.name}.`); return true; } return false; };
+  const add = (product: Product) => { if (setQuantity(product, (cart[product.id]?.quantity ?? 0) + 1, setProductError)) { setScanned(`Added ${product.name}.`); return true; } return false; };
   function restart() {
     setCart({}); setCustomerId(""); setDiscount("none"); setReferrer(null); setAccountId(""); setTerms("full"); setCustom(""); setTender("cash");
-    setCash(""); setError(""); setScanned(""); setQuoted(undefined); setReviewing(false); setDone(undefined); props.setDirty(false);
+    setCash(""); setError(""); setProductError(""); setScanned(""); setQuoted(undefined); setReviewing(false); setDone(undefined); props.setDirty(false);
     if (props.handoffId || props.patientId) props.navigate(counterRoute("/checkout", props.branchId));
     else scan.current?.focus();
   }
@@ -282,11 +283,11 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
             if (!term) return;
             const exact = products.filter((item) => term === item.sku.toLowerCase() || term === item.barcode?.toLowerCase());
             if (exact.length === 1) { if (add(exact[0]!)) setSearch(""); }
-            else { setScanned(""); setError(exact.length ? "More than one item has this code. Choose the item below." : "No item has this code. Check the label or search by name."); }
+            else { setScanned(""); setProductError(exact.length ? "More than one item has this code. Choose the item below." : "No item has this code. Check the label or search by name."); }
             scan.current?.focus(); scan.current?.select();
           }}><input className="sale-scan" aria-label="Scan or type an item code" placeholder="Scan or type an item code, then press Enter" ref={scan} type="search"
-            value={search} autoComplete="off" onChange={(event) => { setSearch(event.target.value); setScanned(""); setError(""); }} /></form>
-          {(scanned || error) && <p className={"sale-banner" + (error ? " bad" : "")} role={error ? "alert" : "status"}>{error || scanned}</p>}
+            value={search} autoComplete="off" onChange={(event) => { setSearch(event.target.value); setScanned(""); setProductError(""); }} /></form>
+          {(scanned || productError) && <p className={"sale-banner" + (productError ? " bad" : "")} role={productError ? "alert" : "status"}>{productError || scanned}</p>}
           <div className="cats" role="group" aria-label="Category">{["", ...categoryNames].map((name) =>
             <button key={name} type="button" className={category === name ? "" : "secondary"} aria-pressed={category === name} onClick={() => setCategory(name)}>{name || "All"}</button>)}</div>
           {matches.length === 0 && <p className="muted">No products match. Try another word or category.</p>}
