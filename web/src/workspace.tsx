@@ -145,7 +145,7 @@ export function Workspace({ token, seedSession, signOut }: {
     "/analytics":"Revenue and sales across " + context,
     "/checkout":context + " · Cashier " + session.actor.name,
     "/shifts":context + " · " + session.actor.name,
-    "/patients":exam ? "Optometrist on duty · " + context : context,
+    "/patients":exam ? "Optometrist on duty, " + context : context,
     "/inventory":context + " · Available stock after reservations",
   };
 
