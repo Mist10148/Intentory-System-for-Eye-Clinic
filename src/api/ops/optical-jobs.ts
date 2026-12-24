@@ -191,7 +191,8 @@ export function registerOpticalJobs(app: FastifyInstance, pool: Pool, currentAct
         await appendJobEvent(db, id, actor, action, reason);
         if (action === "cancelled" && link.saleId) {
           await db.query(`INSERT INTO ops.counter_sale_corrections (sale_id,kind,actor_id,amount,reason)
-            SELECT $1,'job',$2,-sum(quantity*unit_price-discount),$3 FROM ops.counter_sale_lines WHERE sale_id=$1 AND job_id=$4`,
+            SELECT $1,'job',$2,-sum(l.quantity*l.unit_price-l.discount+CASE WHEN s.tax_included THEN 0 ELSE l.tax END),$3
+            FROM ops.counter_sale_lines l JOIN ops.counter_sales s ON s.id=l.sale_id WHERE l.sale_id=$1 AND l.job_id=$4`,
           [link.saleId, actor.id, reason, id]);
         }
         return { id, status, version: job!.version + 1 };

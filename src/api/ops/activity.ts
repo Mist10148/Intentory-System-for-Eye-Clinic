@@ -9,7 +9,7 @@ type Filter = { branch?: string; area?: string; person?: string; from?: string; 
 // Patient values stay out of this list. It shows which fields changed, and the chart keeps the detail.
 const areas: Record<string, string[]> = {
   catalog: ["products", "checkout_prices", "stock_positions", "suppliers"],
-  branches: ["branches", "counter_policies", "billing_accounts", "sales_targets", "commission_rules", "clinical_settings", "diagnoses"],
+  branches: ["branches", "counter_policies", "tax_rates", "billing_accounts", "sales_targets", "commission_rules", "clinical_settings", "diagnoses"],
   staff: ["staff", "memberships", "staff_records", "staff_identifiers", "clinical_issuers"],
   patients: ["patients", "patient_grants", "patient_relationships"],
 };

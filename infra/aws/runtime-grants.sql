@@ -33,7 +33,7 @@ GRANT SELECT, INSERT ON ops.checkout_prices, ops.counter_shifts,
 GRANT UPDATE (unit_price) ON ops.checkout_prices TO optical_runtime;
 GRANT UPDATE (closed_at, cash_count, expected_cash, close_summary) ON ops.counter_shifts TO optical_runtime;
 GRANT UPDATE (revoked_at) ON ops.offline_leases TO optical_runtime;
-GRANT SELECT, INSERT ON ops.counter_policies, ops.billing_accounts, ops.counter_sales,
+GRANT SELECT, INSERT ON ops.counter_policies, ops.tax_rates, ops.billing_accounts, ops.counter_sales,
   ops.counter_sale_lines, ops.counter_payment_events, ops.counter_sale_corrections,
   ops.counter_stock_returns, ops.legacy_cash_refunds, ops.optical_jobs,
   ops.optical_job_components, ops.optical_job_events, ops.shift_reviews TO optical_runtime;

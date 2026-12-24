@@ -20,7 +20,7 @@ const definitions = [
   "Exams count finalized encounters by visit date. Amended encounters still count once.",
   "Job ages use the current snapshot and calendar days from job creation or the current lab handoff. Open jobs become late after their promised date.",
   "Shift variance is counted cash less expected cash in the closed shift snapshot. Use shift close date.",
-  "Product and category totals use posted lines and sale or job corrections. New lines store the posting category. Older lines use the current catalog. Services appear when recorded as product lines. Physical restocking and refunds do not change net sales.",
+  "Product and category totals use posted lines and sale or job corrections. New lines store the posting category. Older lines use the current catalog. Services appear when recorded as product lines. Physical restocking and refunds do not change net sales. Sales and collections include tax added on top of the price. Product and category totals leave it out.",
 ];
 
 async function readAnalytics(db: PoolClient, scope: Awaited<ReturnType<typeof reportContext>>): Promise<Analytics> {
