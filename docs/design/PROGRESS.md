@@ -5,7 +5,7 @@ Read this first when a session starts or restarts. Update it after every branch.
 ## Now
 
 - **Stage:** 3, build
-- **Current branch:** `design/patients-exams`
+- **Current branch:** `design/jobs-shifts`
 - **Next step:** build in the order of the [branch plan](BRANCH-PLAN.md)
 - **Waiting for the owner:** nothing
 
@@ -33,6 +33,7 @@ Read this first when a session starts or restarts. Update it after every branch.
 | `design/sales` | New sale, sales records, balances, collections, branch chooser | Build, screens, offline browser | Yes |
 | `design/inventory-transfers` | Inventory, item page, prices, movements, transfers | Build, screens | Yes |
 | `design/purchasing` | Purchase orders, deliveries, suppliers, reorder queue, payables | Build, screens | Yes |
+| `design/patients-exams` | Patient list and record, eye exam, prescriptions, comparison, trends | Build, screens | Yes |
 
 ## Problems and things not verified
 

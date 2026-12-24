@@ -46,6 +46,9 @@ This file records what has been decided for the redesign and why. Read it before
 | D-32 | 2026-12-24 | On phones each stock item is a small card with a Sort by menu | The table needed sideways scrolling, and only one branch was visible | Claude | Active |
 | D-33 | 2026-12-24 | Stock bars use each item's own scale | One shared scale made small reorder levels impossible to read | Claude | Active |
 | D-34 | 2026-12-24 | Purchase orders show a short reference | The long internal id helped nobody read the screen | Claude | Active |
+| D-35 | 2026-12-24 | On phones an open patient record takes the whole screen | A Back to patients link and the search box stay available | Claude | Active |
+| D-36 | 2026-12-24 | The lens drawing marks the axis on the rim | It shows the recorded axis at its real angle, with the numbers unchanged | Claude | Active |
+| D-37 | 2026-12-24 | Eye trends use one chart for sphere and one for cylinder | Four lines in one chart were hard to tell apart | Claude | Active |
 
 The current [DESIGN.md](../../DESIGN.md) records the look before the redesign. It is a reference, not a rule. Replace it once a direction is chosen.
 
