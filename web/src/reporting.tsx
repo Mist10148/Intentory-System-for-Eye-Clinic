@@ -84,7 +84,11 @@ export function ReportRecords({ params, ...props }: ViewProps & { params: URLSea
   const result = useData<RecordData>("/reports/records/" + encodeURIComponent(kind) + "?" + filters, props.token, props.revision);
   const report = result?.data;
   const back = new URLSearchParams(params);
-  for (const key of ["kind", "page", "exception", "record", "status", "positionBranch"]) back.delete(key);
+  if (back.get("dashboardPreset") === "true") {
+    back.delete("from");
+    back.delete("to");
+  }
+  for (const key of ["kind", "page", "exception", "record", "status", "positionBranch", "dashboardPreset"]) back.delete(key);
   function page(number: number) {
     const next = new URLSearchParams(params);
     next.set("page", String(number));

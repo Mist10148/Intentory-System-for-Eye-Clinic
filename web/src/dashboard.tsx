@@ -21,6 +21,9 @@ const displayKey = "optical-dashboard-reduced";
 const maxAge = 5 * 60 * 1000;
 const quantity = new Intl.NumberFormat("en-PH");
 const shortMoney = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", notation: "compact" });
+const datePresets = [
+  ["7d", "Last 7 days"], ["14d", "Last 14 days"], ["30d", "Last 30 days"],
+] as const;
 const stages = [
   ["reserved", "Reserved"], ["at_lab", "At lab"], ["ready", "Ready for pickup"],
   ["collected", "Collected"], ["cancelled", "Cancelled"],
@@ -104,12 +107,16 @@ function Breakdown({ rows, navigate }: { rows: Link[]; navigate: ViewProps["navi
 
 function SalesTrend({ report, reduced }: { report: DashboardData; reduced: boolean }) {
   const [showValues, setShowValues] = useState(false);
+  const [selectedDay, setSelectedDay] = useState<number>();
   const { trend } = report;
+  const last = trend.length - 1;
+  const index = Math.min(selectedDay ?? last, last);
+  const selected = trend[index];
   const values = trend.map(({ net }) => net);
   const min = Math.min(0, ...values);
   const max = Math.max(0, ...values);
   const y = (value: number) => max === min ? 56 : 104 - 96 * (value - min) / (max - min);
-  const x = (index: number) => trend.length === 1 ? 300 : 4 + 592 * index / (trend.length - 1);
+  const x = (index: number) => last === 0 ? 300 : 4 + 592 * index / last;
   const points = values.map((value, index) => `${x(index)},${y(value)}`).join(" ");
   return <section className="dashboard-panel">
     <h2>Daily net sales</h2>
@@ -120,7 +127,14 @@ function SalesTrend({ report, reduced }: { report: DashboardData; reduced: boole
           <span>{shortMoney.format(max / 100)}</span>
           {min !== max && <span>{shortMoney.format(min / 100)}</span>}
         </div>
-        <svg viewBox="0 0 600 112" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <svg viewBox="0 0 600 112" preserveAspectRatio="none" aria-hidden="true" focusable="false"
+          className={last > 0 ? "dashboard-trend-selectable" : undefined}
+          onClick={last > 0 ? (event) => {
+            const { left, width } = event.currentTarget.getBoundingClientRect();
+            const position = ((event.clientX - left) / width * 600 - 4) / 592;
+            setSelectedDay(Math.min(last, Math.max(0, Math.round(position * last))));
+          } : undefined}>
+          {last > 0 && <rect width="600" height="112" fill="transparent" />}
           {!reduced && <g className="dashboard-trend-detail">
             <path d={`M4 ${y((max + min) / 2)} H596`} stroke="currentColor" opacity=".23" />
             {trend.length > 1 && <polygon points={`${points} 596,${y(0)} 4,${y(0)}`} fill="currentColor" opacity=".12" />}
@@ -129,9 +143,22 @@ function SalesTrend({ report, reduced }: { report: DashboardData; reduced: boole
           {trend.length === 1
             ? <path d={`M292 ${y(values[0]!)} H308`} stroke="currentColor" strokeWidth="3" vectorEffect="non-scaling-stroke" />
             : <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
+          {last > 0 && selected && <g className="dashboard-trend-marker" transform={`translate(${x(index)},0)`}>
+            <path d="M0 4 V108" stroke="currentColor" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+            <path d={`M-4 ${y(selected.net)} H4`} stroke="currentColor" strokeWidth="4" vectorEffect="non-scaling-stroke" />
+          </g>}
         </svg>
         <div className="dashboard-axis" aria-hidden="true"><span>{report.from}</span>{report.from !== report.to && <span>{report.to}</span>}</div>
       </div>
+      {selected && <div className="dashboard-day">
+        <p className="dashboard-day-value"><time dateTime={selected.day}>{selected.day}</time>
+          <strong>{pesos(selected.net)}</strong></p>
+        {last > 0 && <label>Inspect sales by day
+          <input type="range" min={0} max={last} value={index}
+            aria-valuetext={`${selected.day}, ${pesos(selected.net)}`}
+            onChange={(event) => setSelectedDay(event.currentTarget.valueAsNumber)} />
+        </label>}
+      </div>}
     </figure> : <p>No sales or corrections posted in these dates.</p>}
     <details onToggle={(event) => setShowValues(event.currentTarget.open)}><summary>View daily values</summary>
       {showValues && <ReportTable title="Sales by posting date" headings={["Date", "Net sales"]}
@@ -146,21 +173,24 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
   const { data: report, loading, error, stale } = useDashboardReport(
     "/reports/dashboard?" + filters, props.token, props.revision + revision);
   const display = useDashboardDisplay();
+  const custom = Boolean(params.get("from") || params.get("to"));
   const period = new URLSearchParams(params);
   if (report) { period.set("from", report.from); period.set("to", report.to); }
+  const recordScope = new URLSearchParams(period);
+  if (!custom) recordScope.set("dashboardPreset", "true");
   const performanceScope = new URLSearchParams();
   if (report) performanceScope.set("month", report.monthlyTargets.month);
   if (props.branchId) performanceScope.set("branch", props.branchId);
   else for (const id of params.getAll("compare")) performanceScope.append("compare", id);
   function records(kind: string, options: { exception?: boolean; status?: string } = {}) {
-    const next = new URLSearchParams(period);
+    const next = new URLSearchParams(recordScope);
     next.set("kind", kind);
     if (options.exception) next.set("exception", "true");
     if (options.status) next.set("status", options.status);
     return "/report-records?" + next;
   }
   function stockRecord(row: ItemPosition) {
-    const next = new URLSearchParams(period);
+    const next = new URLSearchParams(recordScope);
     next.set("kind", "stock");
     next.set("positionBranch", row.branchId);
     next.set("record", row.productId);
@@ -200,6 +230,20 @@ export function Dashboard({ params, ...props }: ViewProps & { params: URLSearchP
   ];
   return <div className="dashboard" data-display={display.reduced ? "reduced" : "standard"}>
     <div className="dashboard-toolbar">
+      <div className="dashboard-presets" role="group" aria-label="Date presets">
+        {datePresets.map(([preset, label]) => {
+          const active = !custom && filters.get("period") === preset;
+          return <button key={preset} type="button" className={active ? "" : "secondary"}
+            aria-pressed={active} onClick={() => {
+              if (active) return;
+              const next = new URLSearchParams(params);
+              next.delete("from");
+              next.delete("to");
+              next.set("period", preset);
+              props.navigate("/dashboard?" + next);
+            }}>{label}</button>;
+        })}
+      </div>
       <form className="report-filters" onSubmit={(event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);

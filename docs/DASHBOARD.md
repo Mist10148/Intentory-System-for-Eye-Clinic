@@ -13,7 +13,7 @@ The Dashboard helps owners and branch managers decide what needs attention now a
 
 ## Questions, scope and definitions
 
-Owners see owner-authorized branches. Managers see branches with a manager grant. The API checks every requested branch, including drilldowns. Business totals and job references carry operational context. Clinical source details, prescriptions and patient names are outside the dashboard response. Use the workspace branch selector for a single branch or all reportable branches. Dates default to the last 14 Manila dates including today, and apply only to period metrics.
+Owners see owner-authorized branches. Managers see branches with a manager grant. The API checks every requested branch, including drilldowns. Business totals and job references carry operational context. Clinical source details, prescriptions and patient names are outside the dashboard response. Use the workspace branch selector for a single branch or all reportable branches. The last 14 Manila dates including today are selected by default. Choose 7, 14 or 30 days, or apply custom dates. Drilldowns use the exact dates shown in the report. Back to dashboard restores the originating preset or custom dates and branch selection.
 
 | Question | Measure and source | Interaction |
 | --- | --- | --- |
@@ -29,18 +29,18 @@ Owners see owner-authorized branches. Managers see branches with a manager grant
 - Full-width attention rows show the issue, count or amount, and where the link goes. Late jobs and transfer discrepancies appear first and carry a Needs action label. Two divider-separated metric strips distinguish the current snapshot from the selected dates. Each metric is a single link. The strips wrap to two columns in narrow containers, including when the tablet rail is open. Phones stack visual panels and fit dates and controls to the viewport. Links, toggles and inputs aim for 44 px targets.
 - Show the server read time and period. Mark data older than five minutes or read before a failed refresh as stale. Keep a previous result in memory only during same-scope refresh and recoverable transport or server failure. Clear the result on authorization or filter changes and discard superseded responses. Always show explicit loading, no-activity, service error and retry states.
 - Automatic display uses reduced rendering with reduced motion, reduced data, forced colors, Data Saver or reported device memory of 4 GB or less. A persistent Reduced choice works where those signals are missing. In reduced mode use flat surfaces, omit decorative chart fill and grid detail, and retain the same signed data, marks, end labels, tables and links. Use static charts in both modes.
-- The exact daily values table renders on expansion in either display mode. Monthly targets share the dashboard's loading, refresh, stale and access states. An empty target list explains that no targets are set for the selected branches and month.
+- The sales chart starts on the latest plotted day. Tap or click the plot, or focus Inspect sales by day and use the arrow, Home or End keys. The selected date and signed amount stay visible in both modes. A one-day chart shows its exact value directly. The exact daily values table renders on expansion. Monthly targets share the dashboard's loading, refresh, stale and access states. An empty target list explains that no targets are set for the selected branches and month.
 
 ## Delivery order and checks
 
-1. Dashboard foundation (P5.1 and P4.0a). Verify authenticated refresh and branch/date changes, keyboard links, retained same-scope snapshot on a failed refresh, clearing on denial, and exact daily values including a correction below zero. Exercise 1440, 768, 360 and 320 CSS px, collapsed tablet navigation, reduced motion and the explicit Reduced option. Check page overflow, focus, and the presence of exact values in both modes.
+1. Dashboard foundation (P5.1 and P4.0a). Verify authenticated refresh and branch/date changes, keyboard links, retained same-scope snapshot on a failed refresh, clearing on denial, and exact daily values including a correction below zero. Exercise desktop, tablet and phone widths, collapsed tablet navigation, reduced motion and the explicit Reduced option. Check page overflow, point selection with keyboard and touch, and exact value parity in both modes.
 2. Stock, transit and pickup (P1.4, P2.4, P4.5 and P5.1). Verify inclusive thresholds, zero and reserved balances, one transfer across two selected endpoints, and a ready or overdue job reaching the right scoped records. Compare the current snapshot across date changes.
 3. Item movement (P4.2, P4.5, P6.3a and P5.1). Reconcile counted issue IDs with posted movements, including offline retail on replay. Exercise zero-issue stock, date exclusion, and cross-branch denial. Verify a drilldown can reach the inventory record where permitted.
 4. Pilot sizing (P7.1a). Profile production bundles with Chromium mobile throttling and on clinic hardware. Compare paint and interaction traces for standard and reduced rendering at equivalent filters. Collect pilot branch volumes to set query and response targets and review query plans before introducing indexes or background projections.
 
 ## Implementation evidence
 
-Dashboard foundation, stock, transit, pickup, item movement, the reorder preview and monthly targets ship through the Phase 5 report endpoint. The [Phase 7 synthetic suite](PHASE-7.md#p71-reliability-access-and-recovery) compares checkout and pickup with issued units and checks scoped transfer and stock drilldowns. Chromium checks desktop at 1440 CSS px, tablet at 768 and 1024 px and phones at 320, 360 and 390 px. Checks include keyboard and emulated touch, the tablet rail, loading and empty periods, stale snapshots on age and failed refresh, clearing data on a 403, branch and date context, automatic reduced motion and exact value parity.
+Dashboard foundation, stock, transit, pickup, item movement, the reorder preview and monthly targets ship through the Phase 5 report endpoint. The [Phase 7 synthetic suite](PHASE-7.md#p71-reliability-access-and-recovery) compares checkout and pickup with issued units and checks scoped transfer and stock drilldowns. Chromium checks desktop at 1440 CSS px, tablet at 768 and 1024 px and phones at 320, 360 and 390 px. Checks include metric and attention links, preset and custom date scopes, chart points and exact value parity, keyboard and emulated touch, the tablet rail, loading and empty periods, stale snapshots on age and failed refresh, clearing data on a 403, and automatic and explicit reduced display.
 
 ### Throttled Chromium profile
 
@@ -50,13 +50,13 @@ Chrome 159.0.8154.113 on Windows ran four samples per mode, alternating order by
 
 | Median | Standard | Reduced |
 | --- | ---: | ---: |
-| Document initialization to dashboard render | 3,202 ms | 3,214 ms |
-| Main-thread paint during initial render | 18.66 ms | 20.17 ms |
-| Tap to daily values render | 186 ms | 193 ms |
-| Main-thread paint during table expansion | 27.38 ms | 30.72 ms |
+| Document initialization to dashboard render | 3,245 ms | 3,199 ms |
+| Main-thread paint during initial render | 20.85 ms | 17.00 ms |
+| Tap to daily values render | 175 ms | 173 ms |
+| Main-thread paint during table expansion | 26.98 ms | 25.36 ms |
 | Main-thread tasks of at least 50 ms through table expansion | 0 | 0 |
-| Transferred bytes through table expansion | 481,315 | 481,315 |
+| Transferred bytes through table expansion | 485,373 | 485,373 |
 
-This emulation run showed equal transfers and no measured speedup in reduced display. Both modes loaded the same values and deferred the daily table until expansion.
+The redesigned dashboard transferred the same bytes in both modes. Median dashboard render times were within 46 ms in this emulation run. Both modes loaded the same values and deferred the daily table until expansion.
 
 Physical iOS and Android runs still need clinic hardware. Query sizing and response targets need representative catalog, posting and branch volumes. See [device acceptance](PHASE-7.md#p71a-device-acceptance).

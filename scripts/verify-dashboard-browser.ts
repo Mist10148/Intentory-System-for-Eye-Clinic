@@ -54,6 +54,13 @@ export async function verifyDashboardBrowser(browser: Browser, origin: string, d
       const dashboard = page.locator(".dashboard");
       const dailyValues = page.getByText("View daily values", { exact: true });
       const trend = page.getByRole("table", { name: "Sales by posting date" });
+      const presets = page.getByRole("group", { name: "Date presets" });
+      assert.equal(await presets.getByRole("button", { name: "Last 14 days" }).getAttribute("aria-pressed"), "true");
+      if (width <= 390) {
+        const top = await presets.getByRole("button").evaluateAll((buttons) =>
+          buttons.map((button) => button.getBoundingClientRect().top));
+        assert.equal(new Set(top).size, 1, "Presets should fit on one row on phones.");
+      }
       assert.equal(await trend.count(), 0);
       if (touch) await dailyValues.tap();
       else {
@@ -62,22 +69,52 @@ export async function verifyDashboardBrowser(browser: Browser, origin: string, d
       }
       await trend.waitFor();
       const values = await trend.innerText();
-      const hasTrend = await page.locator(".dashboard-trend svg").count();
+      const plot = page.locator(".dashboard-trend svg");
+      await plot.waitFor();
+      const slider = page.getByRole("slider", { name: "Inspect sales by day" });
+      const dateRows = trend.getByRole("row");
+      const point = async (row: number) => (await dateRows.nth(row).locator("th, td").allTextContents()).join(", ");
+      const firstPoint = await point(1);
+      const lastPoint = await point(14);
+      assert.equal(await slider.getAttribute("aria-valuetext"), lastPoint);
+      await slider.focus();
+      await page.keyboard.press("Home");
+      assert.equal(await slider.getAttribute("aria-valuetext"), firstPoint);
+      const bounds = await plot.boundingBox();
+      assert(bounds);
+      const rightEdge = { x: bounds.width - 2, y: 10 };
+      if (touch) await plot.tap({ position: rightEdge }); else await plot.click({ position: rightEdge });
+      assert.equal(await slider.getAttribute("aria-valuetext"), lastPoint);
       if (width === 320) {
         assert.equal(await dashboard.getAttribute("data-display"), "reduced");
-      } else if (hasTrend) {
+      } else {
         assert.equal(await page.locator(".dashboard-trend-detail").count(), 1);
       }
       await page.getByLabel("Display", { exact: true }).selectOption("reduced");
       assert.equal(await dashboard.getAttribute("data-display"), "reduced");
       assert.equal(await page.locator(".dashboard-trend-detail").count(), 0);
       assert.equal(await page.getByLabel("From", { exact: true }).evaluate((element) => getComputedStyle(element).boxShadow), "none");
+      assert.equal(await slider.getAttribute("aria-valuetext"), lastPoint);
+      await slider.focus();
+      await page.keyboard.press("Home");
+      assert.equal(await slider.getAttribute("aria-valuetext"), firstPoint);
       assert.equal(await trend.innerText(), values);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1),
         "Dashboard with expanded daily values overflows at " + width + " CSS px");
       await page.getByLabel("Active branch").selectOption(fixture.id);
       await page.getByRole("heading", { name: "Stock health" }).waitFor();
       assert.equal(await page.getByLabel("Display", { exact: true }).inputValue(), "reduced");
+      const lastSeven = presets.getByRole("button", { name: "Last 7 days" });
+      if (touch) await lastSeven.tap();
+      else {
+        await lastSeven.focus();
+        await page.keyboard.press("Enter");
+      }
+      await page.getByRole("heading", { name: "Stock health" }).waitFor();
+      assert.equal(await lastSeven.getAttribute("aria-pressed"), "true");
+      await dailyValues.click();
+      await trend.waitFor();
+      assert.equal(await dateRows.count(), 8);
       const stockMetric = current.getByRole("link", { name: /Stock available/ });
       assert(await stockMetric.evaluate((link) => link.getBoundingClientRect().height >= 44));
       if (touch) await stockMetric.tap();
@@ -86,13 +123,23 @@ export async function verifyDashboardBrowser(browser: Browser, origin: string, d
         await page.keyboard.press("Enter");
       }
       await page.getByRole("heading", { name: "Stock", exact: true }).waitFor();
-      assert.equal(new URL(page.url()).searchParams.get("branch"), fixture.id);
+      const stockScope = new URL(page.url()).searchParams;
+      assert.equal(stockScope.get("branch"), fixture.id);
+      assert.equal(stockScope.get("to"), fixture.today);
+      assert(stockScope.has("from"));
       await page.getByRole("link", { name: "Back to dashboard" }).click();
       await page.getByRole("heading", { name: "Stock health" }).waitFor();
+      assert.equal(await lastSeven.getAttribute("aria-pressed"), "true");
+      assert.equal(new URL(page.url()).searchParams.has("from"), false);
       const dates = page.getByLabel("From", { exact: true });
       await dates.fill(fixture.today);
       await page.getByLabel("Through", { exact: true }).fill(fixture.today);
       await page.getByRole("button", { name: "Apply dates" }).click();
+      assert.equal(await lastSeven.getAttribute("aria-pressed"), "false");
+      const oneDay = page.locator(".dashboard-day time");
+      await oneDay.waitFor();
+      assert.equal(await oneDay.getAttribute("datetime"), fixture.today);
+      assert.equal(await slider.count(), 0);
       await page.getByRole("link", { name: "Ready for pickup", exact: true }).focus();
       await page.keyboard.press("Enter");
       await page.getByRole("heading", { name: "Jobs · Ready" }).waitFor();
@@ -117,6 +164,14 @@ export async function verifyDashboardBrowser(browser: Browser, origin: string, d
           compare: fixture.id, from: fixture.today, to: fixture.today,
         });
         await page.goto(origin + "/dashboard?" + original);
+        await page.getByRole("link", { name: /Low-stock positions.*View stock/ }).click();
+        await page.getByRole("heading", { name: "Stock needing attention" }).waitFor();
+        const exceptionScope = new URL(page.url()).searchParams;
+        assert.equal(exceptionScope.get("compare"), fixture.id);
+        assert.equal(exceptionScope.get("exception"), "true");
+        await page.getByRole("link", { name: "Back to dashboard" }).click();
+        await page.getByRole("heading", { name: "Stock health" }).waitFor();
+        assert.deepEqual([...new URL(page.url()).searchParams], [...original]);
         const reorder = page.getByRole("heading", { name: "Reorder queue" }).locator("..");
         await reorder.getByRole("link").first().click();
         await page.getByRole("heading", { name: "Stock", exact: true }).waitFor();
@@ -159,6 +214,7 @@ export async function verifyDashboardBrowser(browser: Browser, origin: string, d
         await page.goto(origin + "/dashboard?from=2000-01-01&to=2000-01-01");
         await page.getByText("No sales or corrections posted in these dates.").waitFor();
         await page.getByText("No customer issues in these dates.").waitFor();
+        assert.equal(await slider.count(), 0);
       }
       console.log("Dashboard layout, scope and reduced display passed at " + width + " CSS px.");
     } finally {
