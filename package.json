@@ -29,7 +29,10 @@
     "check:phase4": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4",
     "check:phase5": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5",
     "check:phase6": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5 --offline-browser",
-    "check:phase7": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5 --offline-browser --phase7"
+    "check:phase7": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5 --offline-browser --phase7",
+    "check:api": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5 --phase7",
+    "check:offline-browser": "node --env-file-if-exists=.env scripts/check-phase0.ts --offline-browser",
+    "check:screens": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5 --screens"
   },
   "dependencies": {
     "aws-jwt-verify": "5.2.1",
