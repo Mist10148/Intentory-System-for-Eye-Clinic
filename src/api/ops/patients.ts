@@ -224,7 +224,8 @@ export function registerPatients(app: FastifyInstance, pool: Pool, currentActor:
         const related = await patientFor(db, relatedId, branchId);
         if (patient.id === related.id) throw new OperationError(400, "Choose a different patient.");
         await db.query("SELECT id FROM ops.patients WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE", [[patient.id, related.id]]);
-        const [subject, guardianRecord] = await Promise.all([patientFor(db, patient.id, branchId), patientFor(db, related.id, branchId)]);
+        const subject = await patientFor(db, patient.id, branchId);
+        const guardianRecord = await patientFor(db, related.id, branchId);
         if (subject.id !== patient.id || guardianRecord.id !== related.id) throw new OperationError(409, "A profile changed. Review the link again.");
         await db.query(
           `UPDATE ops.patient_relationships SET active=false WHERE active
