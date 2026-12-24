@@ -57,7 +57,7 @@ npm run dev:api
 npm run dev:web
 ```
 
-Open <http://localhost:5173> and choose a demo account. After pulling new code, run `npm ci` and `npm run db:migrate` again.
+Open <http://localhost:5173> and choose one of the three demo accounts: owner, counter staff or optometrist. After pulling new code, run `npm ci` and `npm run db:migrate` again.
 
 To finish, press Ctrl+C in both terminals and run `npm run db:local:stop`. Your data stays in `.local/`.
 
