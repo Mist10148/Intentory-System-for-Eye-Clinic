@@ -155,6 +155,14 @@ export async function verifyRolloutBrowser(browser: Browser, origin: string, db:
         JOIN ops.counter_payment_events e ON e.sale_id=s.id AND e.tender='card' AND e.amount=s.total WHERE p.last_name=$1`, ["Check" + width])).rows[0].sales, 1);
       await page.getByRole("button", { name: "Start a new sale" }).click();
       await page.locator(".sale-person").getByText("Walk-in customer").waitFor();
+      await page.goto(origin + "/jobs");
+      const menu = await page.locator("#workspace-nav a").allTextContents();
+      assert.equal(new Set(menu).size, menu.length, "Every menu item appears once");
+      for (const column of ["Ordered", "At the lab", "Ready for pickup", "Collected today"]) await page.getByRole("region", { name: column, exact: true }).waitFor();
+      await reflows(page);
+      await page.goto(origin + "/shifts" + scope);
+      await page.getByRole("heading", { name: "Count the drawer" }).waitFor();
+      await reflows(page);
       console.log("Connected booking, patient form, exam draft and purchase receipt passed at " + width + " CSS px.");
     } finally { await context.close(); }
   }

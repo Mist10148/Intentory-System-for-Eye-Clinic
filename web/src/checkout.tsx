@@ -3,7 +3,7 @@ import { addedTax, lineTax, noTax, taxLabel, type TaxRate } from "../../src/api/
 import { api, categoryNames, useData, write } from "./api";
 import { ProductIcon } from "./brand";
 import { findPatients, patientName, shortDate, type Patient, type PatientSummary } from "./clinical-patients";
-import { centavos, counterPath, counterRoute, manilaToday, PatientPicker, pesosInput, tenderNames,
+import { centavos, ChooseBranch, counterPath, counterRoute, manilaToday, PatientPicker, pesosInput, tenderNames,
   type HandoffChoice, type PatientChoice, type Tender } from "./counter-forms";
 import { eligibleScope, readScope, type CatalogItem, type Shift } from "./offline-store";
 import { enqueue, operationsPath, Setup, useEnrollment, type OperationView } from "./operations";
@@ -165,9 +165,7 @@ export function Checkout(props: OperationView & { handoffId?: string; patientId?
   const received = cash.trim() ? centavos(cash) : due;
   const frozen = busy || mutation.busy || mutation.uncertain || Boolean(done);
 
-  if (!props.branchId) return <section className="panel"><h2>Which branch is this sale for?</h2>
-    <div className="cats">{props.session.branches.filter((row) => row.active && row.roles.includes("counter")).map((row) =>
-      <button key={row.id} className="secondary" onClick={() => props.navigate(counterRoute("/checkout", row.id))}>{row.name}</button>)}</div></section>;
+  if (!props.branchId) return <ChooseBranch props={props} title="Which branch is this sale for?" route="/checkout" />;
 
   function setQuantity(product: Product, amount: number, report = setError) {
     if (frozen) return false;

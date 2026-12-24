@@ -57,6 +57,15 @@ export function ReportLink({ to, navigate, children }: { to: string; navigate: V
   }}>{children}</a>;
 }
 
+export function PageButtons({ page, pageSize, total, onPage }: { page: number; pageSize: number; total: number; onPage: (page: number) => void }) {
+  if (total <= pageSize) return null;
+  return <nav className="pager" aria-label="Pages">
+    <span>Showing {Math.min(total, (page - 1) * pageSize + 1)}–{Math.min(total, page * pageSize)} of {total.toLocaleString("en-PH")}</span>
+    <button className="link" disabled={page === 1} onClick={() => onPage(page - 1)}>Previous page</button>
+    <button className="link" disabled={page * pageSize >= total} onClick={() => onPage(page + 1)}>Next page</button>
+  </nav>;
+}
+
 export function Pager({ page, pageSize = 25, total, href, navigate }: {
   page: number; pageSize?: number; total: number; href: (page: number) => string; navigate: ViewProps["navigate"];
 }) {

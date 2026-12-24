@@ -169,7 +169,7 @@ export async function verifyOfflineBrowser(connectionString: string, rollout = f
               console.log("Shared-device sign-out cleared both tabs and preserved the original cashier's queue.");
               await page.goto(origin + "/shifts" + scope);
               await page.getByText(/1 pending or under review for this shift/).waitFor();
-              assert.equal(await page.getByRole("button", { name: "Submit blind count" }).count(), 0);
+              assert.equal(await page.getByRole("button", { name: "Submit count and close shift" }).count(), 0);
               await page.getByRole("button", { name: "Review shift queue" }).click();
               assert(new URL(page.url()).searchParams.get("shift"));
               await card.getByText("Pending sync", { exact: true }).waitFor();
@@ -250,9 +250,9 @@ export async function verifyOfflineBrowser(connectionString: string, rollout = f
               const summary = page.locator(".shift-review dl");
               assert.deepEqual(await summary.locator("dt").allTextContents(), ["Sales rung up", "Card and e-wallet", "Refunds approved"]);
               assert(Number(await summary.locator("dd").first().textContent()) >= 1);
-              await page.getByLabel("Counted cash (PHP)").fill(String(shift.cash / 100));
+              await page.getByLabel("Cash counted (PHP)").fill(String(shift.cash / 100));
               assert.equal(await page.getByText("Expected cash", { exact: true }).count(), 0);
-              await page.getByRole("button", { name: "Submit blind count" }).click();
+              await page.getByRole("button", { name: "Submit count and close shift" }).click();
               await page.getByText("Expected cash", { exact: true }).waitFor();
               assert.equal((await db.query("SELECT expected_cash::int AS cash FROM ops.counter_shifts WHERE id=$1",
                 [shift.id])).rows[0].cash, shift.cash);

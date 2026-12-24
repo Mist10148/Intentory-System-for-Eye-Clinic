@@ -7,7 +7,7 @@ import { appendJobEvent, checkAvailability, counterAccess, counterCommand, issue
   type JobInput, type Payment, type Subject } from "./counter.ts";
 import { OperationError, type CurrentActor } from "./identity.ts";
 import { checkProducts, checkVersion, linesOf, positiveUnits, requiredText, sortedLines, transitionFields, type Units } from "./procurement.ts";
-import { body, text, uuid } from "./validation.ts";
+import { body, object, text, uuid } from "./validation.ts";
 
 type Branch = { branchId: string };
 type NewJob = Subject & JobInput & { requestKey: string; components: Units[] };
@@ -21,6 +21,24 @@ const selectJob = `j.id,'J-'||j.job_no AS reference,j.sale_id AS "saleId",j.stat
   ${manilaDay}-(j.created_at AT TIME ZONE 'Asia/Manila')::date AS age,
   CASE WHEN j.status='at_lab' THEN ${manilaDay}-(j.at_lab_at AT TIME ZONE 'Asia/Manila')::date END AS "daysAtLab",
   j.status NOT IN ('collected','cancelled') AND j.promised_on<${manilaDay} AS overdue`;
+// What a board card shows. Names follow the same home branch or grant rule as patient search.
+const cardFields = `${selectJob},patient.name AS "patientName",items.names AS items,sale.balance,sale."accountKind"`;
+const cardJoins = `LEFT JOIN LATERAL (
+    SELECT p.first_name||' '||p.last_name AS name,p.patient_no AS no FROM ops.patients p WHERE p.merged_into IS NULL
+      AND j.patient_id IN (SELECT ops.patient_identity_ids(p.id)) AND (p.home_branch_id=j.branch_id OR EXISTS (
+        SELECT FROM ops.patient_grants g WHERE g.patient_id=p.id AND g.branch_id=j.branch_id AND g.active
+      )) LIMIT 1
+  ) patient ON true
+  LEFT JOIN LATERAL (
+    SELECT string_agg(p.name||CASE WHEN r.quantity>1 THEN ' × '||r.quantity ELSE '' END,', ' ORDER BY p.category<>'Lenses',p.name) AS names
+    FROM ops.optical_job_components c JOIN ops.reservations r ON r.id=c.reservation_id JOIN ops.products p ON p.id=c.product_id WHERE c.job_id=j.id
+  ) items ON true
+  LEFT JOIN LATERAL (
+    SELECT (s.total+coalesce((SELECT sum(amount) FROM ops.counter_sale_corrections WHERE sale_id=s.id),0)
+      -coalesce((SELECT sum(amount) FROM ops.counter_payment_events WHERE sale_id=s.id),0))::float8 AS balance,a.kind AS "accountKind"
+    FROM ops.counter_sales s LEFT JOIN ops.billing_accounts a ON a.id=s.account_id WHERE s.id=j.sale_id
+  ) sale ON true`;
+const historySize = 25;
 
 export function registerOpticalJobs(app: FastifyInstance, pool: Pool, currentActor: CurrentActor, demo: boolean) {
   app.get<{ Params: Branch }>(base + "/components", { schema: branchParams }, async (request) => {
@@ -36,9 +54,26 @@ export function registerOpticalJobs(app: FastifyInstance, pool: Pool, currentAct
     const actor = await currentActor(request);
     const { branchId } = request.params;
     await counterAccess(pool, actor, branchId, readRoles, false, true);
-    const { rows } = await pool.query(`SELECT ${selectJob} FROM ops.optical_jobs j WHERE j.branch_id=$1
-      ORDER BY j.status IN ('collected','cancelled'),j.promised_on,j.created_at,j.id`, [branchId]);
+    // The board: everything still open, plus what was handed over or cancelled today.
+    const { rows } = await pool.query(`SELECT ${cardFields} FROM ops.optical_jobs j ${cardJoins} WHERE j.branch_id=$1
+      AND (j.status NOT IN ('collected','cancelled') OR EXISTS (SELECT FROM ops.optical_job_events e WHERE e.job_id=j.id AND e.kind=j.status
+        AND e.created_at>=${manilaDay}::timestamp AT TIME ZONE 'Asia/Manila'))
+      ORDER BY j.status IN ('collected','cancelled'),j.created_at,j.id`, [branchId]);
     return rows;
+  });
+
+  app.get<{ Params: Branch; Querystring: { page?: number } }>(base + "/history", {
+    schema: { ...branchParams, querystring: object({ page: { type: "integer", minimum: 1, maximum: 100000 } }, []) },
+  }, async (request) => {
+    const actor = await currentActor(request);
+    const { branchId } = request.params;
+    await counterAccess(pool, actor, branchId, readRoles, false, true);
+    const closed = "FROM ops.optical_jobs j WHERE j.branch_id=$1 AND j.status IN ('collected','cancelled')";
+    const { rows: [count] } = await pool.query<{ total: number }>(`SELECT count(*)::int AS total ${closed}`, [branchId]);
+    const { rows } = await pool.query(`SELECT ${cardFields} FROM (SELECT j.* ${closed}
+      ORDER BY j.created_at DESC,j.id LIMIT ${historySize} OFFSET $2) j ${cardJoins} ORDER BY j.created_at DESC,j.id`,
+    [branchId, ((request.query.page ?? 1) - 1) * historySize]);
+    return { rows, total: count!.total };
   });
 
   app.post<{ Params: Branch; Body: { search: string } }>(base + "/search", {
@@ -48,15 +83,10 @@ export function registerOpticalJobs(app: FastifyInstance, pool: Pool, currentAct
     const { branchId } = request.params;
     await counterAccess(pool, actor, branchId, jobRoles);
     const search = requiredText(request.body.search, "Patient or job reference").toLowerCase();
-    return (await pool.query(`SELECT ${selectJob},p.first_name||' '||p.last_name AS "patientName"
-      FROM ops.optical_jobs j JOIN LATERAL (
-        SELECT p.patient_no,p.first_name,p.last_name FROM ops.patients p WHERE p.merged_into IS NULL
-        AND j.patient_id IN (SELECT ops.patient_identity_ids(p.id)) AND (p.home_branch_id=$1 OR EXISTS (
-          SELECT FROM ops.patient_grants g WHERE g.patient_id=p.id AND g.branch_id=$1 AND g.active
-        ))
-      ) p ON true WHERE j.branch_id=$1 AND (lower('J-'||j.job_no)=$2 OR lower('P-'||p.patient_no)=$2
-        OR strpos(lower(p.first_name||' '||p.last_name),$2)>0)
-      ORDER BY j.promised_on,j.created_at LIMIT 100`, [branchId, search])).rows;
+    return (await pool.query(`SELECT ${cardFields} FROM ops.optical_jobs j ${cardJoins}
+      WHERE j.branch_id=$1 AND (lower('J-'||j.job_no)=$2 OR j.job_no::text=$2 OR lower('P-'||patient.no)=$2
+        OR strpos(lower(patient.name),$2)>0 OR strpos(lower(j.lab),$2)>0)
+      ORDER BY j.status IN ('collected','cancelled'),j.created_at DESC,j.id LIMIT 100`, [branchId, search])).rows;
   });
 
   app.get<{ Params: ClinicalParams }>(base + "/:id", { schema: clinicalParams }, async (request) => {

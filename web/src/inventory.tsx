@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { categoryNames, stockRoles, query, useData, type Movement, type Stock } from "./api";
+import { PageButtons } from "./reporting";
 import { RequestMessage, useSave, type ViewProps } from "./workspace";
 
 type InventoryProps = ViewProps & { params: URLSearchParams };
@@ -228,9 +229,7 @@ function StockMatrix({ rows, low, select, transferIds, transfer }: {
         </tr>;
       })}</tbody></table>
     </div>
-    {products.length > size && <nav className="pager" aria-label="Pages"><span>Showing {(current - 1) * size + 1}–{Math.min(products.length, current * size)} of {values.format(products.length)}</span>
-      <button className="link" disabled={current === 1} onClick={() => setPage(current - 1)}>Previous page</button>
-      <button className="link" disabled={current * size >= products.length} onClick={() => setPage(current + 1)}>Next page</button></nav>}
+    <PageButtons page={current} pageSize={size} total={products.length} onPage={setPage} />
     <p className="muted">Items at or below their reorder level show Low or Out. {transferIds.length > 1 && "Tap one to plan a transfer from the best-stocked branch. "}Stock reserved for job orders is not counted.</p>
   </>;
 }

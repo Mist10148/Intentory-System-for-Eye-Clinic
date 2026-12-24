@@ -9,7 +9,7 @@ import { fileLink } from "./file-links.ts";
 import { seal, sealPurpose } from "./sealing.ts";
 import { OperationError, type CurrentActor, type Identity } from "./identity.ts";
 import { requiredText } from "./procurement.ts";
-import { body, text, uuid } from "./validation.ts";
+import { body, object, text, uuid } from "./validation.ts";
 
 const rxColumns = `r.id,r.patient_id AS "patientId",r.encounter_id AS "encounterId",r.encounter_version AS "encounterVersion",
   r.branch_id AS "branchId",r.version,r.issuer_name AS "issuerName",r.issuer_license AS "issuerLicense",r.snapshot,
@@ -97,12 +97,14 @@ export function registerClinicalOutput(app: FastifyInstance, pool: Pool, current
       return (await db.query("SELECT id FROM ops.dispensing_handoffs WHERE prescription_id=$1 AND branch_id=$2", [id, branchId])).rows[0];
     });
   });
-  app.get<{ Params: { branchId: string } }>("/api/clinical/:branchId/handoffs", { schema: branchParams }, async (request) => {
+  app.get<{ Params: { branchId: string }; Querystring: { page?: number } }>("/api/clinical/:branchId/handoffs", {
+    schema: { ...branchParams, querystring: object({ page: { type: "integer", minimum: 1, maximum: 100000 } }, []) },
+  }, async (request) => {
     const { branchId } = request.params;
     const actor = await currentActor(request);
     await branchRole(pool, actor, branchId, ["counter", "optometrist"]);
-    return (await pool.query(
-      `SELECT h.id,h.created_at AS "createdAt",r.version,h.prescription_id AS "prescriptionId",
+    const { rows } = await pool.query(
+      `SELECT count(*) OVER ()::int AS total,h.id,h.created_at AS "createdAt",r.version,h.prescription_id AS "prescriptionId",
          patient."patientName",patient."patientNumber"
        FROM ops.dispensing_handoffs h JOIN ops.prescriptions r ON r.id=h.prescription_id
        JOIN LATERAL (
@@ -112,8 +114,9 @@ export function registerClinicalOutput(app: FastifyInstance, pool: Pool, current
              p.home_branch_id=$1 OR EXISTS (SELECT 1 FROM ops.patient_grants g WHERE g.patient_id=p.id AND g.branch_id=$1 AND g.active)
            )
        ) patient ON true WHERE h.branch_id=$1
-       ORDER BY h.created_at DESC,h.id LIMIT 50`, [branchId],
-    )).rows;
+       ORDER BY h.created_at DESC,h.id LIMIT 24 OFFSET $2`, [branchId, ((request.query.page ?? 1) - 1) * 24],
+    );
+    return { rows: rows.map(({ total: _, ...row }) => row), total: rows[0]?.total ?? 0 };
   });
   app.get<{ Params: ClinicalParams }>("/api/clinical/:branchId/handoffs/:id", { schema: clinicalParams }, async (request) => {
     const { branchId, id } = request.params;

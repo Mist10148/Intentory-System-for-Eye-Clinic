@@ -229,16 +229,9 @@ td small, th small { display: block; font-weight: 400; margin-top: .2rem; overfl
 .counter-metric strong { font-size: 1.55rem; font-variant-numeric: tabular-nums; line-height: 1.1; }
 button.counter-metric:hover, .counter-row:hover { border-color: var(--accent); }
 .job-workspace, .job-rows { display: grid; gap: .65rem; min-width: 0; }
-.job-board, .job-view-toggle { display: none; }
 @media (min-width: 1000px) {
-  .job-view-toggle { display: flex; }
-  .job-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .65rem; align-items: start; }
-  .job-board > section { border: 1px solid var(--border); background: var(--bg); border-radius: .75rem; padding: .65rem; min-width: 0; }
-  .job-board h3 { font-size: .95rem; margin: .25rem 0 .75rem; }
-  .job-board .counter-row { flex-direction: column; align-items: flex-start; }
   .board-fallback { display: none; }
 }
-.job-workspace.with-detail { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; gap: 1rem; }
 .job-list, .counter-detail { min-width: 0; overflow-wrap: anywhere; }
 .counter-detail { margin-bottom: 1rem; }
 .counter-row { min-width: 0; display: flex; justify-content: space-between; gap: .7rem; text-align: left; background: var(--surface); color: var(--ink);
@@ -250,8 +243,6 @@ button.counter-metric:hover, .counter-row:hover { border-color: var(--accent); }
 .sale-lines li { display: flex; justify-content: space-between; gap: .65rem; padding-block: .35rem; }
 .counter-detail fieldset, .editor fieldset { min-width: 0; }
 @media (max-width: 820px) {
-  .job-workspace.with-detail { grid-template-columns: minmax(0, 1fr); }
-  .job-workspace.with-detail .job-list { display: none; }
 }
 @media (max-width: 860px) {
   #workspace-nav { display: none; }
@@ -395,8 +386,6 @@ tbody tr:hover {background:var(--bg)}
 .dashboard-track {background:var(--bg);height:10px;border-radius:5px}
 .dashboard-track>span {background:var(--bar)}
 .dashboard-panels,.report-panels {gap:16px}
-.job-board>section {background:var(--board);border-radius:16px;padding:12px}
-.job-board .counter-row {border-radius:12px;border:1px solid var(--border);padding:14px}
 .counter-row[aria-current],.patient-options button[aria-pressed=true] {background:var(--navy);color:white}
 .checkout-layout {grid-template-columns:minmax(0,1.55fr) minmax(310px,1fr);gap:20px}
 .cart-pane {top:84px}
@@ -547,16 +536,6 @@ tbody th {color:var(--ink)}
 .segmented button {flex:1;background:transparent;color:var(--muted);border:0;padding:6px 10px}
 .segmented button[aria-pressed=true] {background:var(--surface);color:var(--navy);box-shadow:0 1px 4px #172a541a}
 .exam-editor summary {cursor:pointer;font-weight:600}
-.job-board {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:14px;align-items:stretch}
-.job-board h3 {margin:4px 0 16px;font-size:17px}
-.job-rows.board-fallback {display:none}
-.job-view-toggle,.job-filters {display:flex;flex-wrap:wrap;align-items:center;gap:10px}
-.job-ticket {display:grid;grid-template-columns:64px minmax(0,1fr);background:var(--surface);border-radius:14px;border:1px solid var(--border);overflow:hidden}
-.job-ticket .stub {display:block;padding:6px;background:var(--stub);color:var(--navy);font-size:12px;text-transform:uppercase;border:0;border-right:2px dashed var(--stub-line);border-radius:0}
-.stub strong {display:block;font:600 15px monospace}
-.job-ticket>div {display:grid;gap:8px;padding:14px}
-.job-ticket p,.job-ticket small,.cart-line small {margin:0;color:var(--muted)}
-.job-ticket button {font-size:14px;padding:6px}
 .shift-review input[type=number] {font-size:24px}
 .shift-review dl {display:grid;grid-template-columns:1fr;gap:12px}
 .shift-review dd {margin:0;font-weight:600}
@@ -601,10 +580,6 @@ tbody th {color:var(--ink)}
  .eye-row label:last-of-type {grid-column:auto}
 }
 
-.job-board>section {min-width:0}
-.job-ticket .stub strong {font-size:21px}
-.job-ticket>div {min-width:0}
-.job-ticket small {line-height:1.5}
 @media(min-width:981px){
  .exam-record:has(.exam-editor form>.actions:first-child) .patient-heading {padding-right:210px;min-height:96px}
  .exam-editor form>.actions:first-child {position:relative;height:96px;margin:-112px 16px 16px auto;justify-content:flex-end;align-items:center;width:fit-content}
@@ -798,3 +773,28 @@ button.sort:hover:not(:disabled) {background:none;color:var(--ink);text-decorati
 .movement-feed li>.link {justify-self:start}
 .movement-next {display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
 @media(max-width:480px){ .flow {grid-template-columns:minmax(0,1fr)} .flow>div,.flow:before {grid-column:1!important;grid-row:auto} .flow>div:first-child {order:0} .flow:before {content:"↓";order:1;text-align:center} .flow>div:last-child {order:2} .cats .push {margin-left:0} }
+
+/* Job orders and shifts */
+.cart-line small {margin:0;color:var(--muted)}
+.job-board {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,262px),1fr));gap:20px;align-items:start}
+.job-board>section {background:var(--board);border-radius:16px;padding:16px;display:grid;gap:14px;min-width:0}
+.job-board h2 {display:flex;justify-content:space-between;align-items:baseline;margin:0;padding:2px 6px;font-size:15px}
+.job-board h2 span {font:500 15px var(--mono)}
+.job-board>section>p {margin:0;padding:8px}
+.job-ticket {display:grid;grid-template-columns:74px minmax(0,1fr);background:var(--surface);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+.job-ticket .stub {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:100%;min-width:0;padding:6px;background:var(--info-soft);color:var(--ink);border:0;border-right:2px dashed var(--surface);border-radius:0;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.job-ticket .stub:hover:not(:disabled) {background:var(--stub)}
+.job-ticket .stub strong {font:700 21px/1.2 Figtree,sans-serif;letter-spacing:0}
+.job-ticket>div {display:grid;gap:7px;padding:14px 16px;min-width:0;overflow-wrap:anywhere}
+.job-ticket small {color:var(--muted);font-size:13.5px;line-height:1.55}
+.job-ticket .badge,.job-ticket .link {justify-self:start}
+.job-find {display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin:0 0 16px}
+.job-find input {flex:1 1 260px;max-width:420px;min-height:44px}
+.shift-review input[type=number] {font:500 22px var(--mono);min-height:56px;padding:0 18px}
+.shift-review form button {min-height:52px;font-size:16px}
+.shift-review .counter-totals>div {border-bottom:0;display:flex;justify-content:space-between;gap:12px;padding:14px 0;border-top:1px solid var(--border)}
+.shift-review .counter-totals>div:first-child {border-top:0}
+.shift-review .counter-totals {gap:0}
+.shift-review .counter-totals dd {font-weight:700;font-variant-numeric:tabular-nums}
+.sale-banner.warn {background:var(--low-soft);color:var(--low)}
+.section-title {font-size:17px;margin:24px 0 12px}
