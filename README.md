@@ -8,6 +8,8 @@ The React and TypeScript app includes branch inventory, purchasing and transfers
 
 ## Start here
 
+To run the app on your computer, follow the [run guide](docs/RUNNING.md).
+
 See the [redesign and staff access checklist](tasks.md) for screen coverage and verification.
 
 Use the [Phase 7 rollout guide](docs/PHASE-7.md) for the synthetic release suite, cutover rehearsal and clinic acceptance.

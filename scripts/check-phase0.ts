@@ -157,9 +157,10 @@ try {
     }
   }
   if (process.argv.includes("--phase5")) await verifyPhase5(restoredUrl.href);
-  if (process.argv.includes("--offline-browser")) {
+  if (process.argv.includes("--offline-browser") || process.argv.includes("--screens")) {
     const { verifyOfflineBrowser } = await import("./verify-offline-browser.ts");
-    await verifyOfflineBrowser(restoredUrl.href, process.argv.includes("--phase7"));
+    await verifyOfflineBrowser(restoredUrl.href,
+      process.argv.includes("--screens") || process.argv.includes("--phase7"), process.argv.includes("--offline-browser"));
   }
   if (process.argv.includes("--phase7")) {
     const { verifyRuntimeRole } = await import("./verify-runtime-role.ts");

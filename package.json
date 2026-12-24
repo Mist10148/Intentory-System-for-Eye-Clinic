@@ -14,6 +14,10 @@
     "build:api": "tsc -p tsconfig.api.json",
     "build:web": "tsc -p tsconfig.web.json && vite build",
     "start:api": "node --env-file-if-exists=.env dist/api/main.js",
+    "db:local:setup": "node --env-file-if-exists=.env scripts/local-db.ts setup",
+    "db:local:start": "node --env-file-if-exists=.env scripts/local-db.ts start",
+    "db:local:stop": "node --env-file-if-exists=.env scripts/local-db.ts stop",
+    "db:local:status": "node --env-file-if-exists=.env scripts/local-db.ts status",
     "db:migrate": "node --env-file-if-exists=.env src/api/db/migrate.ts",
     "db:seed": "node --env-file-if-exists=.env src/api/db/seed.ts",
     "check:accounts": "node --env-file-if-exists=.env scripts/check-accounts.ts",
@@ -25,7 +29,10 @@
     "check:phase4": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4",
     "check:phase5": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5",
     "check:phase6": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5 --offline-browser",
-    "check:phase7": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5 --offline-browser --phase7"
+    "check:phase7": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5 --offline-browser --phase7",
+    "check:api": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5 --phase7",
+    "check:offline-browser": "node --env-file-if-exists=.env scripts/check-phase0.ts --offline-browser",
+    "check:screens": "node --env-file-if-exists=.env scripts/check-phase0.ts --phase3 --offline --phase4 --phase5 --screens"
   },
   "dependencies": {
     "aws-jwt-verify": "5.2.1",
