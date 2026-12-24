@@ -195,6 +195,19 @@ export async function verifyPhase2(connectionString: string) {
     assert.equal(queue[0].pending, 10);
     assert.equal(queue[0].orderQuantity, 0);
 
+    // One step from the transfer screen: create and send. A repeat of the same request moves nothing more.
+    const before = (await position(city)).onHand;
+    const direct = { ...draft, lines: [{ productId: frame, quantity: 1 }], dispatch: true, ...key() };
+    const moved = await expect(call("POST", "/transfers", stock, direct));
+    assert.equal(moved.status, "in_transit");
+    assert.deepEqual(await expect(call("POST", "/transfers", stock, direct)), moved);
+    assert.equal((await position(city)).onHand, before - 1);
+    await expect(call("POST", "/transfers", stock, { ...direct, lines: [{ productId: frame, quantity: 999999 }], ...key() }), 409);
+    assert.equal((await position(city)).onHand, before - 1);
+    const moving = await expect(call("GET", "/transfers?status=in_transit", owner));
+    assert.ok(moving.rows.some((row: { id: string; items: string }) => row.id === moved.id && row.items.startsWith("1 × ")));
+    assert.ok(moving.total >= moving.rows.length && moving.rows.every((row: { status: string }) => row.status === "in_transit"));
+
     const available = (await position(city)).available;
     const competingDraft = await expect(call("POST", "/transfers", stock, {
       ...draft, lines: [{ productId: frame, quantity: available }], ...key(),

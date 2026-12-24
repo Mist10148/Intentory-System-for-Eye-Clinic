@@ -3,10 +3,12 @@ import type { Pool, PoolClient } from "pg";
 import { inTransaction, lockBranch, requireOwner, scopeStock } from "./access.ts";
 import { OperationError, type Actor, type CurrentActor } from "./identity.ts";
 import { checkProducts, checkVersion, commandFields, linesOf, positiveUnits, postStock, requiredText,
-  runCommand, scopeQuery, sortedLines, transitionFields, type Params, type Scope, type Units } from "./procurement.ts";
-import { body, idParams, quantity, text, uuid } from "./validation.ts";
+  runCommand, sortedLines, transitionFields, type Params, type Scope, type Units } from "./procurement.ts";
+import { body, idParams, object, quantity, text, uuid } from "./validation.ts";
 
-type Draft = { sourceId: string; destinationId: string; lines: Units[]; notes: string; requestKey: string };
+type Draft = { sourceId: string; destinationId: string; lines: Units[]; notes: string; dispatch?: boolean; requestKey: string };
+type List = Scope & { status?: string; page?: number };
+const pageSize = 25;
 type Transition = { requestKey: string; version: number };
 type Receive = Transition & { lines: Units[]; reason: string };
 type Transfer = { id: string; sourceId: string; destinationId: string; status: string; version: number };
@@ -14,11 +16,12 @@ type Transfer = { id: string; sourceId: string; destinationId: string; status: s
 const summary = `
   SELECT t.id, t.source_id AS "sourceId", t.destination_id AS "destinationId",
     source.name AS "source", destination.name AS "destination", t.notes, t.status, t.version,
-    t.created_at AS "createdAt", s.name AS "createdBy", l.units,
+    t.created_at AS "createdAt", s.name AS "createdBy", l.units, l.items,
     EXISTS (SELECT 1 FROM ops.transfer_events e WHERE e.transfer_id=t.id AND e.action='discrepancy') AS discrepancy
   FROM ops.transfers t JOIN ops.branches source ON source.id=t.source_id
   JOIN ops.branches destination ON destination.id=t.destination_id JOIN ops.staff s ON s.id=t.created_by
-  CROSS JOIN LATERAL (SELECT sum(quantity)::int AS units FROM ops.transfer_lines WHERE transfer_id=t.id) l`;
+  CROSS JOIN LATERAL (SELECT sum(l.quantity)::int AS units,string_agg(l.quantity||' × '||p.name,', ' ORDER BY p.name) AS items
+    FROM ops.transfer_lines l JOIN ops.products p ON p.id=l.product_id WHERE l.transfer_id=t.id) l`;
 
 async function findTransfer(db: PoolClient, actor: Actor, id: string) {
   const ids = await scopeStock(db, actor);
@@ -69,11 +72,15 @@ async function recordEvent(db: PoolClient, actor: Actor, transfer: Transfer,
 }
 
 export function registerTransfers(app: FastifyInstance, pool: Pool, currentActor: CurrentActor) {
-  app.get<{ Querystring: Scope }>("/api/transfers", { schema: scopeQuery }, async (request) => {
+  app.get<{ Querystring: List }>("/api/transfers", { schema: { querystring: object({ branchId: uuid,
+    status: { type: "string", enum: ["draft", "in_transit", "received"] }, page: { type: "integer", minimum: 1, maximum: 100000 } }, []) } }, async (request) => {
     const ids = await scopeStock(pool, await currentActor(request), request.query.branchId);
-    return (await pool.query(
-      `${summary} WHERE t.source_id=ANY($1::uuid[]) OR t.destination_id=ANY($1::uuid[]) ORDER BY t.created_at DESC,t.id`, [ids],
-    )).rows;
+    const { status = null, page = 1 } = request.query;
+    const where = "WHERE (t.source_id=ANY($1::uuid[]) OR t.destination_id=ANY($1::uuid[])) AND ($2::text IS NULL OR t.status=$2)";
+    const { rows: [count] } = await pool.query<{ total: number }>(`SELECT count(*)::int AS total FROM ops.transfers t ${where}`, [ids, status]);
+    const { rows } = await pool.query(`${summary} ${where} ORDER BY t.created_at DESC,t.id LIMIT ${pageSize} OFFSET $3`,
+      [ids, status, (page - 1) * pageSize]);
+    return { rows, total: count!.total };
   });
 
   app.get<{ Params: Params }>("/api/transfers/:id", { schema: idParams }, async (request) => {
@@ -96,8 +103,8 @@ export function registerTransfers(app: FastifyInstance, pool: Pool, currentActor
   });
 
   app.post<{ Body: Draft }>("/api/transfers", { schema: body({
-    sourceId: uuid, destinationId: uuid, notes: text(240), lines: linesOf({ quantity: positiveUnits }), ...commandFields,
-  }) }, async (request) => {
+    sourceId: uuid, destinationId: uuid, notes: text(240), lines: linesOf({ quantity: positiveUnits }), dispatch: { type: "boolean" }, ...commandFields,
+  }, ["sourceId", "destinationId", "notes", "lines", "requestKey"]) }, async (request) => {
     const actor = await currentActor(request);
     const input = { ...request.body, sourceId: request.body.sourceId.toLowerCase(),
       destinationId: request.body.destinationId.toLowerCase(), lines: sortedLines(request.body.lines) };
@@ -124,7 +131,8 @@ export function registerTransfers(app: FastifyInstance, pool: Pool, currentActor
           await db.query("INSERT INTO ops.transfer_lines (transfer_id,product_id,quantity) VALUES ($1,$2,$3)",
             [id, line.productId, line.quantity]);
         }
-        return { id, version: 1, status: "draft" };
+        if (!input.dispatch) return { id, version: 1, status: "draft" };
+        return recordEvent(db, actor, await findTransfer(db, actor, id), "dispatch", input.lines);
       });
     });
   });
