@@ -13,6 +13,9 @@ Parameters:
   RuntimeDatabaseSecretArn:
     Type: String
     Description: Secrets Manager ARN containing the restricted runtime PostgreSQL URL as a plain secret string
+  DataEncryptionKeysSecretArn:
+    Type: String
+    Description: Secrets Manager ARN containing DATA_ENCRYPTION_KEYS as a plain secret string
   MigrationDatabaseSecretArn:
     Type: String
     Description: Secrets Manager ARN containing the migration PostgreSQL URL as a plain secret string
@@ -81,6 +84,7 @@ Resources:
             - { Name: PHASE4_COUNTER_ENABLED, Value: !Ref Phase4CounterEnabled }
           Secrets:
             - { Name: DATABASE_URL, ValueFrom: !Ref RuntimeDatabaseSecretArn }
+            - { Name: DATA_ENCRYPTION_KEYS, ValueFrom: !Ref DataEncryptionKeysSecretArn }
           PortMappings:
             - { ContainerPort: 3000, Protocol: tcp }
           LogConfiguration:
