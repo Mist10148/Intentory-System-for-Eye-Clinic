@@ -16,7 +16,13 @@ const assets = resolve("dist/web");
 
 async function signIn(page: Page, name: string) {
   await page.getByRole("button", { name, exact: true }).click();
-  await page.getByRole("button", { name: "Sign out" }).waitFor();
+  await page.getByLabel("Active branch", { exact: true }).waitFor();
+}
+
+// Phones keep Sign out in the More menu.
+async function signOut(page: Page) {
+  if ((page.viewportSize()?.width ?? 0) <= 620) await page.locator("#phone-more").click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
 }
 
 async function prepareSale(page: Page) {
@@ -170,7 +176,7 @@ export async function verifyOfflineBrowser(connectionString: string, rollout = f
             const key = (await card.getByText(/Local reference/).innerText()).split(" ").at(-1);
             assert(key);
             if (secondTab) {
-              await page.getByRole("button", { name: "Sign out" }).click();
+              await signOut(page);
               await secondTab.getByText("This account signed out in another tab.", { exact: true }).waitFor();
               holdSales = true;
               await context.setOffline(false);
@@ -178,7 +184,7 @@ export async function verifyOfflineBrowser(connectionString: string, rollout = f
               await page.goto(origin + "/sync" + scope);
               await page.getByText("No saved operations for this account and branch scope.", { exact: true }).waitFor();
               assert.equal(await page.getByText(key, { exact: false }).count(), 0);
-              await page.getByRole("button", { name: "Sign out" }).click();
+              await signOut(page);
               await secondTab.close();
               await page.goto(origin + "/sync" + scope);
               await signIn(page, "Demo Cashier");
@@ -236,7 +242,7 @@ export async function verifyOfflineBrowser(connectionString: string, rollout = f
               await page.getByRole("button", { name: "Check connection and retry pending" }).click();
               await page.getByText("Sign in to sync", { exact: false }).waitFor();
               await card.getByText("Pending sync", { exact: true }).waitFor();
-              await page.getByRole("button", { name: "Sign out" }).click();
+              await signOut(page);
               dropSale = false;
               await page.goto(origin + "/sync" + scope);
               await signIn(page, "Demo Cashier");

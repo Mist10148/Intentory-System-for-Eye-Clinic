@@ -2,9 +2,15 @@ import assert from "node:assert/strict";
 import type { Browser, Page } from "playwright";
 import type { Pool } from "pg";
 
+// Phones keep Sign out in the More menu.
+async function leave(page: Page) {
+  if ((page.viewportSize()?.width ?? 0) <= 620) await page.locator("#phone-more").click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+}
+
 async function signIn(page: Page, name: string) {
   await page.getByRole("button", { name, exact: true }).click();
-  await page.getByRole("button", { name: "Sign out" }).waitFor();
+  await page.getByLabel("Active branch", { exact: true }).waitFor();
 }
 
 async function reflows(page: Page) {
@@ -71,7 +77,7 @@ export async function verifyRolloutBrowser(browser: Browser, origin: string, db:
       assert.equal(values.followUp, "12");
       assert.equal((await db.query("SELECT data->'values'->>'complaint' AS complaint FROM ops.encounter_versions WHERE encounter_id=$1",
         [visit])).rows[0].complaint, "Synthetic rollout " + width);
-      await page.getByRole("button", { name: "Sign out", exact: true }).click();
+      await leave(page);
 
       const { rows: [po] } = await db.query(`INSERT INTO ops.purchase_orders(branch_id,supplier_id,supplier_name,expected_date,notes,created_by)
         VALUES ($1,$2,'Synthetic rollout browser supplier',current_date,'',$3) RETURNING id`, [branch, supplier.id, stock]);
@@ -82,7 +88,7 @@ export async function verifyRolloutBrowser(browser: Browser, origin: string, db:
       await page.locator(`input[name="${product}"]`).fill("1");
       await page.getByLabel(/Delivery reference/).fill("P7-BROWSER-" + width);
       await reflows(page);
-      await page.getByRole("button", { name: "Sign out", exact: true }).click();
+      await leave(page);
       const question = page.getByRole("dialog", { name: "Discard unsaved changes?" });
       await question.waitFor();
       await reflows(page);
@@ -197,7 +203,7 @@ export async function verifyMovedScreens(browser: Browser, origin: string, db: P
     const context = await browser.newContext({ viewport: { width, height: 900 }, hasTouch: width < 1100 });
     try {
       const page = await context.newPage();
-      const signOut = async () => { await page.getByRole("button", { name: "Sign out" }).click(); await page.getByText("Staff sign-in").waitFor(); };
+      const signOut = async () => { await leave(page); await page.getByText("Staff sign-in").waitFor(); };
       await page.goto(origin + "/settings");
       await signIn(page, "Demo Owner");
       const menu = await page.locator("#workspace-nav a").allTextContents();

@@ -22,6 +22,7 @@ import { StaffRecords } from "./staff-records";
 import { ReportAnalytics } from "./report-analytics";
 import { ReportPerformance } from "./report-performance";
 import { OwnerAlerts } from "./owner-alerts";
+import { themes, useDisplay, useTheme } from "./theme";
 
 export type ViewProps = {
   token: string; session: Session; branchId: string; revision: number;
@@ -198,6 +199,10 @@ export function Workspace({ token, seedSession, signOut }: {
     setDirty(value) { dirty.current = value; },
     refresh(notice) { setMessage(notice); setRevision((value) => value + 1); },
   };
+  const display = useDisplay();
+  const [theme, chooseTheme] = useTheme();
+  const themeChoice = <div className="theme-choice" role="group" aria-label="Theme">{themes.map(([key, label]) =>
+    <button key={key} type="button" aria-pressed={theme === key} onClick={() => chooseTheme(key)}>{label}</button>)}</div>;
   const scope = query({ branch: selected?.id || "" });
   const headings: Record<string, string> = {
     "/dashboard": "Dashboard", "/report-records": "Report records",
@@ -257,6 +262,7 @@ export function Workspace({ token, seedSession, signOut }: {
           <details open={extra.some(([,path]) => path === menuItem)}>
             <summary><Icon path="more" />More</summary>
             {extra.map(([,path,label]) => nav(path,label))}
+            {themeChoice}
           </details>
         </nav>
         <div className="who">{session.actor.name}</div>
@@ -279,23 +285,23 @@ export function Workspace({ token, seedSession, signOut }: {
           const next = filters.toString();
           navigate(section + (next ? "?" + next : ""));
         }}>
-          <option value="">All permitted branches</option>
+          <option value="">All branches</option>
           {session.branches.map((item) => <option key={item.id} value={item.id}>{item.name}{item.active ? "" : " (archived)"}</option>)}
         </select>
           {owner && <button className="bell" aria-label={unseen?.data?.count ? `Open owner alerts, ${unseen.data.count} new` : "Open owner alerts"} onClick={() => navigate("/owner-alerts?" + scope)}><Icon path="/owner-alerts" />{Boolean(unseen?.data?.count) && <span className="bell-count">{unseen!.data!.count > 99 ? "99+" : unseen!.data!.count}</span>}</button>}
-          {canCheckout && <button onClick={() => navigate("/checkout?" + query({branch: selected?.id || counterBranch?.id || ""}))}>+ New sale</button>}
+          {canCheckout && <button onClick={() => navigate("/checkout?" + query({branch: selected?.id || counterBranch?.id || ""}))}>New sale</button>}
           <div className="staff"><button title={session.actor.name} className="secondary" onClick={() => discard(signOut)}>Sign out</button></div>
         </div>
       </header>
       <main id="content" data-view={section}>
-        <div className="page-heading"><h1 ref={heading} tabIndex={-1}>{exam ? route.searchParams.get("create")==="1" ? "New eye exam" : "Eye exams" : inSettings ? "Settings" : headings[section] ?? "View unavailable"}</h1><p className="eyebrow">{(!exam && subtitle.section === section && subtitle.text) || (subtitles[section] ?? context + " · " + day)}</p><div className="heading-tools" ref={setHeadingTools} /></div>
+        <div className="page-heading"><h1 ref={heading} tabIndex={-1}>{exam ? route.searchParams.get("create")==="1" ? "New eye exam" : "Eye exams" : inSettings ? "Settings" : headings[section] ?? "View unavailable"}</h1><p className="eyebrow">{(!exam && subtitle.section === section && subtitle.text) || (subtitles[section] ?? context + ", " + day)}</p><div className="heading-tools" ref={setHeadingTools} /></div>
         {inSettings && <div className="cats" role="group" aria-label="Settings sections">{settings.map(([, path, label]) =>
           <button key={path} className={path === section ? "" : "secondary"} aria-pressed={path === section}
             onClick={() => navigate(path + (scope ? "?" + scope : ""))}>{label}</button>)}</div>}
         {message && <p className="notice success" role="status">{message}</p>}
         {refreshed?.error && !localRoute ? <p role="alert" className="notice error">{refreshed.error}</p>
           : notInScope ? <p className="notice error" role="alert">This branch is outside your access.</p>
-          : section === "/dashboard" && owner ? <Dashboard key={route.href} {...props} params={route.searchParams} />
+          : section === "/dashboard" && owner ? <Dashboard key={route.href} {...props} display={display} params={route.searchParams} />
           : section === "/report-records" && owner ? <ReportRecords key={route.href} {...props} params={route.searchParams} />
           : section === "/access" && manageAccess ? <AccessManagement {...props} />
           : section === "/staff-records" && owner ? <StaffRecords key={route.href} {...props} params={route.searchParams} />
@@ -329,6 +335,9 @@ export function Workspace({ token, seedSession, signOut }: {
     }}>
       <div className="phone-more" id="phone-links" hidden={!more}>
         {secondary.filter(([visible,path]) => visible && !priority.includes(path)).map(([,path,label]) => nav(path,label))}
+        {themeChoice}
+        <div className="phone-who"><span>{session.actor.name}<small>{owner ? "Owner" : labels.join(", ") || "Staff"}</small></span>
+          <button className="secondary" onClick={() => { setMore(false); discard(signOut); }}>Sign out</button></div>
       </div>
       <div className="phone-tabs">{phonePrimary.map(([,path,label]) => nav(path,label))}
         <button id="phone-more" className="secondary" aria-controls="phone-links" aria-expanded={more}
